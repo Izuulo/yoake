@@ -13,8 +13,9 @@ local files    = "luciole"
 local SIDE     = ws.side
 
 -- ## Shell (Noctalia)
-bind("SUPER + SUPER_L", nmsg("panel-toggle launcher"), { release = true })   -- tap Super: launcher
-bind("SUPER + Space", nmsg("panel-toggle launcher"))   -- launcher
+local spotlight = exec("noctalia msg plugin yoake/spotlight:svc all open")
+bind("SUPER + SUPER_L", spotlight, { release = true })   -- tap Super: Spotlight
+bind("SUPER + Space", spotlight)   -- Spotlight (search apps, windows, actions, …)
 bind("SUPER + Period", nmsg("panel-toggle launcher /emo"))   -- emoji picker
 bind("SUPER + Slash", nmsg("panel-toggle launcher /keys"))   -- this list of keys (type to filter)
 bind("SUPER + V", nmsg("panel-toggle clipboard"))   -- clipboard history

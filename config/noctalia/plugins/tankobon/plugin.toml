@@ -3,17 +3,9 @@ name = "Tankobon"
 version = "1.0.0"
 plugin_api = 59
 icon = "device-tv"
-description = "Your Tankobon library, Continue, MyAnimeList and Tankobon's commands (~ in the launcher)."
+description = "Your Tankobon library: Continue watching / reading and a library search as cover cards (~ in Spotlight)."
 
-# No prefix: the provider joins the plain search and answers text that starts with "~".
-[[launcher_provider]]
-id = "tankobon"
-entry = "provider.luau"
-include_in_global_search = true
-glyph = "device-tv"
-debounce_ms = 120
-
-# The panel: cover cards for Continue watching / reading and library search. "~" typed into an empty launcher opens it.
+# The panel: cover cards for Continue watching / reading and library search. "~" typed into an empty Spotlight opens it.
 [[panel]]
 id = "library"
 entry = "panel.luau"

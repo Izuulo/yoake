@@ -197,6 +197,8 @@ include at it).
    (`launcher_provider` entries with `onQuery`/`onActivate`), so each missing one is a plugin candidate.
    **Built 2026-12-13:** bare `=` `@` `>` `!` `~` `?` (own plugins), `//` files, `/keys` (Super+/; Ctrl+/ would clash
    with editors' comment key). Pokémon skipped. API docs: https://docs.noctalia.dev/noctalia/plugins/development/.
+   **Superseded 2026-12-13:** Spotlight (`yoake/spotlight`, docs/specs/2026-12-13-spotlight-launcher-design.md) is the
+   launcher now; `[shell.launcher]` and the per-mode plugins are gone.
 4. **Claude usage rings** in the bar (5h + weekly): a plugin or script-backed widget. Reuse the data source from
    tsukiyo's `claudeLimits` bar entry (find it under `~/tsukiyo/shell/`).
 5. **Colours from the wallpaper:** decide with me how to turn on Noctalia's wallpaper palette and templates **without

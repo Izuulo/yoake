@@ -29,28 +29,9 @@ polkit_agent = false
 # my picture wherever Noctalia shows the user (it draws it as a circle)
 avatar_path = "~/.face"
 
-# Launcher (tap Super or Super+Space): opens on my pinned apps, the same ones as tsukiyo's Spotlight, in this order.
-# (desktop entry IDs without ".desktop": with it, Noctalia silently shows nothing)
-[shell.launcher]
-default_view = "pinned"
-pinned = [
-  "kitty",
-  "brave-browser",
-  "dev.zed.Zed",
-  "dev.noctalia.luciole",
-  "spotify-launcher",
-  "discord",
-  "steam",
-  "obsidian",
-  "tankobon",
-  "lumen",
-]
-
-# Search modes like tsukiyo's Spotlight, typed straight into the search with no "/" first: = calculator, @ windows,
-# > actions, ! web, ~ Tankobon, ? Lumen. Those are yoake's own plugins (config/noctalia/plugins): each has no prefix,
-# joins the plain search and answers only text that starts with its symbol. "/" itself always opens Noctalia's own
-# modes, so files are "//" and the keys list "/keys" (Super+/); Noctalia's emoji (/emo), wallpapers (/wall) and
-# panels (/pan) keep their names. # clipboard is Super+V; tsukiyo's : Pokémon isn't brought over.
+# The launcher is Spotlight (yoake/spotlight, config/noctalia/plugins/spotlight), on Super and Super+Space: one search
+# bar that grows into results. = calculator, @ windows, > actions, / files, ! web, ~ Tankobon, ? Lumen.
+# Noctalia's own launcher only opens for its emoji (/emo, Super+.) and yoake's keys list (/keys, Super+/).
 
 # Noctalia's own glass mode for panels (launcher, control center, wallpaper picker, ...)
 [shell.panel]
@@ -80,12 +61,10 @@ key_file = "~/.local/state/noctalia/storage.key"
 
 # Plugins: only my own, from this repo (config/noctalia/plugins, a local path source); nothing from GitHub, no
 # auto-updates. yoake/wallfx is the "Outline transition (wallfx)" switch in Settings -> Plugins; wallsync reads it.
-# spotlight is the launcher to be (yoake/spotlight:svc; Super still opens Noctalia's); files, web, tankobon, lumen
-# and keys are modes (see [shell.launcher] above); claude is the bar's usage rings.
+# spotlight is the launcher, tankobon its ~ panel, keys the /keys list in Noctalia's launcher, claude the bar's rings.
 [plugins]
 auto_update = "none"
-enabled = ["yoake/wallfx", "yoake/spotlight", "yoake/calc", "yoake/windows", "yoake/actions", "yoake/files",
-           "yoake/web", "yoake/tankobon", "yoake/lumen", "yoake/keys", "yoake/claude"]
+enabled = ["yoake/wallfx", "yoake/spotlight", "yoake/tankobon", "yoake/keys", "yoake/claude"]
 
 [[plugins.source]]
 name = "yoake"
