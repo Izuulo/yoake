@@ -3,8 +3,8 @@
 -- whatever workspace. "@" alone lists them all.
 local M = { id = "windows", section = "Windows", symbol = "@", hint = "Open windows", global = true, emptyLists = true }
 
-function M.query(term, done, prefixed)
-  noctalia.runAsync({ "hyprctl", "clients", "-j" }, function(result)
+function M.query(term, done, prefixed, guard)
+  noctalia.runAsync({ "hyprctl", "clients", "-j" }, guard(function(result)
     local ok, clients = pcall(noctalia.json.decode, result.stdout or "")
     local out = {}
     if result.exitCode ~= 0 or not ok or type(clients) ~= "table" then
@@ -13,27 +13,25 @@ function M.query(term, done, prefixed)
       done(out)
       return
     end
-    if ok and type(clients) == "table" then
-      for i, c in clients do
-        if c.mapped ~= false and (c.title or "") ~= "" then
-          local app = c.class or ""
-          local s = 1 - i * 0.001
-          if term ~= "" then
-            s = math.max(noctalia.fuzzyScore(term, c.title) or 0, noctalia.fuzzyScore(term, app) or 0)
-          end
-          if term == "" or s > 0 then
-            local ws = c.workspace and c.workspace.name or ""
-            table.insert(out, {
-              id = c.address, title = c.title, subtitle = app .. (ws ~= "" and ("  ·  workspace " .. ws) or ""),
-              icon = app:lower(), glyph = "app-window", score = s,
-            })
-          end
+    for i, c in clients do
+      if c.mapped ~= false and (c.title or "") ~= "" then
+        local app = c.class or ""
+        local s = 1 - i * 0.001
+        if term ~= "" then
+          s = math.max(noctalia.fuzzyScore(term, c.title) or 0, noctalia.fuzzyScore(term, app) or 0)
+        end
+        if term == "" or s > 0 then
+          local ws = c.workspace and c.workspace.name or ""
+          table.insert(out, {
+            id = c.address, title = c.title, subtitle = app .. (ws ~= "" and ("  ·  workspace " .. ws) or ""),
+            icon = app:lower(), glyph = "app-window", score = s,
+          })
         end
       end
     end
     if #out == 0 and prefixed then out[1] = { id = "", title = "No windows match", subtitle = term, glyph = "app-window" } end
     done(out)
-  end)
+  end))
 end
 
 function M.activate(row)

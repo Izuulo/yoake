@@ -250,14 +250,26 @@ run = function()
     end
   end
   for _, s in targets do
-    local ok, err = pcall(s.query, parsed.term, function(rows)
+    local function done(rows)
       if mine ~= seq then return end
       rows = rows or {}
       for _, r in rows do r.source = s.id end
       answers[s.id] = rows
       touched = os.clock()
       render()
-    end, parsed.source ~= nil)
+    end
+    -- pcall only covers the part of query that runs right now. A source wraps its runAsync callbacks in guard(fn):
+    -- an error in one becomes this source's "couldn't answer" row (if the search is still the current one).
+    local function guard(fn)
+      return function(...)
+        local ok, e = pcall(fn, ...)
+        if not ok and mine == seq then
+          answers[s.id] = { failRow(s, e) }
+          render()
+        end
+      end
+    end
+    local ok, err = pcall(s.query, parsed.term, done, parsed.source ~= nil, guard)
     if not ok then answers[s.id] = { failRow(s, err) } end
   end
   render()

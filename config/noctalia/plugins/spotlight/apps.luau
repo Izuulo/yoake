@@ -9,7 +9,7 @@ local DESKTOP = "Hyprland"
 local entries = {}
 local loaded = false   -- the list has been read (once per open: every show is a fresh runtime)
 local readError = nil   -- why the last read failed, until one works
-local waiting = nil   -- { term, done } asked before the first read finished
+local waiting = nil   -- { term, done, guard } asked before the first read finished
 
 local function dirs()
   local home = noctalia.getenv("XDG_DATA_HOME")
@@ -55,13 +55,15 @@ local function read()
     if waiting then
       local w = waiting
       waiting = nil
-      M.query(w.term, w.done)
+      w.guard(function() M.query(w.term, w.done, nil, w.guard) end)()
     end
   end)
 end
 
+-- A failure to even start the read (not just one inside its callback) is kept for query to show as the error row.
 function M.open()
-  read()
+  local ok, err = pcall(read)
+  if not ok then readError = err end
 end
 
 local function fz(term, text)
@@ -69,13 +71,13 @@ local function fz(term, text)
   return noctalia.fuzzyScore(term, text) or 0
 end
 
-function M.query(term, done)
+function M.query(term, done, _prefixed, guard)
   if not loaded then
     if readError then
       done({ { id = "", title = "Applications couldn't be read", subtitle = tostring(readError),
                glyph = "alert-triangle" } })
     else
-      waiting = { term = term, done = done }
+      waiting = { term = term, done = done, guard = guard }
     end
     return
   end

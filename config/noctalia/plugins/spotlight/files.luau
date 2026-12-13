@@ -62,7 +62,7 @@ local function rows(term, output)
   return out
 end
 
-function M.query(term, done)
+function M.query(term, done, _prefixed, guard)
   if #term < 2 then
     done({})
     return
@@ -79,9 +79,9 @@ function M.query(term, done)
   if #ws == 1 then table.insert(argv, "-b") end
   table.insert(argv, "--")
   for _, w in ws do table.insert(argv, w) end
-  noctalia.runAsync(argv, function(result)
+  noctalia.runAsync(argv, guard(function(result)
     done(rows(term, result.stdout or ""))
-  end)
+  end))
 end
 
 function M.activate(row)

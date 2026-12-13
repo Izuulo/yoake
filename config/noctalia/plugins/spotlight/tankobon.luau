@@ -193,7 +193,7 @@ local function commandRows(text)
   return out
 end
 
-function M.query(term, done)
+function M.query(term, done, _prefixed, guard)
   local q = mode(term)
   if q.mode == "commands" then
     done(commandRows(q.text))
@@ -216,7 +216,7 @@ function M.query(term, done)
   else
     argv = { BIN, "search", q.text, "--limit", "8" }
   end
-  noctalia.runAsync(argv, function(result)
+  noctalia.runAsync(argv, guard(function(result)
     local res, err = parse(result.stdout)
     if err then
       done({ errorRow(err) })
@@ -227,7 +227,7 @@ function M.query(term, done)
     else
       done(searchRows(res, q.text))
     end
-  end)
+  end))
 end
 
 function M.activate(row, alt)
