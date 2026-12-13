@@ -24,7 +24,9 @@ function M.query(term, done, prefixed)
   for i, a in ACTIONS do
     local s = 1 - i * 0.001
     if term ~= "" then
-      s = math.max(noctalia.fuzzyScore(term, a[2]) or 0, noctalia.fuzzyScore(term, a[3]) or 0)
+      -- the extra words only count under ">": a loose plain search must not surface Log Out or Shut Down through them
+      s = noctalia.fuzzyScore(term, a[2]) or 0
+      if prefixed then s = math.max(s, noctalia.fuzzyScore(term, a[3]) or 0) end
     end
     if term == "" or s > 0 then
       table.insert(out, { id = a[1], title = a[2], subtitle = "Action", glyph = a[4], score = s })
