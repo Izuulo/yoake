@@ -104,7 +104,7 @@ Activated commands are plain `noctalia.runAsync` calls and outlive the layer's r
   in `tkpanel.luau`), with its own submaps (`spotlight-face*` in desk/binds.lua) for Tab, ←/→, Ctrl+1…5, Ctrl+O/G/M
   and Escape/Backspace going back.
 - **rank.luau:** `parse(text)` → `{ source = id|nil, term }`; `merge(answers, prefixed)` → sections, with Top Hit =
-  the best row with a score above 0 (`fuzzyScore`'s scale isn't documented), taken out of its own section.
+  the best row scoring at least 0.75 per typed letter (`fuzzyScore` divided by the search length; see `rank.luau`), taken out of its own section.
 - **Stale answers:** each keystroke bumps a sequence number; a source's `done` for an older number is dropped.
   Sources answer one by one and the layer re-renders as they come in. There's no debounce (Noctalia plugins have no
   timer); stale answers are dropped instead.

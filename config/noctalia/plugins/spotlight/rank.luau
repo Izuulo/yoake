@@ -4,6 +4,16 @@
 local M = {}
 
 M.PER_SECTION = 5   -- rows per section in plain search
+-- The Top Hit needs a clean match: a score per typed letter (norm) of at least this. Measured with Noctalia's
+-- fuzzyScore: letters matched in a row score ~0.97 each ("term"/Terminal, "fire"/Firefox), initials ~0.8
+-- ("vsc"/Visual Studio Code), letters scattered through a word ~0.6 ("kit"/KWrite, "sus"/Disk Usage Statistics).
+M.TOP_MIN = 0.75
+
+-- noctalia.fuzzyScore grows with the length of the search; this makes it a score per typed letter, 0..1
+function M.norm(raw, term)
+  if raw == nil or raw <= 0 then return 0 end
+  return math.min(1, raw / math.max(#term, 1))
+end
 M.PREFIXED = 50     -- rows under a prefix
 
 function M.trim(s)
@@ -43,7 +53,7 @@ end
 
 -- answers: { [sourceId] = rows }. order: the sources in display order ({ id, section }).
 -- prefixed: the one source under a prefix (its rows keep their order), or nil for plain search: then each section
--- is sorted by score and cut to PER_SECTION, and the best row with a score above 0 (never a hint row, id "", and
+-- is sorted by score and cut to PER_SECTION, and the best row scoring at least TOP_MIN (never a hint row, id "", and
 -- never a row marked noTop) moves to a "Top Hit" section first. -> { { key, title, rows } }
 function M.merge(answers, order, prefixed)
   local out = {}
@@ -63,9 +73,9 @@ function M.merge(answers, order, prefixed)
     if list and #list > 0 then
       local copy = sortStable(list)
       sorted[src.id] = copy
-      -- the first row that can be a Top Hit: a real row (not a hint, not noTop) with a score above 0
+      -- the first row that can be a Top Hit: a real row (not a hint, not noTop) scoring at least TOP_MIN
       for i, r in copy do
-        if r.id ~= "" and not r.noTop and (r.score or 0) > 0 then
+        if r.id ~= "" and not r.noTop and (r.score or 0) >= M.TOP_MIN then
           if top == nil or r.score > top.score then
             top, topSource, topAt = r, src.id, i
           end
