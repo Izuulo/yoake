@@ -11,10 +11,12 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("hyprctl setcursor WhiteSur-cursors 24")
 
     -- Noctalia's encrypted storage reads its key from a file (config.toml: [storage] key_source = "file"), and
-    -- doesn't create it: make one (32 random bytes as 64 lowercase hex characters, mode 600) the first time.
+    -- doesn't create it: make one (32 random bytes as 64 lowercase hex characters, mode 600) the first time. The
+    -- keyboard leaves Spotlight's submap first, in case it was left in it (only Noctalia sends it back).
     local key = home .. "/.local/state/noctalia/storage.key"
     hl.exec_cmd("sh -c '[ -s \"$1\" ] || { umask 077; mkdir -p \"${1%/*}\" && od -An -tx1 -N32 /dev/urandom "
-        .. "| tr -d \" \\n\" > \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"; }; exec noctalia' sh '" .. key .. "'")
+        .. "| tr -d \" \\n\" > \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"; }; "
+        .. "hyprctl dispatch \"hl.dsp.submap(\\\"reset\\\")\" >/dev/null; exec noctalia' sh '" .. key .. "'")
 
     -- Wallpapers: Noctalia draws pictures, skwd-daemon plays videos and Workshop scenes over their still; wallsync
     -- keeps the two in step and builds the folder Noctalia's picker shows (scripts/wallsync). It exits by itself

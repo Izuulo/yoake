@@ -27,7 +27,9 @@ bind("CTRL + ALT + C", nmsg("notification-clear-active"), locked)   -- dismiss n
 bind("CTRL + ALT + Delete", nmsg("panel-toggle session"))   -- session menu (lock, log out, reboot, shut down)
 bind("SUPER + L", nmsg("session lock"))   -- lock (Noctalia's lock screen)
 bind("SUPER + SHIFT + L", nmsg("session lock-and-suspend"), locked)   -- lock and sleep
-bind("CTRL + SUPER + ALT + R", exec("pkill -x noctalia; sleep 0.5; noctalia"), { release = true })   -- restart the shell
+-- (leaves Spotlight's submap first: a Noctalia that dies while Spotlight is open can't send it back)
+local restart_shell = exec("hyprctl dispatch 'hl.dsp.submap(\"reset\")'; pkill -x noctalia; sleep 0.5; noctalia")
+bind("CTRL + SUPER + ALT + R", restart_shell, { release = true })   -- restart the shell
 bind("CTRL + SHIFT + ALT + Delete", hl.dsp.exit())   -- leave Hyprland right away (if the shell is gone)
 bind("SUPER + CTRL + ALT + T", exec("kigae switch tsukiyo"))   -- back to the tsukiyo desktop (kigae)
 -- Spotlight (yoake/spotlight, open: `noctalia msg plugin yoake/spotlight:svc all open`) enters this submap while it's
@@ -42,6 +44,7 @@ hl.define_submap("spotlight", function()
   hl.bind("Up", exec(spot("up")), rep)   -- previous row
   hl.bind("Down", exec(spot("down")), rep)   -- next row
   hl.bind("CTRL + Return", exec(spot("alt")))   -- the selected row's other action
+  hl.bind("CTRL + SUPER + ALT + R", restart_shell, { release = true })   -- restart the shell (also from in here)
 end)
 
 -- ## Apps
