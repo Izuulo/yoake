@@ -55,6 +55,21 @@ if [ -d "$P" ] && command -v noctalia >/dev/null; then
     grep -q '0 errors, 0 warnings' <<<"$out" || bad "plugin lint: $(tail -1 <<<"$out")"
 fi
 
+# Undefined names in the plugins' Luau (a renamed helper, a typo): `noctalia plugins lint` doesn't catch them, luau-analyze does.
+# Everything it says is a failure except the three kinds listed here:
+#  - globals Noctalia's runtime provides to plugin scripts: noctalia, ui, layer, panel, barWidget, launcher
+#  - FunctionUnused for the callbacks Noctalia calls by name (onIpc, onOpen, update, ...): nothing in the file calls them
+#  - the one known false positive: files.luau's `#term` (a string) reads as "'#' on a table without an array part"
+if command -v luau-analyze >/dev/null; then
+    out=$(luau-analyze "$P"/*/*.luau 2>&1 \
+          | grep -v -E "TypeError: Unknown global '(noctalia|ui|layer|panel|barWidget|launcher)'" \
+          | grep -v -E "FunctionUnused: Function '(onIpc|onOpen|onQuery|onActivate|onClick|onKey|onSearchChange|onSearchSubmit|onCloseClicked|update)' is never used" \
+          | grep -v -E "spotlight/files\.luau\([0-9]+,[0-9]+\): TableOperations: Using '#' on a table without an array part")
+    [ -z "$out" ] || bad "luau-analyze on config/noctalia/plugins: $out"
+else
+    echo "skip: luau-analyze not installed"
+fi
+
 # Personal details: home paths, e-mail addresses, LAN addresses
 if git -C "$R" grep -nIE '/home/[a-z0-9_-]{2,}/|@gmail\.|192\.168\.[0-9]+\.[0-9]+[^/0-9]' -- ':!tests/run.sh'; then
     bad "personal details committed"
