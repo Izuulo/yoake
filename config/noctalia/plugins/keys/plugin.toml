@@ -1,0 +1,13 @@
+id = "yoake/keys"
+name = "Keys"
+version = "1.0.0"
+plugin_api = 56
+icon = "keyboard"
+description = "The desktop's Hyprland keys from hypr/desk/binds.lua (/keys in the launcher, Super+/)."
+
+# Noctalia puts its common prefix character (/) in front of the prefix.
+[[launcher_provider]]
+id = "keys"
+entry = "provider.luau"
+prefix = "keys"
+glyph = "keyboard"

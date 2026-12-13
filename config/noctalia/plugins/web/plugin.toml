@@ -1,0 +1,13 @@
+id = "yoake/web"
+name = "Web"
+version = "1.0.0"
+plugin_api = 56
+icon = "world-search"
+description = "Search the web or open a URL (! in the launcher)."
+
+# No prefix: the provider joins the plain search and answers text that starts with "!".
+[[launcher_provider]]
+id = "web"
+entry = "provider.luau"
+include_in_global_search = true
+glyph = "world-search"

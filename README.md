@@ -48,6 +48,24 @@ plugins and IPC instead of a fork.
 Noctalia is the bar, launcher, notifications, OSD, clipboard history, emoji picker, control centre, wallpaper, lock
 screen, window switcher, screenshots and session menu. Nothing from Caelestia or Quickshell runs.
 
+### A launcher like tsukiyo's Spotlight
+It opens on my pinned apps. Start the search with a symbol to search one thing:
+
+| Type | Searches |
+|---|---|
+| `=` | calculator (qalc: sums, units, currencies); Enter copies |
+| `@` | open windows; Enter focuses |
+| `>` | actions: lock, sleep, log out, restart, wallpaper, screenshot, … |
+| `!` | the web (Brave Search), or opens a URL |
+| `~` | [Tankobon](https://github.com/Izuulo/tankobon): `~` alone opens a panel of cover cards (Continue watching / reading, library search); `~frieren`, `~mal …`, `~> …` search as rows |
+| `?` | asks Lumen |
+| `//` | files in `~` (tsukiyo's plocate index) |
+| `/keys` | the desktop's keys (<kbd>Super</kbd>+<kbd>/</kbd>) |
+| `/emo` · `/wall` · `/pan` | emoji · wallpapers · Noctalia's panels |
+
+All but the last row are small Luau plugins in [`config/noctalia/plugins`](config/noctalia/plugins), one per mode, so
+each can be turned off in Settings → Plugins. `/` itself always opens Noctalia's own modes, so files and keys keep it.
+
 ### Every wallpaper in one picker
 Noctalia's picker (<kbd>Alt</kbd>+<kbd>X</kbd>) shows my pictures, video wallpapers and Steam Workshop subscriptions.
 Noctalia draws pictures; videos and Wallpaper Engine scenes play through [skwd](https://github.com/liixini/skwd-wall)
@@ -131,6 +149,7 @@ it isn't committed. Linked workspaces pair a main and a side monitor (DP-3 and D
 | Keys | Does |
 |---|---|
 | <kbd>Super</kbd> (tap) / <kbd>Super</kbd>+<kbd>Space</kbd> | launcher |
+| <kbd>Super</kbd>+<kbd>/</kbd> | every key, searchable |
 | <kbd>Super</kbd>+<kbd>V</kbd> · <kbd>Super</kbd>+<kbd>.</kbd> | clipboard history · emoji |
 | <kbd>Alt</kbd>+<kbd>X</kbd> | wallpaper picker: pictures, videos and Workshop subscriptions |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd> | skwd's full picker (views, Wallhaven and Workshop downloads) |

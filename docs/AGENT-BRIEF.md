@@ -22,7 +22,12 @@ Read this whole file before you start, then `~/yoake/README.md`, `config/noctali
   yoake#5–#14: glass, see-through bar, attached panels, m3-monochrome wallpaper colours, wallfx switch), launcher
   pinned apps + prefixes (item 3, config part). The wallsync watcher runs from `desk/execs.lua`;
   `config/hypr/scripts/wallsync status` shows what it sees.
-- **Open from item 3:** which missing Spotlight prefixes to build as Luau launcher-provider plugins (see item 3).
+- **Item 3 plugins (2026-12-13):** `config/noctalia/plugins/{calc,windows,actions,web,tankobon,lumen,files,keys}`, one
+  launcher provider each (Pokémon left out on purpose). `= @ > ! ~ ?` are typed bare: those providers have no prefix,
+  set `include_in_global_search`, get the raw text and answer only when it starts with their symbol. `/` can't be bare
+  (it opens Noctalia's mode list), so files are `//` and keys `/keys`. Bare `~` opens the Tankobon panel
+  (`tankobon/panel.luau`: cover cards, progress, library search), since launcher rows can't be bigger. Enabling a new plugin needs `noctalia msg plugins enable yoake/<name>` too:
+  settings.toml keeps its own `[plugins] enabled` list, which wins over config.toml.
 - **Still open from item 2:** README gallery screenshots.
 - **Still to do from item 0:**
   1. kigae still has this profile as `noctalia` (pointing through `~/noctalia-desk`). Rename it: switch to tsukiyo
@@ -190,6 +195,8 @@ include at it).
    windows, panels, session, wallpaper. No equivalent for `/` files, `!` web, `~` Tankobon, `:` Pokémon, `?` Lumen,
    `Ctrl+/` guide; `#` clipboard is Super+V (a panel, not a provider). Plugins can add providers
    (`launcher_provider` entries with `onQuery`/`onActivate`), so each missing one is a plugin candidate.
+   **Built 2026-12-13:** bare `=` `@` `>` `!` `~` `?` (own plugins), `//` files, `/keys` (Super+/; Ctrl+/ would clash
+   with editors' comment key). Pokémon skipped. API docs: https://docs.noctalia.dev/noctalia/plugins/development/.
 4. **Claude usage rings** in the bar (5h + weekly): a plugin or script-backed widget. Reuse the data source from
    tsukiyo's `claudeLimits` bar entry (find it under `~/tsukiyo/shell/`).
 5. **Colours from the wallpaper:** decide with me how to turn on Noctalia's wallpaper palette and templates **without

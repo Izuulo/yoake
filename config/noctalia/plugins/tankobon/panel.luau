@@ -1,0 +1,214 @@
+--!nonstrict
+-- The Tankobon panel: typing "~" in the launcher opens it (or `noctalia msg panel-toggle yoake/tankobon:library`).
+-- Empty search: cover cards for Continue watching and Continue reading, each with its progress and what's next.
+-- Typing searches the library (tankobon-query search). A card resumes the show (or opens its page when there's
+-- nothing to resume); Enter in the search field opens the first card; Tab moves between cards. Data comes from
+-- `tankobon-query` (read-only JSON), links go through open.sh like the launcher rows.
+
+local BIN = noctalia.getenv("TANKOBON_QUERY") or noctalia.expandPath("~/.local/bin/tankobon-query")
+local OPEN = noctalia.pluginDir() .. "/open.sh"
+
+local COLUMNS = 6
+local CARD_W = 148
+local CARD_H = 211   -- covers are portrait, about 7:10
+local GAP = 16
+
+local query = ""
+local continuing = { watching = {}, reading = {} }
+local results = {}
+local target = nil
+local status = "Loading…"   -- shown instead of the cards while loading or on an error
+local seq = 0                -- the latest search; older answers are dropped
+local closeButton = true
+
+local function decode(stdout)
+  local ok, v = pcall(noctalia.json.decode, stdout or "")
+  if not ok or type(v) ~= "table" then
+    return nil, "Install Tankobon's query tool (tankobon-query): scripts/install-linux.sh desktop in the Tankobon repo"
+  end
+  if v.error then return nil, tostring(v.error.message or v.error.kind or "Tankobon couldn't answer") end
+  if v.v ~= 1 then return nil, "tankobon-query is a different version: reinstall Tankobon" end
+  return v, nil
+end
+
+local function pageRoute(it)
+  return "tankobon://" .. (it.kind == "anime" and "anime" or "series") .. "/" .. tostring(it.id)
+end
+
+local function open(route)
+  if route and route ~= "" then
+    noctalia.runAsync({ OPEN, route })
+    panel.close()
+  end
+end
+
+-- Where a card goes: resume when Tankobon knows what's next, otherwise the show's page.
+local function routeOf(it)
+  return (it.next and it.next.route) or pageRoute(it)
+end
+
+local function card(it, key)
+  local done = it.progress and it.progress.done or 0
+  local total = it.progress and it.progress.total or 0
+  local onClick = function() open(routeOf(it)) end
+  local cover
+  if it.cover and it.cover ~= "" then
+    cover = ui.image({ path = it.cover, width = CARD_W, height = CARD_H, fit = "cover", radius = 8,
+                       onClick = onClick, tooltip = it.subtitle or it.title })
+  else
+    cover = ui.box({ width = CARD_W, height = CARD_H, radius = 8, fill = "surface_container_high", onClick = onClick })
+  end
+  local children = {
+    cover,
+    ui.label({ text = it.title or "", fontWeight = "medium", maxLines = 2, maxWidth = CARD_W, color = "on_surface" }),
+  }
+  if total > 0 then
+    table.insert(children, ui.progress({ progress = math.min(done / total, 1), width = CARD_W, height = 4, radius = 2 }))
+  end
+  local sub = (it.next and it.next.label) or (total > 0 and (tostring(done) .. " / " .. tostring(total))) or ""
+  if sub ~= "" then
+    table.insert(children, ui.label({ text = sub, fontSize = 11, maxLines = 1, maxWidth = CARD_W,
+                                      color = "on_surface_variant" }))
+  end
+  return ui.column({ key = key, gap = 6, width = CARD_W, align = "start" }, children)
+end
+
+local function grid(items, keyPrefix)
+  local rows, row = {}, {}
+  for i, it in items do
+    table.insert(row, card(it, keyPrefix .. ":" .. tostring(it.kind) .. ":" .. tostring(it.id)))
+    if #row == COLUMNS or i == #items then
+      table.insert(rows, ui.row({ gap = GAP, align = "start" }, row))
+      row = {}
+    end
+  end
+  return ui.column({ gap = GAP }, rows)
+end
+
+local function section(title, items, keyPrefix)
+  if #items == 0 then return nil end
+  return ui.column({ gap = 10, key = "section:" .. keyPrefix }, {
+    ui.label({ text = title, fontSize = 14, fontWeight = "bold", color = "on_surface_variant" }),
+    grid(items, keyPrefix),
+  })
+end
+
+local function body()
+  if status ~= "" then
+    return { ui.label({ text = status, color = "on_surface_variant" }) }
+  end
+  local out = {}
+  if query == "" then
+    local watching = section("Continue watching", continuing.watching, "watching")
+    local reading = section("Continue reading", continuing.reading, "reading")
+    if watching then table.insert(out, watching) end
+    if reading then table.insert(out, reading) end
+    if #out == 0 then table.insert(out, ui.label({ text = "Nothing to continue. Type to search your library.",
+                                                    color = "on_surface_variant" })) end
+  else
+    if target and target.route then
+      table.insert(out, ui.button({ key = "target", text = "Play " .. (target.label or ""), glyph = "player-play",
+                                    variant = "primary", onClick = function() open(target.route) end }))
+    end
+    local lib = section("Library", results, "library")
+    if lib then
+      table.insert(out, lib)
+    else
+      table.insert(out, ui.label({ text = "Nothing in your library matches “" .. query .. "”.", color = "on_surface_variant" }))
+    end
+    table.insert(out, ui.button({ key = "mal", text = "Search MyAnimeList for “" .. query .. "”", glyph = "search",
+                                  variant = "ghost",
+                                  onClick = function()
+                                    open("tankobon://mal/search?kind=anime&q=" .. noctalia.string.urlEncode(query))
+                                  end }))
+  end
+  return out
+end
+
+local function render()
+  local header = {
+    ui.glyph({ name = "device-tv", size = 20, color = "primary" }),
+    ui.label({ text = "Tankobon", fontSize = 16, fontWeight = "bold", color = "on_surface", flexGrow = 1 }),
+  }
+  if closeButton then table.insert(header, ui.button({ glyph = "close", variant = "ghost", onClick = "onCloseClicked" })) end
+  panel.render(ui.column({ flexGrow = 1, gap = 14, align = "stretch" }, {
+    ui.row({ align = "center", gap = 10 }, header),
+    ui.input({ key = "search", placeholder = "Search your library…", value = query, focus = true,
+               onChange = "onSearchChange", onSubmit = "onSearchSubmit" }),
+    ui.scroll({ flexGrow = 1, gap = 22 }, body()),
+  }))
+end
+
+local function loadContinue()
+  seq += 1
+  local mine = seq
+  noctalia.runAsync({ BIN, "continue", "--limit", "12" }, function(result)
+    if mine ~= seq then return end
+    local v, err = decode(result.stdout)
+    if err then
+      status = err
+    else
+      continuing = { watching = v.watching or {}, reading = v.reading or {} }
+      status = ""
+    end
+    render()
+  end)
+end
+
+local function search(text)
+  seq += 1
+  local mine = seq
+  noctalia.runAsync({ BIN, "search", text, "--limit", "18" }, function(result)
+    if mine ~= seq then return end
+    local v, err = decode(result.stdout)
+    if err then
+      status = err
+    else
+      results = v.items or {}
+      target = v.target
+      status = ""
+    end
+    render()
+  end)
+end
+
+function onOpen(_context)
+  closeButton = noctalia.getSetting("shell.show_close_buttons") ~= false
+  query = ""
+  results, target = {}, nil
+  if not noctalia.fileExists(BIN) then
+    status = "Install Tankobon's query tool (tankobon-query): scripts/install-linux.sh desktop in the Tankobon repo"
+    render()
+    return
+  end
+  -- keep the last Continue cards on screen while they refresh
+  if #continuing.watching + #continuing.reading == 0 then status = "Loading…" end
+  render()
+  loadContinue()
+end
+
+function onSearchChange(text)
+  query = noctalia.string.trim(text or "")
+  if query == "" then
+    results, target = {}, nil
+    loadContinue()
+  else
+    search(query)
+  end
+  render()
+end
+
+function onSearchSubmit(_text)
+  if query == "" then
+    local first = continuing.watching[1] or continuing.reading[1]
+    if first then open(routeOf(first)) end
+  elseif target and target.route then
+    open(target.route)
+  elseif results[1] then
+    open(routeOf(results[1]))
+  end
+end
+
+function onCloseClicked()
+  panel.close()
+end
