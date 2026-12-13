@@ -273,6 +273,7 @@ local function tankobonPreview(r)
     return ui.label(p)
   end
   local kids = {
+    ui.box({ height = 19 - 10 }),
     art and ui.image({ path = art, width = math.min(w, 180), height = 260, fit = "contain" })
       or ui.glyph({ name = r.glyph or "device-tv", size = 64, color = "on_surface_variant" }),
     line(info and info.title or r.title or "", 18, "on_surface", { fontWeight = "semibold" }),
@@ -311,7 +312,9 @@ local function tankobonPreview(r)
   end
   return ui.row({ width = PREVIEW_W, align = "stretch" }, {
     ui.box({ width = 1, fill = "outline/0.25" }),
-    ui.scroll({ key = "tk-preview", flexGrow = 1, paddingH = 20, paddingV = 20, gap = 10, align = "center" }, kids),
+    -- Preview.qml's Flickable, as a clipped column (a ui.scroll would show its bar, the original none): the cover 19 px
+    -- down, as on the old one
+    ui.column({ key = "tk-preview", flexGrow = 1, paddingH = 20, gap = 10, align = "center", clip = true }, kids),
   })
 end
 

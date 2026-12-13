@@ -775,10 +775,10 @@ local function episodeRow(e, i)
   local selected = S.col == "show" and S.ti == i
   local key = "ep:" .. e.key
   local fill = selected and "primary/0.22" or (S.hover == key and "on_surface/0.05" or nil)
+  -- the episode's number shows until its frame does (Noctalia can't tell when an image has loaded: only without one)
   local thumbLayers = {
-    { 72, Col({ width = 128, height = 72, radius = 6, fill = "on_surface/0.07", align = "center", justify = "center" }, {
-      T((e.label:gsub("^Episode ", "")), 18, "on_surface_variant/0.6", { fontWeight = "bold" }),
-    }) },
+    { 72, Col({ width = 128, height = 72, radius = 6, fill = "on_surface/0.07", align = "center", justify = "center" },
+              e.thumb == "" and { T((e.label:gsub("^Episode ", "")), 18, "on_surface_variant/0.6", { fontWeight = "bold" }) } or {}) },
   }
   if e.thumb ~= "" then
     table.insert(thumbLayers, { 72, ui.image({ path = e.thumb, width = 128, height = 72, radius = 6, fit = "cover" }) })
