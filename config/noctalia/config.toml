@@ -52,10 +52,16 @@ enable_community_templates = false
 key_source = "file"
 key_file = "~/.local/state/noctalia/storage.key"
 
-# No plugins and no plugin downloads: no plugin sources (git clones from GitHub), no auto-updates
+# Plugins: only my own, from this repo (config/noctalia/plugins, a local path source); nothing from GitHub, no
+# auto-updates. yoake/wallfx is the "Outline transition (wallfx)" switch in Settings -> Plugins; wallsync reads it.
 [plugins]
 auto_update = "none"
-source = []
+enabled = ["yoake/wallfx"]
+
+[[plugins.source]]
+name = "yoake"
+kind = "path"
+location = "~/.config/noctalia/plugins"
 
 # Wallpapers: the picker shows yoake's library (hypr/scripts/wallsync builds it): Pictures/ is ~/Pictures/Wallpapers,
 # Videos/ and Workshop/ hold a still for each video wallpaper and Workshop subscription. Picking one of those starts

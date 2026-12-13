@@ -1,0 +1,4 @@
+{
+  "outline.label": "Outline transition (wallfx)",
+  "outline.description": "Wallpaper changes play wallfx's outline (a line traces the picture, fills, and the new wallpaper grows out of it) instead of Noctalia's own transitions."
+}
