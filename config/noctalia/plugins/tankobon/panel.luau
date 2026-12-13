@@ -1,8 +1,8 @@
 --!nonstrict
 -- The Tankobon panel: typing "~" in the launcher opens it (or `noctalia msg panel-toggle yoake/tankobon:library`).
--- Empty search: cover cards for Continue watching and Continue reading, each with its progress and what's next.
+-- Empty search: one row of cover cards for Continue watching, then one for Continue reading, each with what's next.
 -- Typing searches the library (tankobon-query search). A card resumes the show (or opens its page when there's
--- nothing to resume); Enter in the search field opens the first card; Tab moves between cards. Data comes from
+-- nothing to resume); arrow keys pick a card and Enter opens it (the first card when none is picked). Data comes from
 -- `tankobon-query` (read-only JSON), links go through open.sh like the launcher rows.
 
 local BIN = noctalia.getenv("TANKOBON_QUERY") or noctalia.expandPath("~/.local/bin/tankobon-query")
@@ -20,6 +20,9 @@ local target = nil
 local status = "Loading…"   -- shown instead of the cards while loading or on an error
 local seq = 0                -- the latest search; older answers are dropped
 local closeButton = true
+-- Arrow keys: the cards on screen as rows (filled while rendering) and the selected one (row 0 = nothing yet).
+local navRows = {}
+local selRow, selCol = 0, 0
 
 local function decode(stdout)
   local ok, v = pcall(noctalia.json.decode, stdout or "")
@@ -47,24 +50,27 @@ local function routeOf(it)
   return (it.next and it.next.route) or pageRoute(it)
 end
 
-local function card(it, key)
+local function isSelected(r, c)
+  return r == selRow and c == selCol
+end
+
+local function card(it, key, selected)
   local done = it.progress and it.progress.done or 0
   local total = it.progress and it.progress.total or 0
   local onClick = function() open(routeOf(it)) end
   local cover
   if it.cover and it.cover ~= "" then
     cover = ui.image({ path = it.cover, width = CARD_W, height = CARD_H, fit = "cover", radius = 8,
+                       border = selected and "primary" or nil, borderWidth = selected and 3 or 0,
                        onClick = onClick, tooltip = it.subtitle or it.title })
   else
-    cover = ui.box({ width = CARD_W, height = CARD_H, radius = 8, fill = "surface_container_high", onClick = onClick })
+    cover = ui.box({ width = CARD_W, height = CARD_H, radius = 8, fill = "surface_container_high",
+                    border = selected and "primary" or nil, borderWidth = selected and 3 or 0, onClick = onClick })
   end
   local children = {
     cover,
     ui.label({ text = it.title or "", fontWeight = "medium", maxLines = 2, maxWidth = CARD_W, color = "on_surface" }),
   }
-  if total > 0 then
-    table.insert(children, ui.progress({ progress = math.min(done / total, 1), width = CARD_W, height = 4, radius = 2 }))
-  end
   local sub = (it.next and it.next.label) or (total > 0 and (tostring(done) .. " / " .. tostring(total))) or ""
   if sub ~= "" then
     table.insert(children, ui.label({ text = sub, fontSize = 11, maxLines = 1, maxWidth = CARD_W,
@@ -74,19 +80,28 @@ local function card(it, key)
 end
 
 local function grid(items, keyPrefix)
-  local rows, row = {}, {}
+  local rows, row, nav = {}, {}, {}
   for i, it in items do
-    table.insert(row, card(it, keyPrefix .. ":" .. tostring(it.kind) .. ":" .. tostring(it.id)))
+    table.insert(nav, it)
+    local r, c = #navRows + 1, #nav
+    table.insert(row, card(it, "card:" .. r .. ":" .. c, isSelected(r, c)))
     if #row == COLUMNS or i == #items then
       table.insert(rows, ui.row({ gap = GAP, align = "start" }, row))
-      row = {}
+      table.insert(navRows, nav)
+      row, nav = {}, {}
     end
   end
   return ui.column({ gap = GAP }, rows)
 end
 
-local function section(title, items, keyPrefix)
+-- Continue sections are one row each (the first COLUMNS shows); the library search still wraps.
+local function section(title, items, keyPrefix, oneRow)
   if #items == 0 then return nil end
+  if oneRow and #items > COLUMNS then
+    local first = {}
+    for i = 1, COLUMNS do first[i] = items[i] end
+    items = first
+  end
   return ui.column({ gap = 10, key = "section:" .. keyPrefix }, {
     ui.label({ text = title, fontSize = 14, fontWeight = "bold", color = "on_surface_variant" }),
     grid(items, keyPrefix),
@@ -94,13 +109,14 @@ local function section(title, items, keyPrefix)
 end
 
 local function body()
+  navRows = {}
   if status ~= "" then
     return { ui.label({ text = status, color = "on_surface_variant" }) }
   end
   local out = {}
   if query == "" then
-    local watching = section("Continue watching", continuing.watching, "watching")
-    local reading = section("Continue reading", continuing.reading, "reading")
+    local watching = section("Continue watching", continuing.watching, "watching", true)
+    local reading = section("Continue reading", continuing.reading, "reading", true)
     if watching then table.insert(out, watching) end
     if reading then table.insert(out, reading) end
     if #out == 0 then table.insert(out, ui.label({ text = "Nothing to continue. Type to search your library.",
@@ -127,7 +143,8 @@ end
 
 local function render()
   local header = {
-    ui.glyph({ name = "device-tv", size = 20, color = "primary" }),
+    -- 本, the kanji on Tankobon's app icon
+    ui.label({ text = "本", fontSize = 20, fontWeight = "bold", color = "primary" }),
     ui.label({ text = "Tankobon", fontSize = 16, fontWeight = "bold", color = "on_surface", flexGrow = 1 }),
   }
   if closeButton then table.insert(header, ui.button({ glyph = "close", variant = "ghost", onClick = "onCloseClicked" })) end
@@ -135,14 +152,14 @@ local function render()
     ui.row({ align = "center", gap = 10 }, header),
     ui.input({ key = "search", placeholder = "Search your library…", value = query, focus = true,
                onChange = "onSearchChange", onSubmit = "onSearchSubmit" }),
-    ui.scroll({ flexGrow = 1, gap = 22 }, body()),
+    ui.scroll({ flexGrow = 1, gap = 22, revealKey = selRow > 0 and ("card:" .. selRow .. ":" .. selCol) or "" }, body()),
   }))
 end
 
 local function loadContinue()
   seq += 1
   local mine = seq
-  noctalia.runAsync({ BIN, "continue", "--limit", "12" }, function(result)
+  noctalia.runAsync({ BIN, "continue", "--limit", tostring(COLUMNS) }, function(result)
     if mine ~= seq then return end
     local v, err = decode(result.stdout)
     if err then
@@ -176,6 +193,7 @@ function onOpen(_context)
   closeButton = noctalia.getSetting("shell.show_close_buttons") ~= false
   query = ""
   results, target = {}, nil
+  selRow, selCol = 0, 0
   if not noctalia.fileExists(BIN) then
     status = "Install Tankobon's query tool (tankobon-query): scripts/install-linux.sh desktop in the Tankobon repo"
     render()
@@ -188,6 +206,7 @@ function onOpen(_context)
 end
 
 function onSearchChange(text)
+  selRow, selCol = 0, 0
   query = noctalia.string.trim(text or "")
   if query == "" then
     results, target = {}, nil
@@ -198,8 +217,34 @@ function onSearchChange(text)
   render()
 end
 
+local function selectedItem()
+  local row = navRows[selRow]
+  return row and row[selCol]
+end
+
+-- Arrows move between cards (captured in plugin.toml); Enter in the search field opens the selected one.
+function onKey(chord, pressed, _repeated)
+  if not pressed or #navRows == 0 then return end
+  if selRow == 0 then
+    selRow, selCol = 1, 1
+  elseif chord == "left" then
+    selCol = math.max(selCol - 1, 1)
+  elseif chord == "right" then
+    selCol = math.min(selCol + 1, #navRows[selRow])
+  elseif chord == "up" then
+    selRow = math.max(selRow - 1, 1)
+  elseif chord == "down" then
+    selRow = math.min(selRow + 1, #navRows)
+  end
+  selCol = math.min(selCol, #navRows[selRow])
+  render()
+end
+
 function onSearchSubmit(_text)
-  if query == "" then
+  local picked = selectedItem()
+  if picked then
+    open(routeOf(picked))
+  elseif query == "" then
     local first = continuing.watching[1] or continuing.reading[1]
     if first then open(routeOf(first)) end
   elseif target and target.route then

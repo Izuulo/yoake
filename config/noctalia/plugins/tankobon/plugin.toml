@@ -22,3 +22,5 @@ height = 700
 placement = "floating"
 position = "center"
 keyboard_focus = "exclusive"
+# Arrow keys move between the cards (onKey in panel.luau); Enter stays with the search field.
+capture_keys = ["left", "right", "up", "down"]
