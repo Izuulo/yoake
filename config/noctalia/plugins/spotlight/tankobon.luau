@@ -5,11 +5,11 @@
 --                   page, Ctrl+Enter resumes it
 --   ~mal frieren    MyAnimeList ("mal manga ..." for manga); Enter opens the MAL page in Tankobon
 --   ~> sync         Tankobon's commands and Settings pages
--- tankobon-open.sh hands a link to Tankobon (starting it if needed) and focuses its window.
+-- ../tankobon/open.sh (the Tankobon panel's too) hands a link to Tankobon (starting it if needed) and focuses its window.
 local M = { id = "tankobon", section = "Tankobon", symbol = "~", hint = "Tankobon", emptyLists = true }
 
 local BIN = noctalia.getenv("TANKOBON_QUERY") or noctalia.expandPath("~/.local/bin/tankobon-query")
-local OPEN = noctalia.pluginDir() .. "/tankobon-open.sh"
+local OPEN = noctalia.pluginDir() .. "/../tankobon/open.sh"
 
 -- Tankobon's own commands (tankobon://go/..., tankobon://run/...), with extra words to match on.
 local COMMANDS = {
@@ -232,6 +232,7 @@ end
 
 function M.activate(row, alt)
   local route = (alt and row.alt) or row.id
+  if not noctalia.fileExists(OPEN) then error("Tankobon's open.sh isn't at " .. OPEN, 0) end
   noctalia.runAsync({ OPEN, route })
 end
 
