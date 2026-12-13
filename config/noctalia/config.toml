@@ -9,9 +9,8 @@ order = ["default"]
 
 [bar.default]
 position = "top"
-# see-through, with the compositor blurring what's behind it. Panels grow out of the bar (attached, Noctalia's
-# default); they let through about two-thirds as much of the background as the bar, so over bright wallpapers there
-# is a faint step where they meet (none at opacity 1).
+# see-through, with the compositor blurring the wallpaper behind it. Panels grow out of the bar (attached, Noctalia's
+# default) at the same opacity; both blur only the wallpaper (hypr/desk/rules.lua: xray), so they join without a seam.
 background_opacity = 0.7
 start = ["workspaces", "active_window"]
 center = ["clock"]
