@@ -15,6 +15,9 @@ position = "top"
 # about two-thirds as much of the background as the bar, so over bright wallpapers there is a faint step where they
 # meet (none at opacity 1).
 background_opacity = 0.45
+# an outline in Noctalia's own border colour (outline_variant), 2px like the windows' borders: with none (its default
+# border_width 0) the see-through bar had no edge and ran into whatever window was under it
+border_width = 2
 start = ["workspaces", "active_window"]
 center = ["clock"]
 end = ["media", "notifications", "clipboard", "network", "bluetooth", "volume", "control-center", "session"]
