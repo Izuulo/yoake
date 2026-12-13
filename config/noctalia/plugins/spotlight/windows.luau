@@ -7,6 +7,12 @@ function M.query(term, done, prefixed)
   noctalia.runAsync({ "hyprctl", "clients", "-j" }, function(result)
     local ok, clients = pcall(noctalia.json.decode, result.stdout or "")
     local out = {}
+    if result.exitCode ~= 0 or not ok or type(clients) ~= "table" then
+      local why = (result.exitCode ~= 0) and ("hyprctl exited " .. tostring(result.exitCode)) or "hyprctl gave no window list"
+      if prefixed then out[1] = { id = "", title = "Windows couldn't be listed", subtitle = why, glyph = "alert-triangle" } end
+      done(out)
+      return
+    end
     if ok and type(clients) == "table" then
       for i, c in clients do
         if c.mapped ~= false and (c.title or "") ~= "" then
