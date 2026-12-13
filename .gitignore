@@ -1,3 +1,7 @@
 .claude/
 config/hypr/local.lua
 __pycache__/
+
+# tsukiyo's matugen writes these into ~/.config/hypr, which is this folder under yoake; nothing here loads them
+config/hypr/colors.lua
+config/hypr/hyprlock-colors.conf
