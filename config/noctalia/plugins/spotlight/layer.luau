@@ -45,6 +45,7 @@ local answers = {}                           -- { [sourceId] = rows } for the cu
 local seq = 0                                -- the current search; answers for older ones are dropped
 local flat = {}                              -- the rows on screen, top to bottom
 local sel = 1                                -- the selected row in flat
+local picked = false                         -- true once ↑ ↓ or the pointer chose a row (until the search changes)
 local inputGen = 0                           -- bumped when the text is set from outside: a new key shows it
 -- When keys, IPC or typing last moved the selection or changed the rows. A pointer resting over the list gets a
 -- hover event on every re-render, which would steal the selection back; hovers this soon after are ignored.
@@ -127,6 +128,7 @@ local function row(r, index)
     onHover = function(hovered)
       if hovered ~= false and sel ~= index and os.clock() - touched > HOVER_QUIET then
         sel = index
+        picked = true
         render()
       end
     end,
@@ -180,6 +182,17 @@ end
 render = function()
   local sections = Rank.merge(answers, SOURCES, parsed.source)
   flat = Rank.flatten(sections)
+  if not picked then
+    -- start on the first row Enter may run without a second look: never a session action (noTop) that only
+    -- leads because nothing else matched. If every row is one, the first is still selected.
+    sel = 1
+    for i, r in ipairs(flat) do
+      if r.id ~= "" and not r.noTop then
+        sel = i
+        break
+      end
+    end
+  end
   if sel > #flat then sel = math.max(#flat, 1) end
   local body = {}
   local rowsH = 2 * LIST_MARGIN
@@ -239,6 +252,7 @@ run = function()
   local mine = seq
   answers = {}
   sel = 1
+  picked = false
   parsed = Rank.parse(text, SYMBOLS)
   local targets = {}
   if parsed.source then
@@ -295,6 +309,7 @@ function onIpc(event, payload)
   if event == "down" or event == "up" then
     if #flat == 0 then return end
     sel = Rank.step(sel, #flat, event == "down" and 1 or -1)
+    picked = true
     touched = os.clock()
     render()
   elseif event == "alt" then
