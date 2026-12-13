@@ -91,15 +91,7 @@ local cardW = tween(LIST_W)
 local cardH = tween(BAR_H)
 local closing = false                        -- the close animation is running: the layer hides when it ends
 local content = {}                           -- the card's children, built by render() for paint() to draw each frame
-local ticking = false
-
-local function animate()
-  if not ticking then
-    ticking = true
-    layer.setNeedsFrameTick(true)
-  end
-  paint()
-end
+local ticking = false                        -- frame ticks are on (only while a tween moves)
 
 local function iconPath(name, size)
   if name == nil or name == "" then return nil end
@@ -117,25 +109,17 @@ local function iconPath(name, size)
   return icons[k] or nil
 end
 
--- The keyboard is given back at once; the card shrinks away and the layer hides when that ends (paint).
+-- The keyboard is given back at once; the card shrinks away and the layer hides when that ends (paint). Should frame
+-- ticks stop coming, a 0.4 s sleep hides it anyway. A new open while this runs is svc's hide + show: a new runtime.
 local function close()
   if closing then return end
   closing = true
   noctalia.runAsync({ "hyprctl", "dispatch", 'hl.dsp.submap("reset")' })
+  noctalia.runAsync({ "sleep", "0.4" }, function() noctalia.layer.hide("search") end)
   local now = noctalia.nowMs()
   retarget(openP, 0, 108, outCubic, now)
   retarget(dimP, 0, 72, outQuad, now)
-  animate()
-end
-
--- svc opened Spotlight again while it was closing: the same runtime turns back into the open.
-local function reopen()
-  if not closing then return end
-  closing = false
-  local now = noctalia.nowMs()
-  retarget(openP, 1, 162, outCubic, now)
-  retarget(dimP, 1, 81, outQuad, now)
-  animate()
+  paint()
 end
 
 -- The card's top: 22% of this monitor's height, in logical px (the layer's own units). noctalia.outputs() gives
@@ -244,6 +228,7 @@ local function onSubmit(_text)
 end
 
 render = function()
+  if closing then return end   -- answers arriving during the close don't regrow the card
   local sections = Rank.merge(answers, SOURCES, parsed.source)
   flat = Rank.flatten(sections)
   if not picked then
@@ -308,7 +293,7 @@ render = function()
   local now = noctalia.nowMs()
   retarget(cardW, showPreview and LIST_W + PREVIEW_W or LIST_W, 180, outQuart, now)
   retarget(cardH, targetH, 180, outQuart, now)
-  animate()
+  paint()
 end
 
 -- Draws the card at the tweens' current values: only the outer frame changes from frame to frame.
@@ -328,9 +313,12 @@ paint = function()
   }))
   if closing and not moving(openP, now) and not moving(dimP, now) then
     noctalia.layer.hide("search")
-  elseif ticking and not (moving(openP, now) or moving(dimP, now) or moving(cardW, now) or moving(cardH, now)) then
-    ticking = false
-    layer.setNeedsFrameTick(false)
+    return
+  end
+  local anyMoving = moving(openP, now) or moving(dimP, now) or moving(cardW, now) or moving(cardH, now)
+  if anyMoving ~= ticking then
+    ticking = anyMoving
+    layer.setNeedsFrameTick(anyMoving)
   end
 end
 
@@ -399,10 +387,6 @@ end
 -- Keys come from Hyprland's "spotlight" submap (desk/binds.lua): a layer gets none of its own. "text" sets the
 -- search as if it was typed (for scripted checks: `noctalia msg plugin yoake/spotlight:search all text kit`).
 function onIpc(event, payload)
-  if event == "open" then
-    reopen()
-    return
-  end
   if closing then return end
   if event == "down" or event == "up" then
     if #flat == 0 then return end
