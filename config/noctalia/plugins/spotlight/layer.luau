@@ -64,35 +64,37 @@ local function close()
   noctalia.layer.hide("search")
 end
 
--- The card's top: 22% of this monitor's height.
+-- The card's top: 22% of this monitor's height, in logical px (the layer's own units). noctalia.outputs() gives
+-- height and pixelHeight (both after rotation: a portrait monitor here reads 1440x2560); every monitor here is scale 1,
+-- so they agree and it can't be seen which one is logical. pixelHeight / scaleFactor is logical whatever height turns
+-- out to be, so that comes first; height is the fallback. No output matching the layer's: the first one.
 local function topGap()
+  local outs = noctalia.outputs() or {}
   local name = layer.outputName()
-  for _, o in (noctalia.outputs() or {}) do
-    if o.name == name or o.connector == name then
-      local h = o.height or o.logicalHeight or (o.pixelHeight and o.scaleFactor and o.pixelHeight / o.scaleFactor)
-      if h then return math.floor(h * 0.22 + 0.5) end
-    end
+  local out = outs[1]
+  for _, o in outs do
+    if o.name == name or o.connector == name then out = o end
   end
-  return 200
+  if out == nil then return 200 end   -- no outputs listed at all
+  local h = (out.pixelHeight and out.scaleFactor and out.scaleFactor > 0) and out.pixelHeight / out.scaleFactor
+            or out.height
+  return math.floor((h or 0) * 0.22 + 0.5)
 end
+local TOP = topGap()   -- once: a layer runtime lives on one output, from show to hide
 
-local function failRow(s, err)
-  return { id = "", title = s.section .. " couldn't answer", subtitle = tostring(err), glyph = "alert-triangle" }
-end
-
--- One result (ResultRow.qml): the icon (or a glyph) and the title; the dim subtitle only on the selected row.
 local function row(r, index)
   local selected = index == sel
   local hint = r.id == ""
   local fg = selected and "on_primary" or (hint and "on_surface_variant" or "on_surface")
   local path = iconPath(r.icon)
-  local subtitle = selected and r.subtitle and r.subtitle ~= ""
+  -- the subtitle shows on the selected row only, and only then does the title make room for it (160 px, as tsukiyo)
+  local showSub = selected and r.subtitle ~= nil and r.subtitle ~= ""
   local listW = LIST_W - 16
   local labels = {
     ui.label({ text = r.title or "", fontSize = px(15), fontFamily = FONT, color = fg, maxLines = 1,
-               maxWidth = listW - 64 - (subtitle and 160 or 0) }),
+               maxWidth = listW - 64 - (showSub and 160 or 0) }),
   }
-  if subtitle then
+  if showSub then
     table.insert(labels, ui.label({ text = r.subtitle, fontSize = px(12), fontFamily = FONT, color = fg, opacity = 0.6,
                                   maxLines = 1, flexGrow = 1 }))
   end
@@ -202,7 +204,7 @@ render = function()
                               showPreview and { list, preview(selected) } or { list }))
   end
   layer.render(ui.column({ fill = "#0000004d", flexGrow = 1, align = "center", onClick = close }, {
-    ui.box({ height = topGap() }),
+    ui.box({ height = TOP }),
     ui.column({ key = "card", width = showPreview and LIST_W + PREVIEW_W or LIST_W, radius = 18, fill = "surface/0.86",
                 border = "outline/0.35", borderWidth = 1, clip = true, align = "stretch",
                 onClick = function() end }, card),
