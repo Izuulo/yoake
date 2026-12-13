@@ -100,8 +100,9 @@ Activated commands are plain `noctalia.runAsync` calls and outlive the layer's r
 - **calc, windows, actions, web, files, tankobon, lumen:** the logic of today's `plugins/<name>/provider.luau`,
   turned into this module shape (`launcher.setResults` becomes `done`, `launcher.setQuery` becomes the layer setting
   the text). Files goes back to a plain `/` (the `//` was only for Noctalia's launcher). `~` with nothing after it
-  typed into an empty bar opens the Tankobon panel (`noctalia msg panel-open yoake/tankobon:library`) and closes
-  Spotlight.
+  typed into an empty bar grows the card into Tankobon's face (`face.luau`, a copy of yomichi's Tankobon face; logic
+  in `tkpanel.luau`), with its own submaps (`spotlight-face*` in desk/binds.lua) for Tab, ←/→, Ctrl+1…5, Ctrl+O/G/M
+  and Escape/Backspace going back.
 - **rank.luau:** `parse(text)` → `{ source = id|nil, term }`; `merge(answers, prefixed)` → sections, with Top Hit =
   the best row with a score above 0 (`fuzzyScore`'s scale isn't documented), taken out of its own section.
 - **Stale answers:** each keystroke bumps a sequence number; a source's `done` for an older number is dropped.
@@ -134,4 +135,4 @@ Activated commands are plain `noctalia.runAsync` calls and outlive the layer's r
   OnlyShowIn, earlier directory wins).
 - By hand: Super and Super+Space open it as just the bar; typing `fire` shows Top Hit + Applications; each prefix
   answers and its Enter does the right thing; ↑ ↓ wrap; hover and click; Escape closes; a second open starts empty;
-  `~` alone opens the Tankobon panel.
+  `~` alone opens Tankobon's face.

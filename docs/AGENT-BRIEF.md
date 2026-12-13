@@ -25,8 +25,8 @@ Read this whole file before you start, then `~/yoake/README.md`, `config/noctali
 - **Item 3, Spotlight (2026-12-13):** `config/noctalia/plugins/spotlight` (`yoake/spotlight`; spec in `docs/specs/`)
   replaces Noctalia's launcher for Super and Super+Space. A `[[service]]` (`svc.luau`) shows the `search` layer and
   enters Hyprland's `spotlight` submap, which sends the layer its keys as IPC. One module per source: apps, windows,
-  actions, files, web, tankobon, lumen, calc. Prefixes `=` `@` `>` `/` `!` `~` `?`; `~` typed into an empty bar opens
-  the Tankobon panel (`tankobon/panel.luau`). No pinned apps. Noctalia's own launcher stays only for Super+. (`/emo`)
+  actions, files, web, tankobon, lumen, calc. Prefixes `=` `@` `>` `/` `!` `~` `?`; `~` typed into an empty bar grows
+  the card into Tankobon's face (`spotlight/face.luau`, yomichi's 1:1). No pinned apps. Noctalia's own launcher stays only for Super+. (`/emo`)
   and Super+/ (`/keys`, the `keys` plugin). Enabling a new plugin needs `noctalia msg plugins enable yoake/<name>`
   too: settings.toml keeps its own `[plugins] enabled` list, which wins over config.toml.
 - **Still open from item 2:** README gallery screenshots.

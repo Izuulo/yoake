@@ -52,7 +52,8 @@ screen, window switcher, screenshots and session menu. Nothing from Caelestia or
 <kbd>Super</kbd> or <kbd>Super</kbd>+<kbd>Space</kbd> opens tsukiyo's Spotlight look, rebuilt as a Noctalia plugin
 ([`config/noctalia/plugins/spotlight`](config/noctalia/plugins/spotlight)): just a search bar 22% down a dimmed screen,
 which grows into results as you type (Top Hit, then apps, windows and actions). <kbd>↑</kbd> <kbd>↓</kbd> pick,
-<kbd>Enter</kbd> runs, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> resumes in Tankobon, <kbd>Esc</kbd> or a click outside closes.
+<kbd>Enter</kbd> runs, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs a row's other action (on a Tankobon show: its face),
+<kbd>Esc</kbd> or a click outside closes.
 Start with a symbol to search one thing:
 
 | Type | Searches |
@@ -62,7 +63,7 @@ Start with a symbol to search one thing:
 | `>` | actions: lock, sleep, log out, restart, wallpaper, screenshot, … |
 | `/` | files in `~` (tsukiyo's plocate index) |
 | `!` | the web (Brave Search), or opens a URL |
-| `~` | [Tankobon](https://github.com/Izuulo/tankobon): `~` alone opens a panel of cover cards (Continue watching / reading, library search); `~frieren`, `~mal …`, `~> …` search as rows |
+| `~` | [Tankobon](https://github.com/Izuulo/tankobon): `~` alone grows the card into yomichi's Tankobon face (Continue · Anime · Manga · Folders · Calendar, the show with its seasons and episodes or volumes; type to search or filter: `tv`, `completed`, `airing`, …); `~frieren`, `~mal …`, `~> …` search as rows |
 | `?` | asks Lumen |
 
 Noctalia's own launcher is still there for emoji (<kbd>Super</kbd>+<kbd>.</kbd>) and the desktop's keys

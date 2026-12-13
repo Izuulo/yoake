@@ -115,6 +115,25 @@ function M.mode(term, prefixed)
   return { mode = "search", text = t, limit = 8 }
 end
 
+-- "frieren s2e3" -> "frieren": the show's name, for matching titles (Tankobon resolves the episode itself). What's cut
+-- off the end: s2e3, season 2 ep 3, ep 3 / episode 3 / e3, ch 27 / chapter 27.5, vol 3 / volume 3 / v3, or a number.
+local TARGETS = { "s%d+%s*e%d+", "season%s*%d+%s*episode%.?%s*%d+", "season%s*%d+%s*ep%.?%s*%d+",
+                  "season%s*%d+%s*%.?%s*%d+", "episode%.?%s*%d+", "ep%.?%s*%d+", "e%.?%s*%d+",
+                  "chapter%.?%s*%d+%.?%d*", "ch%.?%s*%d+%.?%d*", "volume%.?%s*%d+", "vol%.?%s*%d+", "v%.?%s*%d+",
+                  "%d+%.?%d*" }
+function M.nameOnly(text)
+  local t = trim(text)
+  local lower = t:lower()
+  for _, p in TARGETS do
+    local at = lower:find("%s+" .. p .. "$")
+    if at then
+      local name = trim(t:sub(1, at - 1))
+      return name ~= "" and name or t
+    end
+  end
+  return t
+end
+
 -- A decoded tankobon-query answer -> itself, or { error = { kind, message } }. nil (no JSON) means the tool didn't run.
 function M.parse(v)
   if type(v) ~= "table" then return { error = { kind = "missing", message = "" } } end

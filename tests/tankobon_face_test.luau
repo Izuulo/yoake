@@ -182,6 +182,13 @@ do
   eq("mangaka stays the text", P.mode("mal mangaka", true).text, "mangaka")
   eq("unprefixed short", P.mode("fr", false).mode, "none")
   eq("unprefixed", P.mode("frieren", false).limit, 3)
+  eq("name of s2e3", P.nameOnly("frieren s2e3"), "frieren")
+  eq("name of ch 27.5", P.nameOnly("Berserk ch 27.5"), "Berserk")
+  eq("name of vol 3", P.nameOnly("berserk vol. 3"), "berserk")
+  eq("name of season 2 ep 3", P.nameOnly("frieren season 2 ep 3"), "frieren")
+  eq("name of a number", P.nameOnly("kaiju 8"), "kaiju")
+  eq("name alone", P.nameOnly("frieren"), "frieren")
+  eq("only a target", P.nameOnly("3"), "3")
   eq("mal type", P.malType("light_novel"), "Light novel")
   eq("mal type unknown", P.malType("radio_drama"), "Radio drama")
 end
