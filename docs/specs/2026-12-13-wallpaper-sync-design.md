@@ -1,6 +1,19 @@
 # Wallpaper sync: my skwd picker and Noctalia's own wallpaper, one state
 
-Status: **draft, waiting for my OK** (brief item 1).
+Status: **built 2026-12-13** (brief item 1). Decisions, which override the design below where they differ:
+
+- **Alt+X = Noctalia's picker**, and it shows everything: `[wallpaper] directory` is yoake's library
+  (`~/.local/share/yoake/wallpapers`, built by `config/hypr/scripts/wallsync`): `Pictures/` links to
+  `~/Pictures/Wallpapers` (Wallhaven downloads), and `Videos/` and `Workshop/` have a still for every video wallpaper and
+  playable Workshop subscription (scenes and videos; web items and presets are left out). Picking a still starts that
+  video or scene. **Super+Alt+X = skwd's full picker** (`skwd wall toggle`).
+- **Noctalia's transitions only.** wallfx's `noctalia` target hands over without the outline.
+- **wallfx changes are a tsukiyo PR** (branch `wallfx/noctalia-target`). wallsync needs it, and stops with a message
+  when the picker's wallfx has no `noctalia` target.
+- **skwd-daemon's restore stays on** (tsukiyo uses it). wallsync corrects it 4 s and 12 s after every daemon
+  (re)connect instead: what wallfx recorded comes back, anything else drawing over Noctalia is stopped.
+- **Known limit:** a scene is one process for all its screens, and skwd-daemon always restarts it on every screen it
+  had. So a picture on one screen stops the scene on both, and the other screen keeps the scene's still as a picture.
 
 ## The problem today
 
