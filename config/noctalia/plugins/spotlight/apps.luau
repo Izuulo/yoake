@@ -1,6 +1,6 @@
 --!nonstrict
 -- Applications: every visible .desktop app, matched on its name, generic name and keywords. Enter launches it.
--- The list is read when Spotlight opens, at most once a minute (find + readFile; desktop.luau parses).
+-- The list is read when Spotlight opens, at most once a minute (find + awk; desktop.luau parses).
 local Desktop = require("./desktop.luau")
 
 local M = { id = "apps", section = "Applications", global = true }
@@ -23,17 +23,26 @@ local function dirs()
   return out
 end
 
+-- awk keeps only what desktop.luau reads from each file (group headers and the [Desktop Entry] keys it uses): reading
+-- and parsing every whole file in Luau ran past Noctalia's CPU budget for one callback. Each file comes out as
+-- "\30" (record separator), its path inside the folder, a newline, then its kept lines. Folders in priority order.
+local AWK = [[
+FNR == 1 { sub(/^\357\273\277/, ""); printf "\036%s\n", substr(FILENAME, 3); g = "" }
+/^\[.*\][ \t]*$/ { g = $0; sub(/[ \t]*$/, "", g); print g; next }
+g == "[Desktop Entry]" && /^(Type|Name|GenericName|Keywords|Icon|NoDisplay|Hidden|OnlyShowIn|NotShowIn)[ \t]*=/ { print }
+]]
+
 local function read()
-  -- One line per file: its path inside the folder, a tab, the full path. Folders in priority order.
   local argv = { "sh", "-c",
-                 'for d in "$@"; do [ -d "$d" ] && find -L "$d" -type f -name "*.desktop" -printf "%P\\t%p\\n"; done', "sh" }
+                 'awkp=$1; shift; for d in "$@"; do [ -d "$d" ] && (cd "$d" && find -L . -type f -name "*.desktop" -exec awk "$awkp" {} +); done',
+                 "sh", AWK }
   for _, d in dirs() do table.insert(argv, d) end
   noctalia.runAsync(argv, function(result)
     local ok, err = pcall(function()
       local files = {}
-      for line in (result.stdout or ""):gmatch("[^\n]+") do
-        local rel, path = line:match("^(.-)\t(.+)$")
-        if rel then table.insert(files, { rel = rel, text = noctalia.readFile(path) or "" }) end
+      for rec in (result.stdout or ""):gmatch("\30([^\30]*)") do
+        local rel, text = rec:match("^([^\n]*)\n?(.*)$")
+        if rel and rel ~= "" then table.insert(files, { rel = rel, text = text }) end
       end
       entries = Desktop.collect(files, DESKTOP)
     end)
