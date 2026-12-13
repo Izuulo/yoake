@@ -27,10 +27,12 @@ Noctalia's keys list).
 - **Search bar:** a magnifier glyph (`ui.glyph`), then `ui.input` with `fontSize = 22`, `frameVisible = false`,
   `focus = true`, placeholder `Spotlight Search`. The text is fresh on every open.
 - **Prefix hint:** when the text is only a prefix (`!`, `=`, …), one dim row under the bar says what it does, e.g.
-  `! Search or enter a URL`, `= Calculate`, `@ Open windows`.
+  `! Search the web, or enter a URL`, `= Calculate: a sum, a conversion (5 ft to cm) or a date`, `? Ask Lumen`.
+  Sources with `emptyLists` (`@`, `>`, `~`) list their rows right away instead and show no hint.
 - **Sections:** each with a small dim header (`fontSize = 11`, `on_surface_variant`): **Top Hit**, then the sources
   in this order: Applications, Windows, Actions, Files, Web, Tankobon, Lumen, Calculator. Empty sections aren't shown.
-  Plain search: up to 5 rows per section. Under a prefix: only that source, up to 50 rows, no Top Hit.
+  Plain search: up to 5 rows per section. Under a prefix: only that source, up to 50 rows, no Top Hit. A row marked
+  `noTop` (Log Out, Restart, Shut Down and Suspend in plain search) is never the Top Hit; it stays in its section.
 - **Rows:** 44 px high, radius 10, `paddingH = 12`. A 28 px icon (`ui.image` with `noctalia.appIconPath(icon, 56)`,
   cached per name), or `ui.glyph` when there's no icon file. Title 15 px, one line. Selected row: `fill = "primary/0.9"`,
   title and glyph in `on_primary`, the subtitle shown after the title at 12 px and 60% opacity. Not selected: no
@@ -48,7 +50,8 @@ Noctalia's keys list).
 - **↑ / ↓** move the selection, wrapping. The first row is selected after every search.
 - **Enter** (`onSubmit`) runs the selected row and closes Spotlight.
 - **Ctrl+Enter** runs the row's alternate action where it has one (Tankobon: resume; otherwise the same as Enter).
-- **Escape** or a click outside the card closes (through the submap).
+- **Escape** closes through the submap (it sends `escape`). A click outside the card closes directly, and leaves the
+  submap like every close does.
 - Hovering a row selects it; clicking runs it. Hover is ignored for 0.4 s after a key or new rows, so a resting
   pointer doesn't steal the selection back on every re-render.
 - No fallbacks were needed: Ctrl+Enter comes through the submap (Tankobon resumes on it), and `ui.scroll` keeps the
@@ -66,7 +69,7 @@ config/noctalia/plugins/spotlight/
   rank.luau           -- prefix parsing, merging sources into sections, Top Hit
   desktop.luau  desktop-keys.awk   -- the .desktop parser, and the awk that pre-filters its input
   apps.luau  calc.luau  windows.luau  actions.luau  web.luau  files.luau  tankobon.luau  lumen.luau   -- the sources
-  tankobon-open.sh    -- moved from plugins/tankobon/open.sh (the Tankobon panel keeps its own copy)
+  (tankobon.luau runs ../tankobon/open.sh, the Tankobon panel's script, shared: not moved or copied)
 tests/spotlight_test.luau  tests/spotlight_awk_test.sh
 ```
 
@@ -76,10 +79,17 @@ Every source module returns the same table:
 {
   id = "windows", section = "Windows", symbol = "@", hint = "Open windows",
   global = true,                      -- answers plain search too (apps, windows, actions; others prefix only)
-  query = function(term, done) ... done(rows) end,   -- rows: { id, title, subtitle?, icon?, glyph?, score, alt? }
-  activate = function(row, alt) ... return keepOpen end,
+  emptyLists = true,                  -- optional: the bare prefix lists rows instead of showing the hint
+  open = function() ... end,          -- optional: runs on every open (apps reads its list here)
+  query = function(term, done, prefixed, guard) ... done(rows) end,
+    -- rows: { id, title, subtitle?, icon?, glyph?, score, alt?, noTop? }; an id of "" is a hint row (never run).
+    -- guard(fn) wraps a runAsync callback: an error in it becomes the source's "couldn't answer" row
+  activate = function(row, alt) ... end,   -- returns nothing; Spotlight always closes after it (an error keeps it open)
 }
 ```
+
+Activated commands are plain `noctalia.runAsync` calls and outlive the layer's runtime when it is destroyed on close
+(checked with a `sleep 2; touch` child; `noctalia.copyToClipboard` too).
 
 - **apps** (new): lists `*.desktop` in `$XDG_DATA_HOME/applications` and each `$XDG_DATA_DIRS/applications`
   (one `runAsync`; `desktop-keys.awk` cuts each file down to the few keys the parser reads, because parsing whole
@@ -98,7 +108,8 @@ Every source module returns the same table:
   Sources answer one by one and the layer re-renders as they come in. There's no debounce (Noctalia plugins have no
   timer); stale answers are dropped instead.
 - **A failing source** (bad JSON, missing tool) answers with one row `<Section> couldn't answer` and the reason as its
-  subtitle; the other sections are unaffected.
+  subtitle; the other sections are unaffected. An error inside a source's `runAsync` callback counts too, through the
+  `guard` the layer hands each `query`.
 
 ### What goes away
 
@@ -114,9 +125,11 @@ Every source module returns the same table:
 ## Testing
 
 - `tests/run.sh` passes: config validates with no warnings, plugin lint is clean.
+  It also runs `luau-analyze` over the plugins and fails on undefined names (the Noctalia globals and the callbacks it
+  calls by name are filtered, explicitly).
 - `tests/spotlight_test.luau`, run from `tests/run.sh` when a `luau` binary is there (Arch's `luau` package; without it
-  run.sh prints `skip: luau not installed`, like it does for luac): stubs `noctalia`, then checks
-  `rank.parse` for every prefix and for plain text, `rank.merge` (5 per section, Top Hit threshold and removal, empty
+  run.sh prints `skip: luau not installed`, like it does for luac): checks
+  `rank.parse` for every prefix and for plain text, `rank.merge` (5 per section, Top Hit selection and removal, empty
   sections dropped, prefix mode has no Top Hit), and the apps `.desktop` parser on fixture text (NoDisplay, Hidden,
   OnlyShowIn, earlier directory wins).
 - By hand: Super and Super+Space open it as just the bar; typing `fire` shows Top Hit + Applications; each prefix
