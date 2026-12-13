@@ -15,7 +15,9 @@ function M.query(term, done, _prefixed, guard)
 end
 
 function M.activate(row)
-  noctalia.copyToClipboard(row.id, "text/plain")
+  -- qalc writes a real minus sign (U+2212); what's pasted should be an ASCII "-" that other tools can read
+  local plain = row.id:gsub("\u{2212}", "-")
+  noctalia.copyToClipboard(plain, "text/plain")
 end
 
 return M
