@@ -65,8 +65,8 @@ location = "~/.config/noctalia/plugins"
 
 # Wallpapers: the picker shows yoake's library (hypr/scripts/wallsync builds it): Pictures/ is ~/Pictures/Wallpapers,
 # Videos/ and Workshop/ hold a still for each video wallpaper and Workshop subscription. Picking one of those starts
-# it through skwd-daemon; Noctalia draws every picture itself. Its own transitions play (wallfx's outline doesn't
-# run here).
+# it through skwd-daemon; Noctalia draws every picture itself. Its own transitions play, unless the "Outline
+# transition (wallfx)" switch is on (Settings -> Plugins, plugin yoake/wallfx): then wallfx's outline covers them.
 [wallpaper]
 directory = "~/.local/share/yoake/wallpapers"
 

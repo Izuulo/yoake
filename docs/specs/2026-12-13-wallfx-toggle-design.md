@@ -1,6 +1,6 @@
 # wallfx's outline transition as a setting in Noctalia
 
-Status: **approved 2026-12-13** (default off; fallback to skwd-picker-only if the flash from Noctalia's picker looks wrong). Builds on `2026-12-13-wallpaper-sync-design.md`.
+Status: **built 2026-12-13** (default off). Noctalia-picker changes are caught by wallsync's 0.5 s poll; in the live test wallfx was running the outline by the second frame, with no visible Noctalia transition at the screen edges, so no fallback and no fade/duration change were needed. wallfx's side: Izuulo/tsukiyo `wallfx/noctalia-outline`. Builds on `2026-12-13-wallpaper-sync-design.md`.
 
 ## What I want
 
