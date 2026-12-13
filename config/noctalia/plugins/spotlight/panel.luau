@@ -54,13 +54,14 @@ local function row(r, index)
   local hint = r.id == ""
   local fg = selected and "on_primary" or (hint and "on_surface_variant" or "on_surface")
   local path = iconPath(r.icon)
+  local subtitle = selected and r.subtitle and r.subtitle ~= ""
   local children = {
     path and ui.image({ path = path, width = 28, height = 28, fit = "contain" })
       or ui.glyph({ name = r.glyph or "file", size = 22, color = fg }),
     ui.label({ text = r.title or "", fontSize = 15, color = fg, maxLines = 1,
-               maxWidth = selected and 360 or WIDTH - 100 }),
+               maxWidth = subtitle and 360 or WIDTH - 100 }),
   }
-  if selected and r.subtitle and r.subtitle ~= "" then
+  if subtitle then
     table.insert(children, ui.label({ text = r.subtitle, fontSize = 12, color = fg, opacity = 0.6, maxLines = 1,
                                       flexGrow = 1 }))
   end
@@ -177,7 +178,10 @@ function onOpen(_context)
   seq += 1
   inputGen += 1
   for _, s in SOURCES do
-    if s.open then pcall(s.open) end
+    if s.open then
+      local ok, err = pcall(s.open)
+      if not ok then answers[s.id] = { failRow(s, err) } end
+    end
   end
   render()
 end

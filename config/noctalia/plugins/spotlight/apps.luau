@@ -8,12 +8,16 @@ local M = { id = "apps", section = "Applications", global = true }
 local DESKTOP = "Hyprland"
 local entries = {}
 local readAt = nil
+local readError = nil   -- why the last read failed, until one works
 local waiting = nil   -- { term, done } asked before the first read finished
 
 local function dirs()
-  local home = noctalia.getenv("XDG_DATA_HOME") or noctalia.expandPath("~/.local/share")
+  local home = noctalia.getenv("XDG_DATA_HOME")
+  if home == nil or home == "" then home = noctalia.expandPath("~/.local/share") end
   local out = { home .. "/applications" }
-  for d in (noctalia.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"):gmatch("[^:]+") do
+  local data = noctalia.getenv("XDG_DATA_DIRS")
+  if data == nil or data == "" then data = "/usr/local/share:/usr/share" end
+  for d in data:gmatch("[^:]+") do
     table.insert(out, d .. "/applications")
   end
   return out
@@ -22,16 +26,23 @@ end
 local function read()
   -- One line per file: its path inside the folder, a tab, the full path. Folders in priority order.
   local argv = { "sh", "-c",
-                 'for d in "$@"; do [ -d "$d" ] && find -L "$d" -name "*.desktop" -printf "%P\\t%p\\n"; done', "sh" }
+                 'for d in "$@"; do [ -d "$d" ] && find -L "$d" -type f -name "*.desktop" -printf "%P\\t%p\\n"; done', "sh" }
   for _, d in dirs() do table.insert(argv, d) end
   noctalia.runAsync(argv, function(result)
-    local files = {}
-    for line in (result.stdout or ""):gmatch("[^\n]+") do
-      local rel, path = line:match("^(.-)\t(.+)$")
-      if rel then table.insert(files, { rel = rel, text = noctalia.readFile(path) or "" }) end
+    local ok, err = pcall(function()
+      local files = {}
+      for line in (result.stdout or ""):gmatch("[^\n]+") do
+        local rel, path = line:match("^(.-)\t(.+)$")
+        if rel then table.insert(files, { rel = rel, text = noctalia.readFile(path) or "" }) end
+      end
+      entries = Desktop.collect(files, DESKTOP)
+    end)
+    if ok then
+      readAt = os.time()
+      readError = nil
+    else
+      readError = err
     end
-    entries = Desktop.collect(files, DESKTOP)
-    readAt = os.time()
     if waiting then
       local w = waiting
       waiting = nil
@@ -51,7 +62,12 @@ end
 
 function M.query(term, done)
   if readAt == nil then
-    waiting = { term = term, done = done }
+    if readError then
+      done({ { id = "", title = "Applications couldn't be read", subtitle = tostring(readError),
+               glyph = "alert-triangle" } })
+    else
+      waiting = { term = term, done = done }
+    end
     return
   end
   local out = {}
