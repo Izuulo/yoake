@@ -1,6 +1,6 @@
 # Claude usage rings in the bar
 
-Status: **draft 2026-12-13**, waiting for OK (brief item 4).
+Status: **built 2026-12-13** (brief item 4). The panel reset line uses `on_surface_variant/0.7` (Noctalia deprecated `outline`).
 
 ## What I want
 

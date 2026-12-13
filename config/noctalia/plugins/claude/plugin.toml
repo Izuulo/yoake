@@ -1,0 +1,21 @@
+id = "yoake/claude"
+name = "Claude limits"
+version = "1.0.0"
+plugin_api = 56
+icon = "chart-donut"
+description = "Claude Code's 5 hour and weekly rate limits as two rings in the bar, read from ari's usage.json."
+
+# The rings: put "yoake/claude:rings" in a bar section. Click opens the panel below.
+[[widget]]
+id = "rings"
+entry = "widget.luau"
+
+# Per window: percentage, a bar and the reset countdown. Grows out of the bar under the rings.
+[[panel]]
+id = "limits"
+entry = "panel.luau"
+width = 300
+height = "content"
+max_height = 260
+placement = "attached"
+open_near_click = true
