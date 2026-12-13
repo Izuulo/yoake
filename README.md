@@ -57,7 +57,7 @@ It opens on my pinned apps. Start the search with a symbol to search one thing:
 | `@` | open windows; Enter focuses |
 | `>` | actions: lock, sleep, log out, restart, wallpaper, screenshot, … |
 | `!` | the web (Brave Search), or opens a URL |
-| `~` | [Tankobon](https://github.com/Izuulo/tankobon): Continue, the library, `~mal …`, `~> …` commands |
+| `~` | [Tankobon](https://github.com/Izuulo/tankobon): `~` alone opens a panel of cover cards (Continue watching / reading, library search); `~frieren`, `~mal …`, `~> …` search as rows |
 | `?` | asks Lumen |
 | `//` | files in `~` (tsukiyo's plocate index) |
 | `/keys` | the desktop's keys (<kbd>Super</kbd>+<kbd>/</kbd>) |

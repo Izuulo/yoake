@@ -1,7 +1,7 @@
 id = "yoake/tankobon"
 name = "Tankobon"
 version = "1.0.0"
-plugin_api = 56
+plugin_api = 59
 icon = "device-tv"
 description = "Your Tankobon library, Continue, MyAnimeList and Tankobon's commands (~ in the launcher)."
 
@@ -12,3 +12,13 @@ entry = "provider.luau"
 include_in_global_search = true
 glyph = "device-tv"
 debounce_ms = 120
+
+# The panel: cover cards for Continue watching / reading and library search. "~" typed into an empty launcher opens it.
+[[panel]]
+id = "library"
+entry = "panel.luau"
+width = 1000
+height = 700
+placement = "floating"
+position = "center"
+keyboard_focus = "exclusive"

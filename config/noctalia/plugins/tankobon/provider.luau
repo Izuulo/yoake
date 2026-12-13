@@ -1,7 +1,7 @@
 --!nonstrict
 -- ~ : Tankobon, through `tankobon-query` (read-only JSON) and tankobon:// links, ported from tsukiyo's Spotlight
 -- plugin (~/tsukiyo/spotlight/plugins/tankobon/tankobon.js).
---   ~               Continue watching, then Continue reading; Enter resumes
+--   ~               opens the Tankobon panel (panel.luau); backspacing to "~" lists Continue here, Enter resumes
 --   ~frieren        your library (s2e3, ch 27, vol 3 after a name jump to that episode or chapter); Enter opens it
 --   ~mal frieren    MyAnimeList ("mal manga ..." for manga); Enter opens the MAL page in Tankobon
 --   ~> sync         Tankobon's commands and Settings pages
@@ -199,10 +199,22 @@ local function commandRows(text)
   return out
 end
 
+-- "~" typed into an empty launcher opens the panel (panel.luau); backspacing down to "~" lists Continue as rows.
+-- This provider sees every plain search, so the previous text says which of the two happened.
+local lastQuery, lastAt = "", 0
+
 function onQuery(query)
+  local previous, previousAt = lastQuery, lastAt
+  lastQuery, lastAt = query, os.time()
   local rest = strip(query)
   if not rest then
     launcher.setResults(query, {})
+    return
+  end
+  local fresh = previous == "" or previous:sub(1, 1) ~= SYMBOL or os.time() - previousAt > 3
+  if rest == "" and fresh then
+    launcher.setResults(query, { hint("Opening Tankobon…", "", "device-tv") })
+    noctalia.runAsync({ "noctalia", "msg", "panel-open", "yoake/tankobon:library" })
     return
   end
   local text = noctalia.string.trim(rest)

@@ -25,7 +25,8 @@ Read this whole file before you start, then `~/yoake/README.md`, `config/noctali
 - **Item 3 plugins (2026-12-13):** `config/noctalia/plugins/{calc,windows,actions,web,tankobon,lumen,files,keys}`, one
   launcher provider each (Pokémon left out on purpose). `= @ > ! ~ ?` are typed bare: those providers have no prefix,
   set `include_in_global_search`, get the raw text and answer only when it starts with their symbol. `/` can't be bare
-  (it opens Noctalia's mode list), so files are `//` and keys `/keys`. Enabling a new plugin needs `noctalia msg plugins enable yoake/<name>` too:
+  (it opens Noctalia's mode list), so files are `//` and keys `/keys`. Bare `~` opens the Tankobon panel
+  (`tankobon/panel.luau`: cover cards, progress, library search), since launcher rows can't be bigger. Enabling a new plugin needs `noctalia msg plugins enable yoake/<name>` too:
   settings.toml keeps its own `[plugins] enabled` list, which wins over config.toml.
 - **Still open from item 2:** README gallery screenshots.
 - **Still to do from item 0:**
