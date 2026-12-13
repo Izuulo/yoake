@@ -1,0 +1,119 @@
+"""wallsync: what Noctalia's changes lead to, the library it builds, and reading Noctalia's settings. Nothing real is
+touched: every path is a temp dir and wallfx is a stub."""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WALLSYNC = os.path.join(HERE, "..", "config", "hypr", "scripts", "wallsync")
+
+
+def load(tmp):
+    os.environ["YOAKE_WALL_LIBRARY"] = os.path.join(tmp, "lib")
+    os.environ["YOAKE_NOCTALIA_SETTINGS"] = os.path.join(tmp, "settings.toml")
+    loader = importlib.machinery.SourceFileLoader("wallsync", WALLSYNC)
+    spec = importlib.util.spec_from_loader("wallsync", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+SCENE = {"type": "we", "we_id": "7"}
+VIDEO = {"type": "video", "path": "/v/clip.mp4"}
+
+
+class Decide(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = load(self.tmp.name)
+        self.index = {"/lib/Workshop/a · 7.png": SCENE, "/lib/Videos/clip.png": VIDEO}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_a_workshop_still_starts_the_scene(self):
+        got = self.ws.decide({"DP-1": "/lib/Workshop/a · 7.png", "DP-3": "/lib/Workshop/a · 7.png"}, {}, self.index)
+        self.assertEqual(got, [("/lib/Workshop/a · 7.png", ["DP-1", "DP-3"], SCENE)])
+
+    def test_a_still_already_on_the_other_screen_counts_for_both(self):
+        walls = {"DP-1": "/lib/Workshop/a · 7.png", "DP-3": "/lib/Workshop/a · 7.png"}
+        got = self.ws.decide({"DP-1": "/lib/Workshop/a · 7.png"}, {}, self.index, walls)
+        self.assertEqual(got[0][1], ["DP-1", "DP-3"])
+
+    def test_a_video_still_starts_the_video(self):
+        got = self.ws.decide({"DP-3": "/lib/Videos/clip.png"}, {}, self.index)
+        self.assertEqual(got, [("/lib/Videos/clip.png", ["DP-3"], VIDEO)])
+
+    def test_wallfx_own_change_needs_nothing(self):
+        playing = {"DP-3": dict(SCENE, still="/lib/Workshop/a · 7.png")}
+        self.assertEqual(self.ws.decide({"DP-3": "/lib/Workshop/a · 7.png"}, playing, self.index), [])
+
+    def test_a_picture_over_a_player_stops_it(self):
+        playing = {"DP-1": dict(VIDEO, still="/lib/Videos/clip.png")}
+        self.assertEqual(self.ws.decide({"DP-1": "/p/pic.webp"}, playing, self.index), [("/p/pic.webp", ["DP-1"], None)])
+
+    def test_a_picture_with_nothing_playing_needs_nothing(self):
+        self.assertEqual(self.ws.decide({"DP-1": "/p/pic.webp"}, {}, self.index), [])
+
+    def test_noctalia_settings(self):
+        with open(os.environ["YOAKE_NOCTALIA_SETTINGS"], "w") as f:
+            f.write('[wallpaper.default]\npath = "/d.png"\n\n[wallpaper.monitors.DP-1]\npath = "/a.png"\n\n'
+                    '[wallpaper.monitors.DP-3]\npath = "/b.png"\n')
+        self.assertEqual(self.ws.noctalia_walls(os.environ["YOAKE_NOCTALIA_SETTINGS"]), {"DP-1": "/a.png", "DP-3": "/b.png"})
+        self.assertEqual(self.ws.noctalia_walls("/nonexistent"), {})
+
+
+class Library(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = self.tmp.name
+        self.ws = ws = load(t)
+        self.pics, self.vids, self.shop = (os.path.join(t, d) for d in ("pics", "vids", "shop"))
+        for d in (self.pics, self.vids, self.shop):
+            os.makedirs(d)
+        open(os.path.join(self.vids, "clip.mp4"), "wb").close()
+        self.frame = os.path.join(t, "clip-frame.png")
+        open(self.frame, "wb").close()
+        for we, kind, title in (("7", "scene", "A/B scene"), ("8", "web", "A web page"), ("9", "Video", "Clip")):
+            os.makedirs(os.path.join(self.shop, we))
+            with open(os.path.join(self.shop, we, "project.json"), "w") as f:
+                json.dump({"type": kind, "title": title}, f)
+            open(os.path.join(self.shop, we, "preview.jpg"), "wb").close()
+        ws._skwd_paths = lambda: (self.pics, self.vids, self.shop)
+        ws.SCENE_RENDERS = os.path.join(t, "renders")
+        self.fx = type("FX", (), {"frame": staticmethod(lambda p: self.frame)})()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_build(self):
+        index = self.ws.build_library(self.fx)
+        lib = self.ws.LIB
+        self.assertEqual(os.readlink(os.path.join(lib, "Pictures")), self.pics)
+        self.assertEqual(sorted(os.listdir(os.path.join(lib, "Workshop"))), ["A B scene · 7.jpg", "Clip · 9.jpg"])
+        self.assertEqual(os.listdir(os.path.join(lib, "Videos")), ["clip.png"])
+        self.assertEqual(index[os.path.join(lib, "Workshop", "A B scene · 7.jpg")], {"type": "we", "we_id": "7"})
+        self.assertEqual(index[os.path.join(lib, "Videos", "clip.png")]["path"], os.path.join(self.vids, "clip.mp4"))
+
+    def test_rebuild_drops_unsubscribed_and_keeps_strangers(self):
+        self.ws.build_library(self.fx)
+        stranger = os.path.join(self.ws.LIB, "Workshop", "mine.png")
+        open(stranger, "wb").close()
+        import shutil
+        shutil.rmtree(os.path.join(self.shop, "7"))
+        self.ws.build_library(self.fx)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.ws.LIB, "Workshop"))), ["Clip · 9.jpg", "mine.png"])
+
+    def test_a_cached_scene_render_beats_the_preview(self):
+        os.makedirs(self.ws.SCENE_RENDERS)
+        render = os.path.join(self.ws.SCENE_RENDERS, "7-2560x1440.png")
+        open(render, "wb").close()
+        self.ws.build_library(self.fx)
+        self.assertEqual(os.readlink(os.path.join(self.ws.LIB, "Workshop", "A B scene · 7.png")), render)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -24,6 +24,9 @@ fi
 
 bash -n "$R/install.sh" || bad "install.sh doesn't parse"
 
+# The wallpaper sync (config/hypr/scripts/wallsync)
+python3 -I "$R/tests/wallsync_test.py" 2>&1 | tail -1 | grep -q '^OK' || bad "tests/wallsync_test.py"
+
 # kigae.profile: every linked source exists in the repo
 while read -r dst src; do
     [ -e "$R/$src" ] || bad "kigae.profile: $dst -> $src, but $src doesn't exist"

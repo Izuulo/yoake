@@ -19,7 +19,8 @@ bind("SUPER + Period", nmsg("panel-toggle launcher /emo"))   -- emoji picker
 bind("SUPER + V", nmsg("panel-toggle clipboard"))   -- clipboard history
 bind("SUPER + ALT + N", nmsg("panel-toggle control-center"))   -- control centre (notifications, quick settings)
 bind("SUPER + ALT + Comma", nmsg("settings-toggle"))   -- Noctalia's settings
-bind("ALT + X", nmsg("panel-toggle wallpaper"))   -- wallpaper picker
+bind("ALT + X", nmsg("panel-toggle wallpaper"))   -- wallpaper picker (Noctalia's: pictures, videos, Workshop)
+bind("SUPER + ALT + X", exec("skwd wall toggle"))   -- skwd's full picker (views, Wallhaven and Workshop downloads)
 bind("SUPER + SHIFT + T", nmsg("theme-mode-toggle"))   -- dark <-> light
 bind("CTRL + ALT + C", nmsg("notification-clear-active"), locked)   -- dismiss notifications
 bind("CTRL + ALT + Delete", nmsg("panel-toggle session"))   -- session menu (lock, log out, reboot, shut down)

@@ -1,0 +1,408 @@
+#!/usr/bin/env python3
+"""yoake's wallpaper sync: my skwd picker and Noctalia's own wallpaper, one state.
+
+Noctalia draws every picture; skwd-daemon plays videos and Wallpaper Engine items on top of their still. wallfx
+(the skwd picker's apply, `wallfx apply`) does that when Noctalia runs (its "noctalia" target) and records what
+plays in ~/.local/state/wallfx/noctalia-playing.json. This watcher covers the rest:
+
+  LIBRARY  ~/.local/share/yoake/wallpapers, the folder Noctalia's picker shows (config.toml [wallpaper] directory):
+           Pictures/ is ~/Pictures/Wallpapers (Wallhaven downloads land there), Videos/ and Workshop/ hold a still
+           for each video wallpaper and each Workshop subscription (scene or video; web items can't play here).
+           Rebuilt at start and whenever skwd-daemon reports a file or Workshop item added or removed.
+  NOCTALIA Picking in Noctalia's picker (or wallpaper-next/random): a still from Videos/ or Workshop/ starts that
+           video / scene through wallfx; a plain picture stops whatever played on those screens.
+  STARTUP  skwd-daemon restores its last wallpaper whenever it starts (login, or after Steam quits). Once it is up,
+           whatever wallfx last recorded is put back, and anything else it started over Noctalia is stopped.
+
+It exits once Noctalia isn't this session's shell any more (a switch to another desktop).
+
+  wallsync            run (started by desk/execs.lua)
+  wallsync library    build the library once and exit
+  wallsync status     what Noctalia shows, what plays, and the library's size
+"""
+import fcntl
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+import tomllib
+
+HOME = os.path.expanduser("~")
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+LIB = os.environ.get("YOAKE_WALL_LIBRARY") or os.path.join(HOME, ".local", "share", "yoake", "wallpapers")
+SETTINGS = os.environ.get("YOAKE_NOCTALIA_SETTINGS") or os.path.join(HOME, ".local", "state", "noctalia", "settings.toml")
+SKWD_CONFIG = os.path.join(HOME, ".config", "skwd-wall", "config.json")
+WORKSHOP = os.path.join(HOME, ".local", "share", "Steam", "steamapps", "workshop", "content", "431960")
+SCENE_RENDERS = os.path.join(HOME, ".cache", "wallfx", "scene")
+DAEMON_SOCK = os.path.join(RUNTIME, "skwd", "daemon.sock")
+INDEX = os.path.join(LIB, ".index.json")
+PLAYABLE = ("scene", "video")
+IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif")
+VIDEO_EXTS = (".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v")
+
+
+def log(*a):
+    print("wallsync:", *a, file=sys.stderr, flush=True)
+
+
+# ───────────────────────────── wallfx ─────────────────────────────
+
+def wallfx_path():
+    """The picker's wallfx: skwd-daemon's SKWD_WALL_INSTALL (its systemd drop-in), else tsukiyo's."""
+    if os.environ.get("YOAKE_WALLFX"):
+        return os.environ["YOAKE_WALLFX"]
+    try:
+        env = subprocess.run(["systemctl", "--user", "show", "skwd-daemon", "-p", "Environment", "--value"],
+                             capture_output=True, text=True, timeout=5).stdout
+        m = re.search(r"SKWD_WALL_INSTALL=(\S+)", env)
+        if m and os.path.isfile(os.path.join(m.group(1), "wallfx", "wallfx")):
+            return os.path.join(m.group(1), "wallfx", "wallfx")
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return os.path.join(HOME, "tsukiyo", "wallpaper", "wallfx", "wallfx")
+
+
+def load_wallfx(path):
+    loader = importlib.machinery.SourceFileLoader("wallfx", path)
+    spec = importlib.util.spec_from_loader("wallfx", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    if not hasattr(mod, "noctalia_playing"):
+        raise SystemExit(f"wallsync: {path} has no Noctalia target (needs tsukiyo's wallfx with `noctalia`)")
+    return mod
+
+
+# ───────────────────────────── library ─────────────────────────────
+
+def _name(text):
+    text = re.sub(r"[/\x00-\x1f]", " ", str(text or "")).strip() or "untitled"
+    return re.sub(r"\s+", " ", text)[:80]
+
+
+def _skwd_paths():
+    try:
+        with open(SKWD_CONFIG, encoding="utf-8") as f:
+            p = json.load(f).get("paths") or {}
+    except (OSError, ValueError):
+        p = {}
+    pics = os.path.expanduser(p.get("wallpaper") or "~/Pictures/Wallpapers")
+    vids = os.path.expanduser(p.get("videoWallpaper") or "~/videowalls")
+    ws = os.path.expanduser(p.get("steamWorkshop") or WORKSHOP)
+    return pics, vids, ws
+
+
+def workshop_items(root):
+    """[(we_id, title, kind, item dir)] for the playable Workshop subscriptions."""
+    out = []
+    try:
+        ids = sorted(os.listdir(root))
+    except OSError:
+        return out
+    for we in ids:
+        d = os.path.join(root, we)
+        try:
+            with open(os.path.join(d, "project.json"), encoding="utf-8") as f:
+                p = json.load(f)
+        except (OSError, ValueError):
+            continue
+        kind = str(p.get("type") or "").lower()
+        if kind in PLAYABLE:
+            out.append((we, p.get("title") or we, kind, d))
+    return out
+
+
+def scene_still(fx, we, item_dir):
+    """A full-size render of the scene if wallfx has one cached, else its Workshop preview (a gif's first frame)."""
+    try:
+        renders = sorted(f for f in os.listdir(SCENE_RENDERS) if f.startswith(f"{we}-") and f.endswith(".png"))
+    except OSError:
+        renders = []
+    if renders:
+        return os.path.join(SCENE_RENDERS, renders[-1])
+    for name in ("preview.jpg", "preview.png", "preview.gif"):
+        p = os.path.join(item_dir, name)
+        if os.path.isfile(p):
+            return fx.frame(p) if p.endswith(".gif") else p
+    return None
+
+
+def wanted(fx):
+    """{library path: (link target, what)}; what is None for pictures, else {"type": "video"|"we", ...}."""
+    pics, vids, ws = _skwd_paths()
+    want = {}
+    if os.path.isdir(pics):
+        want[os.path.join(LIB, "Pictures")] = (pics, None)
+    try:
+        videos = sorted(f for f in os.listdir(vids) if f.lower().endswith(VIDEO_EXTS))
+    except OSError:
+        videos = []
+    for v in videos:
+        path = os.path.join(vids, v)
+        still = fx.frame(path)
+        if still:
+            want[os.path.join(LIB, "Videos", _name(os.path.splitext(v)[0]) + os.path.splitext(still)[1])] = (
+                still, {"type": "video", "path": path})
+    for we, title, kind, d in workshop_items(ws):
+        still = scene_still(fx, we, d)
+        if still:
+            ext = os.path.splitext(still)[1].lower() if still.lower().endswith(IMAGE_EXTS) else ".png"
+            want[os.path.join(LIB, "Workshop", f"{_name(title)} · {we}{ext}")] = (still, {"type": "we", "we_id": we})
+    return want
+
+
+def build_library(fx):
+    """Make the library match what's there: links in, stale links out, then the index. Never touches anything that
+    isn't a link it made."""
+    want = wanted(fx)
+    for sub in ("Videos", "Workshop"):
+        d = os.path.join(LIB, sub)
+        os.makedirs(d, exist_ok=True)
+        for f in os.listdir(d):
+            p = os.path.join(d, f)
+            if os.path.islink(p) and p not in want:
+                os.unlink(p)
+    for p, (target, _) in want.items():
+        if os.path.islink(p) and os.readlink(p) == target:
+            continue
+        if os.path.islink(p):
+            os.unlink(p)
+        elif os.path.exists(p):
+            log("not a link, left alone:", p)
+            continue
+        os.symlink(target, p)
+    index = {}
+    for p, (target, what) in want.items():
+        if what:
+            index[p] = what
+            index[os.path.realpath(p)] = what
+    tmp = INDEX + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(index, f)
+    os.replace(tmp, INDEX)
+    return index
+
+
+def load_index():
+    try:
+        with open(INDEX, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+# ───────────────────────────── Noctalia ─────────────────────────────
+
+def noctalia_walls(path=SETTINGS):
+    """{output: picture} as Noctalia's settings.toml has it."""
+    try:
+        with open(path, "rb") as f:
+            w = tomllib.load(f).get("wallpaper") or {}
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+    return {out: v.get("path", "") for out, v in (w.get("monitors") or {}).items() if isinstance(v, dict)}
+
+
+def decide(changed, playing, index, walls=None):
+    """What to do about Noctalia's changes. CHANGED {output: new picture}, PLAYING wallfx's record, INDEX the
+    library, WALLS every output's picture now. Returns [(picture, [outputs], what)]: what = the video/scene to
+    start, on every output that shows its still, or None for "a plain picture: stop what plays there". Changes
+    wallfx made itself (the still it recorded) need nothing."""
+    by_pic = {}
+    for out, pic in sorted(changed.items()):
+        if not pic or (playing.get(out) or {}).get("still") == pic:
+            continue
+        by_pic.setdefault(pic, []).append(out)
+    actions = []
+    for pic, outs in by_pic.items():
+        what = index.get(pic) or index.get(os.path.realpath(pic))
+        if what:
+            also = [o for o, p in (walls or {}).items() if p == pic and o not in outs]
+            actions.append((pic, sorted(outs + also), what))
+        elif any(o in playing for o in outs):
+            actions.append((pic, outs, None))
+    return actions
+
+
+def run_action(fx, pic, outs, what):
+    """Through wallfx's Noctalia target, so the record and the players stay in step."""
+    if what and what.get("type") == "we":
+        extra = {"_we": what["we_id"], "screens": outs}
+        log("Workshop item", what["we_id"], "on", outs)
+        return fx.apply(pic, [], extra)
+    if what:
+        log("video", what["path"], "on", outs)
+        return fx.apply(pic, outs, {"_video": what["path"]})
+    log("picture on", outs, "stops what played there")
+    return fx.apply(pic, outs, {})
+
+
+# ───────────────────────────── skwd-daemon ─────────────────────────────
+
+def _proc_args():
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/environ", "rb") as f:
+                if ("XDG_RUNTIME_DIR=" + RUNTIME).encode() not in f.read().split(b"\0"):
+                    continue
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                yield [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+        except OSError:
+            continue
+
+
+def plays(what):
+    """Is WHAT (a playing record) running in this session?"""
+    for argv in _proc_args():
+        exe = os.path.basename(argv[0]) if argv else ""
+        if what.get("type") == "we" and exe == "linux-wallpaperengine" and argv[-1] == str(what.get("we_id")):
+            return True
+        if what.get("type") == "we" and exe == "skwd-paper" and f"/431960/{what.get('we_id')}/" in " ".join(argv):
+            return True
+        if what.get("type") == "video" and exe == "skwd-paper" and what.get("path") in argv:
+            return True
+    return False
+
+
+def covers():
+    """Anything this session draws over Noctalia: scenes, video players, awww."""
+    return [os.path.basename(a[0]) for a in _proc_args()
+            if a and os.path.basename(a[0]) in ("linux-wallpaperengine", "skwd-paper", "awww-daemon")]
+
+
+def enforce(fx):
+    """After skwd-daemon (re)started and restored its last wallpaper: put back what wallfx recorded for each screen
+    Noctalia still shows its still on, and stop anything else drawing over Noctalia."""
+    playing, walls = fx.noctalia_playing(), noctalia_walls()
+    keep = {o: w for o, w in playing.items() if walls.get(o) == w.get("still")}
+    stale = [o for o in playing if o not in keep]
+    if stale:
+        fx._noctalia_mark(stale, None)
+    if not keep:
+        if covers():
+            log("nothing should play: stopping", covers())
+            fx._stop_players([])
+        return
+    groups = {}
+    for o, w in keep.items():
+        groups.setdefault(json.dumps({k: w[k] for k in w if k != "still"}, sort_keys=True), []).append(o)
+    for key, outs in groups.items():
+        what = json.loads(key)
+        if not plays(what):
+            log("putting back", what, "on", outs)
+            run_action(fx, keep[outs[0]].get("still", ""), outs, what)
+
+
+def daemon_events(on_event, stop):
+    """Follow skwd-daemon's events; on_event("connected") after every (re)connect."""
+    while not stop.is_set():
+        try:
+            s = socket.socket(socket.AF_UNIX)
+            s.connect(DAEMON_SOCK)
+            f = s.makefile("rwb")
+            f.write(b'{"method":"subscribe","params":{"events":["skwd.wall.file_added","skwd.wall.file_removed",'
+                    b'"skwd.wall.we_added","skwd.wall.we_removed","skwd.wall.scan_done"]},"id":1}\n')
+            f.flush()
+            on_event("connected")
+            for line in f:
+                try:
+                    ev = json.loads(line).get("event")
+                except ValueError:
+                    continue
+                if ev:
+                    on_event(ev)
+        except OSError:
+            pass
+        stop.wait(3)
+
+
+# ───────────────────────────── main ─────────────────────────────
+
+def run(fx):
+    lock = open(os.path.join(RUNTIME, "yoake-wallsync.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        log("already running")
+        return 0
+    os.environ["WALLFX_TARGET"] = "noctalia"            # wallfx's apply from here always means Noctalia
+    stop = threading.Event()
+    todo = {"library": time.time(), "enforce": []}
+    guard = threading.Lock()
+
+    def on_event(ev):
+        with guard:
+            if ev == "connected":                        # the daemon restores at start: let it, then correct it
+                todo["enforce"] = [time.time() + 4, time.time() + 12]
+                todo["library"] = time.time() + 2
+            else:
+                todo["library"] = time.time() + 3
+
+    threading.Thread(target=daemon_events, args=(on_event, stop), daemon=True).start()
+    last = noctalia_walls()
+    mtime, away = 0, 0
+    while True:
+        time.sleep(0.5)
+        if not fx._noctalia_running():                  # switched to another desktop, or Noctalia restarting
+            away += 1
+            if away > 30:
+                log("Noctalia is gone, exiting")
+                stop.set()
+                return 0
+            continue
+        away = 0
+        now = time.time()
+        with guard:
+            due_lib = todo["library"] and todo["library"] <= now
+            due_enf = [t for t in todo["enforce"] if t <= now]
+            if due_lib:
+                todo["library"] = 0
+            todo["enforce"] = [t for t in todo["enforce"] if t > now]
+        if due_lib:
+            try:
+                n = len(build_library(fx))
+                log("library:", n // 2, "videos and Workshop items")
+            except OSError as e:
+                log("library failed:", e)
+        if due_enf:
+            enforce(fx)
+            last = noctalia_walls()
+        try:
+            m = os.stat(SETTINGS).st_mtime_ns
+        except OSError:
+            continue
+        if m == mtime:
+            continue
+        mtime = m
+        walls = noctalia_walls()
+        changed = {o: p for o, p in walls.items() if last.get(o) != p}
+        last = walls
+        for pic, outs, what in decide(changed, fx.noctalia_playing(), load_index(), walls):
+            run_action(fx, pic, outs, what)
+            last = noctalia_walls()
+
+
+def main(argv):
+    if argv and argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    fx = load_wallfx(wallfx_path())
+    if argv and argv[0] == "library":
+        print(len(build_library(fx)) // 2, "videos and Workshop items in", LIB)
+        return 0
+    if argv and argv[0] == "status":
+        print(json.dumps({"noctalia": noctalia_walls(), "playing": fx.noctalia_playing(), "covers": covers(),
+                          "library": len(load_index()) // 2}, indent=1))
+        return 0
+    return run(fx)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

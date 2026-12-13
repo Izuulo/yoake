@@ -16,6 +16,11 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("sh -c '[ -s \"$1\" ] || { umask 077; mkdir -p \"${1%/*}\" && od -An -tx1 -N32 /dev/urandom "
         .. "| tr -d \" \\n\" > \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"; }; exec noctalia' sh '" .. key .. "'")
 
+    -- Wallpapers: Noctalia draws pictures, skwd-daemon plays videos and Workshop scenes over their still; wallsync
+    -- keeps the two in step and builds the folder Noctalia's picker shows (scripts/wallsync). It exits by itself
+    -- when Noctalia stops being this session's shell.
+    hl.exec_cmd(home .. "/.config/hypr/scripts/wallsync")
+
     -- kigae's "Switching to ..." overlay right after a switch, until Noctalia's bar is up (does nothing otherwise)
     hl.exec_cmd("command -v kigae >/dev/null && kigae splash in")
 end)
