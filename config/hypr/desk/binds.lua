@@ -37,16 +37,46 @@ bind("SUPER + CTRL + ALT + T", exec("kigae switch tsukiyo"))   -- back to the ts
 -- open: its layer gets no keys of its own, so these send them. Every close also leaves the submap here, so the keyboard
 -- is never stuck in it if Noctalia is down.
 local spot = function(ev) return "noctalia msg plugin yoake/spotlight:search all " .. ev end
-local spot_close = exec(spot("escape") .. "; hyprctl dispatch 'hl.dsp.submap(\"reset\")'")
-hl.define_submap("spotlight", function()
+-- "close" closes from anywhere (the face included); the reset is the backstop should Noctalia not answer
+local spot_close = exec(spot("close") .. "; hyprctl dispatch 'hl.dsp.submap(\"reset\")'")
+-- Every Spotlight submap: the close keys (they leave the submap by themselves), ↑ ↓, Ctrl+Enter, the shell restart;
+-- then its own keys.
+local function spot_submap(name, own)
+  hl.define_submap(name, function()
+    hl.bind("SUPER + SUPER_L", spot_close, { release = true })   -- tap Super again: close
+    hl.bind("SUPER + Space", spot_close)   -- Super+Space again: close
+    hl.bind("Up", exec(spot("up")), rep)   -- previous row
+    hl.bind("Down", exec(spot("down")), rep)   -- next row
+    hl.bind("CTRL + Return", exec(spot("alt")))   -- the selected row's other action
+    hl.bind("CTRL + SUPER + ALT + R", restart_shell, { release = true })   -- restart the shell (also from in here)
+    own()
+  end)
+end
+spot_submap("spotlight", function()
   hl.bind("Escape", spot_close)   -- close
-  hl.bind("SUPER + SUPER_L", spot_close, { release = true })   -- tap Super again: close
-  hl.bind("SUPER + Space", spot_close)   -- Super+Space again: close
-  hl.bind("Up", exec(spot("up")), rep)   -- previous row
-  hl.bind("Down", exec(spot("down")), rep)   -- next row
-  hl.bind("CTRL + Return", exec(spot("alt")))   -- the selected row's other action
-  hl.bind("CTRL + SUPER + ALT + R", restart_shell, { release = true })   -- restart the shell (also from in here)
 end)
+-- Tankobon's face (`~` in Spotlight): the layer moves between these as it changes. Escape goes back (out of the show,
+-- a folder, then the face) without leaving the submap: the layer does that once it's back in the search (the close
+-- keys above still always leave it).
+local function face_keys(arrows, backspace)
+  return function()
+    hl.bind("Escape", exec(spot("escape")))   -- back
+    hl.bind("Tab", exec(spot("tab")))   -- the list <-> the show
+    hl.bind("SHIFT + Tab", exec(spot("tab")))
+    for i = 1, 5 do hl.bind("CTRL + " .. i, exec(spot("tab" .. i))) end   -- Continue, Anime, Manga, Folders, Calendar
+    hl.bind("CTRL + O", exec(spot("folder")))   -- the show's folder
+    hl.bind("CTRL + G", exec(spot("get")))   -- Get… (Tankobon's Get sheet)
+    hl.bind("CTRL + M", exec(spot("mal")))   -- MyAnimeList
+    if arrows then
+      hl.bind("Left", exec(spot("left")), rep)   -- the tabs, or seasons and chapters on the show
+      hl.bind("Right", exec(spot("right")), rep)
+    end
+    if backspace then hl.bind("BackSpace", exec(spot("backspace"))) end   -- on an empty bar: back
+  end
+end
+spot_submap("spotlight-face", face_keys(true, true))   -- nothing typed
+spot_submap("spotlight-face-typing", face_keys(false, false))   -- typing, keys in the list: ←/→ and Backspace edit the text
+spot_submap("spotlight-face-show", face_keys(true, false))   -- typing, keys on the show
 
 -- ## Apps
 bind("SUPER + T", exec(terminal))   -- terminal (kitty)
