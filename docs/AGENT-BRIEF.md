@@ -1,6 +1,6 @@
 # Brief: make Noctalia feel like my desktop
 
-You are picking up work on **`~/noctalia-desk`**, a [kigae](https://github.com/Izuulo/kigae) profile that runs
+You are picking up work on **`~/yoake`** (was `~/noctalia-desk`), a [kigae](https://github.com/Izuulo/kigae) profile that runs
 Hyprland with the **Noctalia shell (package `noctalia` 5.7, CachyOS)** instead of my main desktop, **tsukiyo**
 (`~/tsukiyo`, Caelestia's shell, forked). The profile works today. It has the same keys, monitors and
 monochrome colours as tsukiyo, but Noctalia is almost stock: its theme templates, plugins and wizard are off.
@@ -8,7 +8,7 @@ monochrome colours as tsukiyo, but Noctalia is almost stock: its theme templates
 **The goal:** make Noctalia *mine*, the way I did with Caelestia. Bring tsukiyo's look, habits and features over to
 Noctalia, using Noctalia's own extension points instead of a fork, and keep it safe to switch back and forth.
 
-Read this whole file before you start, then `~/noctalia-desk/README.md`, `config/noctalia/config.toml` and
+Read this whole file before you start, then `~/yoake/README.md`, `config/noctalia/config.toml` and
 `config/hypr/`.
 
 ---
@@ -111,18 +111,17 @@ Already done (2026-12-13): new kitty windows tile next to existing ones instead 
 (`config/noctalia/kitty.conf` has `remember_window_size no`, and `desk/env.lua` points kitty's `${CAELESTIA_KITTY}`
 include at it).
 
-0. **Set up a repo for the Noctalia rice. Do this first, before anything else.** `~/noctalia-desk` is local only
-   (one commit, no remote). Turn it into a proper rice repo like `~/tsukiyo`:
-   - **Name:** ask me. tsukiyo / yomichi use Japanese names; offer a few, or keep `noctalia-desk`.
-   - **Content:** README in tsukiyo's style (header, setup table, features, gallery, install, keys, credits),
-     LICENSE (ask which; Noctalia is MIT, tsukiyo is GPL-3.0), `install.sh` or kigae-only install, `tests/run.sh`
-     (config validate, plugin lint, no personal paths, the way tsukiyo's tests flag `/home/<user>/`), `.gitignore`
-     (already has `.claude/`). Keep `kigae.profile` working (`kigae add <repo>`).
-   - **GitHub:** under my account `Izuulo`, public. `gh repo create` is blocked in auto mode, so give me the exact
-     `! gh repo create Izuulo/<name> --public --source ~/noctalia-desk --push` line to run. After that, work on
-     branches, open PRs, and merge only with my OK, like tsukiyo and kigae.
-   - Check the history for personal details before the first push.
-   - Update the kigae profile link if the folder gets renamed (`kigae add <new path> --as noctalia`, then check/plan).
+0. **Rice repo: set up 2026-12-13.** The folder is now `~/yoake` (夜明け, "dawn"; GPL-3.0), with a link left at
+   `~/noctalia-desk` because the live session and kigae still point there. Done: README in tsukiyo's style, LICENSE,
+   `install.sh` (`--dry-run`, `--links`; `kigae add` or plain links, backs up and never deletes), `tests/run.sh`
+   (config validate without warnings, Lua syntax, profile sources exist, plugin lint, no personal details), monitors in
+   an uncommitted `config/hypr/local.lua` (`local.example.lua` committed). Still open:
+   - Commit author e-mail: decide before the first push (see the questions in §6).
+   - GitHub: I run `! gh repo create Izuulo/yoake --public --source ~/yoake --push`. After that: branches + PRs,
+     merge only with my OK.
+   - From tsukiyo: `kigae add ~/yoake --as noctalia`, `kigae check/plan noctalia`, then remove the `~/noctalia-desk`
+     link. Don't do it while yoake is the running desktop.
+   - README gallery: screenshots once the look pass (item 2) is done.
 
 1. **Wallpaper switcher, working with Noctalia's own wallpaper system. This is the first feature.**
    What I have today (tsukiyo): the **skwd-wall based picker** (`~/tsukiyo/wallpaper/`, my fork
@@ -190,7 +189,7 @@ include at it).
 
 ## 5. How I like to work
 
-- **Git:** see item 0 for the repo; until it exists, `~/noctalia-desk` is local only. Commit each finished step with a plain message that says
+- **Git:** the repo is `~/yoake` (item 0). Run `tests/run.sh` before every commit. Commit each finished step with a plain message that says
   what changed and why (see tsukiyo's log for the style). Use a branch for anything big. Ask before creating a GitHub
   repo, since `gh repo create` is blocked in auto mode. Give me the `!` command instead.
 - **Small, verified steps:** validate config, restart Noctalia (`Ctrl+Super+Alt+R` or a kigae nested run),
@@ -203,7 +202,7 @@ include at it).
 
 - Glass level: as see-through as tsukiyo, or a bit more solid for Noctalia?
 - Monochrome by default (as now), or wallpaper colours?
-- Name and licence for the rice repo (item 0)?
+- Commit e-mail for the public history: keep the current one, or rewrite to a GitHub noreply address before the first push?
 - Which picker view should Alt+X open, and wallfx or Noctalia's transitions (item 1)?
 - Which Spotlight prefixes do I actually miss: Tankobon `~`, Pokémon `:`, Lumen `?`?
 - Is Mission Control/page switching wanted here at all, or should this desktop stay simpler?

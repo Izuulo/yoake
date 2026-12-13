@@ -1,6 +1,6 @@
--- Hyprland (0.57, Lua) for the Noctalia desktop: the noctalia-desk kigae profile links this folder to ~/.config/hypr.
+-- Hyprland (0.57, Lua) for the Noctalia desktop: yoake's kigae profile links this folder to ~/.config/hypr.
 -- Self-contained: everything is in this folder (desk/*.lua), nothing is read from tsukiyo or Caelestia, so the config
--- loads the same in kigae's throwaway check home as on the live desktop. Finn's look, monitors and keys are copied
+-- loads the same in kigae's throwaway check home as on the live desktop. My look, monitors and keys are copied
 -- from tsukiyo (hypr/hypr-vars.lua, hypr/hypr-user.lua, hypr/local.lua, hypr/shared/binds-shared.lua) with every
 -- Caelestia piece replaced by its Noctalia counterpart.
 local home = os.getenv("HOME")

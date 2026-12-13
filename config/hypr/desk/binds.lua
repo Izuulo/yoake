@@ -1,4 +1,4 @@
--- Finn's keys (tsukiyo's hypr/shared/binds-shared.lua and the Caelestia keys hypr-vars.lua kept), with every
+-- My keys (tsukiyo's hypr/shared/binds-shared.lua and the Caelestia keys hypr-vars.lua kept), with every
 -- Caelestia/Quickshell action replaced by Noctalia's (`noctalia msg ...`). Same key, same job where Noctalia has one.
 local ws    = require("desk.workspaces")
 local exec  = hl.dsp.exec_cmd

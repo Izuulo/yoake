@@ -1,43 +1,192 @@
-# noctalia-desk
+<div align="center">
 
-A [kigae](https://github.com/Izuulo/kigae) profile: Hyprland (0.57, Lua config) with the
-[Noctalia](https://noctalia.dev) shell (package `noctalia` 5.7) instead of Caelestia, with the same look, monitors
-and keys as tsukiyo.
+# 夜明け &nbsp;yoake
 
-| Path | Linked from |
-|---|---|
-| `~/.config/noctalia` | `config/noctalia` (Noctalia's hand-written `config.toml`) |
-| `~/.config/hypr` | `config/hypr` (a self-contained Hyprland config; linked last) |
+**A Hyprland rice built on the [Noctalia](https://noctalia.dev) shell**<br>
+<sub>the morning after <a href="https://github.com/Izuulo/tsukiyo">tsukiyo</a> · native shell, no Quickshell · same keys, monitors and glass</sub>
 
-Noctalia's own runtime state (`~/.local/state/noctalia`: what its Settings window changes, the storage key) and
-cache (`~/.cache/noctalia`) are not part of the profile: only Noctalia uses them, they are written while it runs,
-and keeping them between switches is what you want.
+<br>
 
-## Add it
+![last commit](https://img.shields.io/github/last-commit/Izuulo/yoake?style=for-the-badge&logo=git&logoColor=cdd6f4&labelColor=11111b&color=f5c2a7)
+![stars](https://img.shields.io/github/stars/Izuulo/yoake?style=for-the-badge&logo=starship&logoColor=cdd6f4&labelColor=11111b&color=f9e2af)
+![repo size](https://img.shields.io/github/repo-size/Izuulo/yoake?style=for-the-badge&logo=files&logoColor=cdd6f4&label=size&labelColor=11111b&color=fab387)
+![license](https://img.shields.io/badge/license-GPL--3.0-c6a0f6?style=for-the-badge&labelColor=11111b)
+
+<br>
+
+<a href="#the-setup"><kbd> <br> &nbsp;Setup&nbsp; <br> </kbd></a>&ensp;
+<a href="#features"><kbd> <br> &nbsp;Features&nbsp; <br> </kbd></a>&ensp;
+<a href="#install"><kbd> <br> &nbsp;Install&nbsp; <br> </kbd></a>&ensp;
+<a href="#keys"><kbd> <br> &nbsp;Keys&nbsp; <br> </kbd></a>&ensp;
+<a href="#credits"><kbd> <br> &nbsp;Credits&nbsp; <br> </kbd></a>
+
+</div>
+
+<br>
+
+## The setup
+
+yoake (夜明け, "dawn") is my second desktop: Hyprland with the **Noctalia** shell, next to
+[tsukiyo](https://github.com/Izuulo/tsukiyo) (Caelestia). [kigae](https://github.com/Izuulo/kigae) switches between
+them. Noctalia 5 is a native shell (C++, Wayland and OpenGL ES, no Qt), so yoake changes it through its config,
+plugins and IPC instead of a fork.
+
+<table>
+<tr><td><b>OS</b></td><td><a href="https://cachyos.org">CachyOS</a> (Arch)</td>
+    <td><b>Compositor</b></td><td><a href="https://hyprland.org">Hyprland</a> 0.57, Lua config</td></tr>
+<tr><td><b>Shell</b></td><td><a href="https://noctalia.dev">Noctalia</a> 5.7</td>
+    <td><b>Switcher</b></td><td><a href="https://github.com/Izuulo/kigae">kigae</a></td></tr>
+<tr><td><b>Terminal</b></td><td><a href="https://sw.kovidgoyal.net/kitty">kitty</a></td>
+    <td><b>Shell</b></td><td><a href="https://fishshell.com">fish</a> + <a href="https://starship.rs">starship</a></td></tr>
+<tr><td><b>Files</b></td><td>Luciole</td>
+    <td><b>Browser</b></td><td>Brave</td></tr>
+</table>
+
+## Features
+
+### One shell for everything
+Noctalia is the bar, launcher, notifications, OSD, clipboard history, emoji picker, control centre, wallpaper, lock
+screen, window switcher, screenshots and session menu. Nothing from Caelestia or Quickshell runs.
+
+### tsukiyo's keys and look
+The same keys as tsukiyo (Caelestia's actions mapped to `noctalia msg …`), the same monitors and linked workspaces,
+and the same see-through windows with a 2px border. Colours are fixed for now: tsukiyo's monochrome scheme.
+
+### Stays out of the other desktop's way
+yoake shares a home folder with tsukiyo, so Noctalia is set up not to write anything tsukiyo uses
+([`config/noctalia/config.toml`](config/noctalia/config.toml)):
+
+- no theme templates (no generated GTK, Qt, kdeglobals, terminal or Hyprland colour files)
+- no GNOME colour-scheme sync, no setup wizard, no plugin downloads or auto-updates
+- KDE's polkit agent and KWallet stay in charge. Noctalia's encrypted storage keeps its key in
+  `~/.local/state/noctalia/storage.key` instead of the Secret Service.
+
+What you change in Noctalia's Settings window goes to `~/.local/state/noctalia/settings.toml` and isn't part of the
+repo. Move anything worth keeping into `config.toml`.
+
+## Install
+
+> [!IMPORTANT]
+> This is for **Arch / CachyOS with Hyprland 0.57+** (Lua config). It's my own desktop, so some things are tuned to my
+> machine: monitors go in `config/hypr/local.lua`, and the keys expect kitty, Brave, Zed and Luciole.
+
+<details open>
+<summary><b>1. Packages</b></summary>
+<br>
 
 ```sh
-kigae add ~/noctalia-desk --as noctalia   # without --as the profile is named after the folder (noctalia-desk)
-kigae check noctalia                      # noctalia installed, Hyprland config loads, config.toml validates
-kigae plan noctalia                       # what a switch would do
-tests/kigae-safe.sh --nested              # (in kigae's checkout) everything, sandboxed, before a real switch
-kigae switch noctalia                     # and back: kigae switch tsukiyo, or Super+Ctrl+Alt+T
+paru -S --needed hyprland noctalia kitty polkit-kde-agent kwallet-pam pwvucontrol btop cava playerctl
 ```
 
-## What it does differently from tsukiyo
+The cursor theme is WhiteSur (`~/.icons/WhiteSur-cursors`).
 
-- **Shell:** `noctalia` is started by Hyprland (`config/hypr/desk/execs.lua`). It is the bar, launcher,
-  notifications, OSD, clipboard history, lock screen and wallpaper. Nothing of Caelestia or Quickshell runs.
-- **Keys:** tsukiyo's (`hypr/shared/binds-shared.lua` and the Caelestia keys it kept), with Caelestia's actions
-  replaced by `noctalia msg ...`: tap Super / Super+Space launcher, Super+V clipboard, Super+. emoji, Super+Alt+N
-  control centre, Super+Alt+, settings, Alt+X wallpaper, Super+L lock, Super+Shift+L lock and sleep,
-  Ctrl+Alt+Delete session menu, Alt+Tab window switcher, Print / Super+Shift+S / Alt+Print / Super+Shift+A
-  screenshots, volume/brightness keys with Noctalia's OSD, Ctrl+Super+Alt+R restarts Noctalia,
-  Ctrl+Shift+Alt+Delete leaves Hyprland if the shell is gone. Linked workspaces (Super+K) as on tsukiyo.
-- **Colours:** fixed (tsukiyo's monochrome scheme). Noctalia's theme templates are off, so it writes no
-  GTK/Qt/kdeglobals/terminal/Hyprland colour files.
-- **Leaves the rest of the system alone** (`config/noctalia/config.toml`): no GNOME colour-scheme sync, no theme
-  templates, no plugin auto-updates, no setup wizard, its own polkit agent off (KDE's runs, as on tsukiyo), and its
-  encrypted storage keeps its key in `~/.local/state/noctalia/storage.key` (created on first start) instead of the
-  Secret Service, so saved logins stay on KWallet and Noctalia never touches it.
+</details>
 
-Check Noctalia's config by hand with `noctalia config validate ~/.config/noctalia/config.toml`.
+<details open>
+<summary><b>2. Clone and install</b></summary>
+<br>
+
+```sh
+git clone https://github.com/Izuulo/yoake.git ~/yoake
+cd ~/yoake
+./install.sh --dry-run    # see what would change
+./install.sh              # local.lua for your monitors, then add yoake to kigae
+```
+
+With [kigae](https://github.com/Izuulo/kigae), yoake is added as the profile `noctalia`. Your desktop stays as it is
+until you switch:
+
+```sh
+kigae check noctalia && kigae plan noctalia
+kigae switch noctalia     # and back: kigae switch <your setup>, or Super+Ctrl+Alt+T to tsukiyo
+```
+
+Without kigae (or with `--links`), it links `~/.config/hypr` and `~/.config/noctalia` straight away.
+
+> [!TIP]
+> `install.sh` never deletes anything. Whatever is already at those paths is moved to
+> `~/.local/state/yoake/backup/<date>/`.
+
+</details>
+
+<details>
+<summary><b>3. Monitors</b></summary>
+<br>
+
+The first run copies `config/hypr/local.example.lua` to `config/hypr/local.lua`. Put this machine's monitors there;
+it isn't committed. Linked workspaces pair a main and a side monitor (DP-3 and DP-1 by default, or
+`TSUKIYO_MAIN` / `TSUKIYO_SIDE`).
+
+</details>
+
+## Keys
+
+| Keys | Does |
+|---|---|
+| <kbd>Super</kbd> (tap) / <kbd>Super</kbd>+<kbd>Space</kbd> | launcher |
+| <kbd>Super</kbd>+<kbd>V</kbd> · <kbd>Super</kbd>+<kbd>.</kbd> | clipboard history · emoji |
+| <kbd>Alt</kbd>+<kbd>X</kbd> | wallpaper picker |
+| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> · <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>,</kbd> | control centre · Noctalia's settings |
+| <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> | dark ⇄ light |
+| <kbd>Alt</kbd>+<kbd>Tab</kbd> | window switcher |
+| <kbd>Super</kbd>+<kbd>T</kbd> / <kbd>N</kbd> / <kbd>W</kbd> / <kbd>C</kbd> / <kbd>E</kbd> | kitty / Neovim / browser / editor / files |
+| <kbd>Super</kbd>+<kbd>Q</kbd> · <kbd>F</kbd> · <kbd>Alt</kbd>+<kbd>Space</kbd> | close · fullscreen · float |
+| <kbd>Super</kbd>+<kbd>1…0</kbd> · <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>1…0</kbd> | go to · move to workspace (1–5 main screen, 6–0 side) |
+| <kbd>Super</kbd>+<kbd>K</kbd> | link / unlink the two monitors' workspaces |
+| <kbd>Super</kbd>+<kbd>S</kbd> / <kbd>M</kbd> / <kbd>D</kbd> | scratchpad / music / chat workspace |
+| <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> · <kbd>Print</kbd> · <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> | region shot · screen shot · annotate |
+| <kbd>Super</kbd>+<kbd>L</kbd> · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Delete</kbd> | lock · session menu |
+| <kbd>Ctrl</kbd>+<kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> | restart Noctalia |
+| <kbd>Super</kbd>+<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> | switch to tsukiyo (kigae) |
+
+The full list, with a comment on every key, is in [`config/hypr/desk/binds.lua`](config/hypr/desk/binds.lua).
+
+## Layout
+
+<details>
+<summary><b>What's where</b></summary>
+<br>
+
+```
+yoake/
+├── config/
+│   ├── noctalia/    config.toml (Noctalia's hand-written config) and kitty.conf (kitty settings for this desktop)
+│   └── hypr/        hyprland.lua + desk/*.lua (env, monitors, look, input, execs, rules, workspaces, binds),
+│                    local.lua (this machine's monitors, not committed)
+├── docs/            plans and specs
+├── tests/run.sh     config validates, Lua compiles, profile links exist, no personal details
+├── kigae.profile    what kigae links when you switch to yoake
+└── install.sh       local.lua, then kigae add (or plain links)
+```
+
+</details>
+
+<details>
+<summary><b>Working on it</b></summary>
+<br>
+
+```sh
+cd ~/yoake
+tests/run.sh                                         # run before every commit
+noctalia config validate config/noctalia/config.toml # after editing Noctalia's config
+hyprctl reload && hyprctl configerrors               # after editing config/hypr/
+```
+
+Before switching for real, run kigae's safe check (`tests/kigae-safe.sh --nested` in kigae's checkout).
+
+</details>
+
+## Credits
+
+- [Noctalia](https://github.com/noctalia-dev/noctalia), the shell (MIT).
+- [caelestia-dots](https://github.com/caelestia-dots), whose Hyprland look, rules and keys came here through tsukiyo
+  (GPL-3.0).
+- [Hyprland](https://hyprland.org).
+
+<br>
+
+<div align="center">
+
+<sub>GPL-3.0, see <a href="LICENSE">LICENSE</a> · made at first light by <a href="https://github.com/Izuulo">Izuulo</a></sub>
+
+</div>

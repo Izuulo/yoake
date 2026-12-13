@@ -1,5 +1,6 @@
--- This machine's monitors (from tsukiyo's hypr/local.lua). DP-3 is the main screen, DP-1 the side screen (portrait).
--- Anything else: its preferred mode, placed automatically.
+-- Monitors: anything not named in local.lua runs at its preferred mode, placed automatically. local.lua (this
+-- machine's monitors, not committed; see local.example.lua) is read when it exists.
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
-hl.monitor({ output = "DP-3", mode = "2560x1440@359.98", position = "0x984", scale = 1 })
-hl.monitor({ output = "DP-1", mode = "2560x1440@240.08", position = "2560x0", scale = 1, transform = 3 })
+package.loaded["local"] = nil
+local ok, err = pcall(require, "local")
+if not ok and not tostring(err):match("module 'local' not found") then error(err) end

@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# yoake's checks: the Noctalia config validates with no warnings, every Lua file compiles, the install script parses,
+# kigae.profile links only paths that exist here, plugins lint, and no personal details are committed.
+set -u
+R=$(cd "$(dirname "$0")/.." && pwd); fail=0
+bad() { echo "FAIL: $*"; fail=1; }
+
+# Noctalia's config: valid, and no unknown keys (kigae's check refuses warnings too)
+if command -v noctalia >/dev/null; then
+    out=$(noctalia config validate "$R/config/noctalia/config.toml" 2>&1) || bad "noctalia config validate: $out"
+    printf '%s\n' "$out" | grep -q WARN && bad "noctalia config warnings: $out"
+else
+    echo "skip: noctalia not installed"
+fi
+
+# Hyprland's Lua: every file compiles (Hyprland runs it; luac only checks the syntax)
+if command -v luac >/dev/null; then
+    for f in "$R"/config/hypr/*.lua "$R"/config/hypr/desk/*.lua; do
+        luac -p "$f" 2>/dev/null || bad "lua syntax: ${f#$R/}: $(luac -p "$f" 2>&1)"
+    done
+else
+    echo "skip: luac not installed"
+fi
+
+bash -n "$R/install.sh" || bad "install.sh doesn't parse"
+
+# kigae.profile: every linked source exists in the repo
+while read -r dst src; do
+    [ -e "$R/$src" ] || bad "kigae.profile: $dst -> $src, but $src doesn't exist"
+done < <(grep -E '^\.[^ ]+[[:space:]]+[^ ]+$' "$R/kigae.profile")
+
+# Plugins (Luau), when there are any
+if [ -d "$R/plugins" ] && command -v noctalia >/dev/null; then
+    noctalia plugins lint "$R/plugins" >/dev/null 2>&1 || bad "noctalia plugins lint plugins/"
+fi
+
+# Personal details: home paths, e-mail addresses, LAN addresses
+if git -C "$R" grep -nIE '/home/[a-z0-9_-]{2,}/|@gmail\.|192\.168\.[0-9]+\.[0-9]+[^/0-9]' -- ':!tests/run.sh'; then
+    bad "personal details committed"
+fi
+
+[ $fail -eq 0 ] && echo "yoake: ok"
+exit $fail

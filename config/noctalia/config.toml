@@ -1,4 +1,4 @@
-# Noctalia (v5.7) for the noctalia-desk kigae profile, linked to ~/.config/noctalia.
+# Noctalia (v5.7) for yoake (the yoake kigae profile), linked to ~/.config/noctalia.
 # Hand-written; Noctalia never rewrites it. What you change in its Settings window goes to
 # ~/.local/state/noctalia/settings.toml instead and wins over this file.
 # Check it with: noctalia config validate ~/.config/noctalia/config.toml

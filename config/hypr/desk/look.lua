@@ -1,4 +1,4 @@
--- Finn's look from tsukiyo (Caelestia's general/decoration/animations/misc/group with hypr-vars.lua's overrides):
+-- My look from tsukiyo (Caelestia's general/decoration/animations/misc/group with hypr-vars.lua's overrides):
 -- see-through blurred windows, a 2px border on the focused one. Caelestia took the colours from the wallpaper
 -- scheme; Noctalia writes no compositor colours here (its templates are off), so they are fixed: the monochrome
 -- scheme tsukiyo uses by default.

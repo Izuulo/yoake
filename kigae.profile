@@ -1,6 +1,6 @@
-# kigae profile: Hyprland with the Noctalia shell (noctalia 5.7), laid over your own setup.
-# Add it with: kigae add ~/noctalia-desk
-name=Noctalia
+# kigae profile for yoake: Hyprland with the Noctalia shell (noctalia 5.7), laid over your own setup.
+# Add it with: kigae add ~/yoake --as noctalia
+name=yoake
 # Hyprland's config starts noctalia (desk/execs.lua)
 requires=Hyprland noctalia
 # Noctalia's bar (one layer per monitor, noctalia-bar-<bar name>) shows the desktop is up

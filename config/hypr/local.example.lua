@@ -1,0 +1,10 @@
+-- This machine's monitors. install.sh copies this file to local.lua, which isn't committed: put your own there.
+-- Without it every monitor runs at its preferred mode, placed automatically.
+-- Linked workspaces (desk/workspaces.lua) pair a main and a side monitor: they default to DP-3 and DP-1, and the
+-- TSUKIYO_MAIN / TSUKIYO_SIDE environment variables (shared with tsukiyo) change that, e.g.
+--   hl.env("TSUKIYO_MAIN", "DP-3")
+--   hl.env("TSUKIYO_SIDE", "DP-1")
+--
+-- Example: a 1440p main screen, and a portrait side screen to its right
+-- hl.monitor({ output = "DP-3", mode = "2560x1440@144", position = "0x0", scale = 1 })
+-- hl.monitor({ output = "DP-1", mode = "2560x1440@144", position = "2560x0", scale = 1, transform = 3 })
