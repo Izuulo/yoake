@@ -15,10 +15,12 @@ hl.layer_rule({ match = { namespace = "linux-wallpaperengine" }, no_anim = true 
 hl.window_rule({ match = { class = "^dev\\.noctalia\\.Noctalia$" }, float = true })
 -- kigae's "Switching to ..." overlay: glass over the wallpaper
 hl.layer_rule({ match = { namespace = "kigae-switch" }, blur = true, animation = "fade" })
--- Spotlight (yoake/spotlight): glass under the card, a quick fade. One layer holds the 30% dim and the card; blur
--- skips pixels at 0.5 alpha or less, so the dimmed screen around the card stays sharp (as on tsukiyo).
-hl.layer_rule({ match = { namespace = "^noctalia-plugin:yoake/spotlight:search$" }, blur = true, ignore_alpha = 0.5,
-                animation = "fade" })
+-- Spotlight (yoake/spotlight): glass under the card. One layer holds the 30% dim and the card; blur skips pixels at
+-- 0.32 alpha or less, just above the dim, so the dimmed screen around the card stays sharp (as on tsukiyo), and the
+-- card's glass comes in early in its fade instead of popping in halfway. No Hyprland animation: Spotlight fades and
+-- grows itself (layer.luau), and Hyprland's slid the whole layer down from above on top of that.
+hl.layer_rule({ match = { namespace = "^noctalia-plugin:yoake/spotlight:search$" }, blur = true, ignore_alpha = 0.32,
+                no_anim = true })
 
 ---- Look ----
 -- Glass on every window except fullscreen ones; kitty draws its own, and media stays solid
