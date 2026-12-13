@@ -118,8 +118,19 @@ def workshop_items(root):
     return out
 
 
-def scene_still(fx, we, item_dir):
-    """A full-size render of the scene if wallfx has one cached, else its Workshop preview (a gif's first frame)."""
+def workshop_still(fx, we, kind, item_dir):
+    """A full-size still: a video's first frame, or a render of the scene if wallfx has one cached. Else the
+    Workshop preview (a gif's first frame), which is small: often 256x256, so the dashboard and panel blur it."""
+    if kind == "video":
+        try:
+            with open(os.path.join(item_dir, "project.json"), encoding="utf-8") as f:
+                video = os.path.join(item_dir, str(json.load(f).get("file") or ""))
+        except (OSError, ValueError):
+            video = None
+        if video and os.path.isfile(video):
+            still = fx.frame(video)
+            if still:
+                return still
     try:
         renders = sorted(f for f in os.listdir(SCENE_RENDERS) if f.startswith(f"{we}-") and f.endswith(".png"))
     except OSError:
@@ -150,7 +161,7 @@ def wanted(fx):
             want[os.path.join(LIB, "Videos", _name(os.path.splitext(v)[0]) + os.path.splitext(still)[1])] = (
                 still, {"type": "video", "path": path})
     for we, title, kind, d in workshop_items(ws):
-        still = scene_still(fx, we, d)
+        still = workshop_still(fx, we, kind, d)
         if still:
             ext = os.path.splitext(still)[1].lower() if still.lower().endswith(IMAGE_EXTS) else ".png"
             want[os.path.join(LIB, "Workshop", f"{_name(title)} · {we}{ext}")] = (still, {"type": "we", "we_id": we})
