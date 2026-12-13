@@ -58,6 +58,62 @@ class Decide(unittest.TestCase):
     def test_a_picture_with_nothing_playing_needs_nothing(self):
         self.assertEqual(self.ws.decide({"DP-1": "/p/pic.webp"}, {}, self.index), [])
 
+    def test_with_the_outline_switch_on_every_picture_gets_an_action(self):
+        got = self.ws.decide({"DP-1": "/p/pic.webp", "DP-3": "/p/pic.webp"}, {}, self.index, outline=True)
+        self.assertEqual(got, [("/p/pic.webp", ["DP-1", "DP-3"], None)])
+
+    def test_with_the_outline_switch_on_wallfx_own_change_still_needs_nothing(self):
+        playing = {"DP-3": dict(SCENE, still="/lib/Workshop/a · 7.png")}
+        self.assertEqual(self.ws.decide({"DP-3": "/lib/Workshop/a · 7.png"}, playing, self.index, outline=True), [])
+
+
+class Outline(unittest.TestCase):
+    """The "Outline transition (wallfx)" switch (Noctalia plugin yoake/wallfx) and what wallsync hands wallfx."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = load(self.tmp.name)
+        self.calls = []
+
+        class FX:
+            def apply(fx, pic, outs, extra):
+                self.calls.append((pic, outs, extra))
+        self.fx = FX()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_switch_reads_noctalia(self):
+        self.ws.noctalia_get = lambda path: "true"
+        self.assertTrue(self.ws.outline_on())
+        self.ws.noctalia_get = lambda path: "false"
+        self.assertFalse(self.ws.outline_on())
+        self.ws.noctalia_get = lambda path: None
+        self.assertFalse(self.ws.outline_on())
+
+    def test_a_noctalia_pick_plays_the_outline_from_the_old_pictures(self):
+        self.ws.run_action(self.fx, "/p/new.webp", ["DP-1"], None, olds={"DP-1": "/p/old.webp", "DP-3": "/p/x"})
+        self.assertEqual(self.calls, [("/p/new.webp", ["DP-1"],
+                                       {"_outline": True, "_olds": {"DP-1": "/p/old.webp"}, "_already": True})])
+
+    def test_a_video_pick_passes_the_old_pictures_too(self):
+        self.ws.run_action(self.fx, "/lib/Videos/clip.png", ["DP-3"], VIDEO, olds={"DP-3": "/p/old.webp"})
+        self.assertEqual(self.calls[0][2], {"_video": "/v/clip.mp4", "_outline": True,
+                                            "_olds": {"DP-3": "/p/old.webp"}, "_already": True})
+
+    def test_without_olds_nothing_changes(self):
+        self.ws.run_action(self.fx, "/p/new.webp", ["DP-1"], None)
+        self.assertEqual(self.calls, [("/p/new.webp", ["DP-1"], {})])
+
+    def test_wallfx_busy(self):
+        state = os.path.join(self.tmp.name, "skwd-wallfx.state")
+        self.ws.WALLFX_STATE = state
+        self.assertFalse(self.ws.wallfx_busy())
+        for word, busy in (("idle", False), ("skip", False), ("preparing", True), ("run", True), ("held", True)):
+            with open(state, "w") as f:
+                f.write(word + "\n")
+            self.assertEqual(self.ws.wallfx_busy(), busy, word)
+
     def test_noctalia_settings(self):
         with open(os.environ["YOAKE_NOCTALIA_SETTINGS"], "w") as f:
             f.write('[wallpaper.default]\npath = "/d.png"\n\n[wallpaper.monitors.DP-1]\npath = "/a.png"\n\n'

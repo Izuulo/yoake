@@ -32,9 +32,11 @@ while read -r dst src; do
     [ -e "$R/$src" ] || bad "kigae.profile: $dst -> $src, but $src doesn't exist"
 done < <(grep -E '^\.[^ ]+[[:space:]]+[^ ]+$' "$R/kigae.profile")
 
-# Plugins (Luau), when there are any
-if [ -d "$R/plugins" ] && command -v noctalia >/dev/null; then
-    noctalia plugins lint "$R/plugins" >/dev/null 2>&1 || bad "noctalia plugins lint plugins/"
+# Plugins (Luau, config/noctalia/plugins), when there are any: no lint errors or warnings
+P="$R/config/noctalia/plugins"
+if [ -d "$P" ] && command -v noctalia >/dev/null; then
+    out=$(noctalia plugins lint "$P" 2>&1) || bad "noctalia plugins lint config/noctalia/plugins"
+    grep -q '0 errors, 0 warnings' <<<"$out" || bad "plugin lint: $(tail -1 <<<"$out")"
 fi
 
 # Personal details: home paths, e-mail addresses, LAN addresses

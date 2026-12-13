@@ -41,6 +41,7 @@ SKWD_CONFIG = os.path.join(HOME, ".config", "skwd-wall", "config.json")
 WORKSHOP = os.path.join(HOME, ".local", "share", "Steam", "steamapps", "workshop", "content", "431960")
 SCENE_RENDERS = os.path.join(HOME, ".cache", "wallfx", "scene")
 DAEMON_SOCK = os.path.join(RUNTIME, "skwd", "daemon.sock")
+WALLFX_STATE = os.path.join(RUNTIME, "skwd-wallfx.state")  # wallfx's phase: idle/skip, or busy with a transition
 INDEX = os.path.join(LIB, ".index.json")
 PLAYABLE = ("scene", "video")
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif")
@@ -208,11 +209,12 @@ def noctalia_walls(path=SETTINGS):
     return {out: v.get("path", "") for out, v in (w.get("monitors") or {}).items() if isinstance(v, dict)}
 
 
-def decide(changed, playing, index, walls=None):
+def decide(changed, playing, index, walls=None, outline=False):
     """What to do about Noctalia's changes. CHANGED {output: new picture}, PLAYING wallfx's record, INDEX the
     library, WALLS every output's picture now. Returns [(picture, [outputs], what)]: what = the video/scene to
     start, on every output that shows its still, or None for "a plain picture: stop what plays there". Changes
-    wallfx made itself (the still it recorded) need nothing."""
+    wallfx made itself (the still it recorded) need nothing. With OUTLINE (the switch is on) every plain picture
+    gets an action too: wallfx plays its outline for it."""
     by_pic = {}
     for out, pic in sorted(changed.items()):
         if not pic or (playing.get(out) or {}).get("still") == pic:
@@ -224,22 +226,53 @@ def decide(changed, playing, index, walls=None):
         if what:
             also = [o for o, p in (walls or {}).items() if p == pic and o not in outs]
             actions.append((pic, sorted(outs + also), what))
-        elif any(o in playing for o in outs):
+        elif outline or any(o in playing for o in outs):
             actions.append((pic, outs, None))
     return actions
 
 
-def run_action(fx, pic, outs, what):
-    """Through wallfx's Noctalia target, so the record and the players stay in step."""
+def run_action(fx, pic, outs, what, olds=None):
+    """Through wallfx's Noctalia target, so the record and the players stay in step. OLDS {output: picture before
+    this change} means the outline switch is on and Noctalia already shows PIC: wallfx plays its outline from the
+    old pictures (it covers Noctalia's own transition) and ends on PIC."""
+    fx_extra = {}
+    if olds is not None:
+        fx_extra = {"_outline": True, "_olds": {o: olds[o] for o in outs if olds.get(o)}, "_already": True}
     if what and what.get("type") == "we":
-        extra = {"_we": what["we_id"], "screens": outs}
+        extra = {"_we": what["we_id"], "screens": outs, **fx_extra}
         log("Workshop item", what["we_id"], "on", outs)
         return fx.apply(pic, [], extra)
     if what:
         log("video", what["path"], "on", outs)
-        return fx.apply(pic, outs, {"_video": what["path"]})
-    log("picture on", outs, "stops what played there")
-    return fx.apply(pic, outs, {})
+        return fx.apply(pic, outs, {"_video": what["path"], **fx_extra})
+    log("picture on", outs, "with the outline" if olds is not None else "stops what played there")
+    return fx.apply(pic, outs, fx_extra)
+
+
+# ───────────────────────────── the outline switch ─────────────────────────────
+
+def noctalia_get(path):
+    """A Noctalia config value as text (`noctalia msg config-get`), None if it can't be read."""
+    try:
+        r = subprocess.run(["noctalia", "msg", "config-get", path], capture_output=True, text=True, timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def outline_on():
+    """The "Outline transition (wallfx)" switch: Settings -> Plugins -> yoake wallfx (plugin yoake/wallfx)."""
+    return noctalia_get("plugin_settings.yoake/wallfx.outline") == "true"
+
+
+def wallfx_busy():
+    """Is wallfx in a transition right now? Then a wallpaper change is wallfx's own swap, not a new pick."""
+    try:
+        with open(WALLFX_STATE) as f:
+            word = f.read().strip()
+    except OSError:
+        return False
+    return word not in ("", "idle", "skip")
 
 
 # ───────────────────────────── skwd-daemon ─────────────────────────────
@@ -383,9 +416,12 @@ def run(fx):
         mtime = m
         walls = noctalia_walls()
         changed = {o: p for o, p in walls.items() if last.get(o) != p}
-        last = walls
-        for pic, outs, what in decide(changed, fx.noctalia_playing(), load_index(), walls):
-            run_action(fx, pic, outs, what)
+        olds, last = last, walls
+        if not changed or wallfx_busy():                  # wallfx's own swap (outline from skwd's picker)
+            continue
+        outline = outline_on()
+        for pic, outs, what in decide(changed, fx.noctalia_playing(), load_index(), walls, outline):
+            run_action(fx, pic, outs, what, olds if outline else None)
             last = noctalia_walls()
 
 
