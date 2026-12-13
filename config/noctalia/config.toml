@@ -33,9 +33,9 @@ transparency_mode = "glass"
 
 # This desktop must not write other desktops' files:
 [theme]
-# colours from the wallpaper, Noctalia's own scheme (shell only: the templates below stay off)
+# colours from the wallpaper, in greys only (m3-monochrome): m3-content blew a faint tint up into a coloured accent
 source = "wallpaper"
-wallpaper_scheme = "m3-content"
+wallpaper_scheme = "m3-monochrome"
 mode = "dark"
 # don't set the GNOME/GTK color-scheme (org.gnome.desktop.interface color-scheme), which every desktop shares
 sync_color_scheme = false
