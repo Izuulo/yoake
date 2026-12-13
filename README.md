@@ -49,22 +49,22 @@ Noctalia is the bar, launcher, notifications, OSD, clipboard history, emoji pick
 screen, window switcher, screenshots and session menu. Nothing from Caelestia or Quickshell runs.
 
 ### A launcher like tsukiyo's Spotlight
-It opens on my pinned apps. Start with a prefix to search one thing:
+It opens on my pinned apps. Start the search with a symbol to search one thing:
 
 | Type | Searches |
 |---|---|
-| `/=` | calculator |
-| `/@` | open windows |
-| `/>` | session (lock, log out, reboot, …) |
+| `=` | calculator (qalc: sums, units, currencies); Enter copies |
+| `@` | open windows; Enter focuses |
+| `>` | actions: lock, sleep, log out, restart, wallpaper, screenshot, … |
+| `!` | the web (Brave Search), or opens a URL |
+| `~` | [Tankobon](https://github.com/Izuulo/tankobon): Continue, the library, `~mal …`, `~> …` commands |
+| `?` | asks Lumen |
 | `//` | files in `~` (tsukiyo's plocate index) |
-| `/!` | the web (Brave Search), or opens a URL |
-| `/~` | [Tankobon](https://github.com/Izuulo/tankobon): Continue, the library, `/~mal …`, `/~> …` commands |
-| `/?` | asks Lumen |
 | `/keys` | the desktop's keys (<kbd>Super</kbd>+<kbd>/</kbd>) |
 | `/emo` · `/wall` · `/pan` | emoji · wallpapers · Noctalia's panels |
 
-The last five are small Luau plugins in [`config/noctalia/plugins`](config/noctalia/plugins), one per mode, so each can
-be turned off in Settings → Plugins.
+All but the last row are small Luau plugins in [`config/noctalia/plugins`](config/noctalia/plugins), one per mode, so
+each can be turned off in Settings → Plugins. `/` itself always opens Noctalia's own modes, so files and keys keep it.
 
 ### Every wallpaper in one picker
 Noctalia's picker (<kbd>Alt</kbd>+<kbd>X</kbd>) shows my pictures, video wallpapers and Steam Workshop subscriptions.

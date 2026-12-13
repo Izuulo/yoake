@@ -45,19 +45,11 @@ pinned = [
   "lumen",
 ]
 
-# Search modes, as close to tsukiyo's Spotlight prefixes as Noctalia goes. Noctalia puts one common character (/)
-# in front of every mode and can't drop it, so tsukiyo's "=" becomes "/=" here, "@" becomes "/@" and so on.
-# Emoji (/emo), wallpapers (/wall) and panels (/pan) keep Noctalia's names: tsukiyo had no prefix for them.
-# The rest are yoake's own plugins (config/noctalia/plugins): // files, /! web, /~ Tankobon, /? Lumen, /keys the desktop's
-# keys (Super+/). # clipboard is Super+V (Noctalia's clipboard panel); tsukiyo's : Pokémon isn't brought over.
-[shell.launcher.providers.calculator]
-prefix = "="
-
-[shell.launcher.providers.windows]
-prefix = "@"
-
-[shell.launcher.providers.session]
-prefix = ">"
+# Search modes like tsukiyo's Spotlight, typed straight into the search with no "/" first: = calculator, @ windows,
+# > actions, ! web, ~ Tankobon, ? Lumen. Those are yoake's own plugins (config/noctalia/plugins): each has no prefix,
+# joins the plain search and answers only text that starts with its symbol. "/" itself always opens Noctalia's own
+# modes, so files are "//" and the keys list "/keys" (Super+/); Noctalia's emoji (/emo), wallpapers (/wall) and
+# panels (/pan) keep their names. # clipboard is Super+V; tsukiyo's : Pokémon isn't brought over.
 
 # Noctalia's own glass mode for panels (launcher, control center, wallpaper picker, ...)
 [shell.panel]
@@ -90,7 +82,8 @@ key_file = "~/.local/state/noctalia/storage.key"
 # files, web, tankobon, lumen and keys are launcher modes (see [shell.launcher] above).
 [plugins]
 auto_update = "none"
-enabled = ["yoake/wallfx", "yoake/files", "yoake/web", "yoake/tankobon", "yoake/lumen", "yoake/keys"]
+enabled = ["yoake/wallfx", "yoake/calc", "yoake/windows", "yoake/actions", "yoake/files", "yoake/web",
+           "yoake/tankobon", "yoake/lumen", "yoake/keys"]
 
 [[plugins.source]]
 name = "yoake"

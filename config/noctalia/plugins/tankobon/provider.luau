@@ -1,11 +1,19 @@
 --!nonstrict
--- /~ : Tankobon, through `tankobon-query` (read-only JSON) and tankobon:// links, ported from tsukiyo's Spotlight
+-- ~ : Tankobon, through `tankobon-query` (read-only JSON) and tankobon:// links, ported from tsukiyo's Spotlight
 -- plugin (~/tsukiyo/spotlight/plugins/tankobon/tankobon.js).
---   /~               Continue watching, then Continue reading; Enter resumes
---   /~frieren        your library (s2e3, ch 27, vol 3 after a name jump to that episode or chapter); Enter opens it
---   /~mal frieren    MyAnimeList ("mal manga ..." for manga); Enter opens the MAL page in Tankobon
---   /~> sync         Tankobon's commands and Settings pages
+--   ~               Continue watching, then Continue reading; Enter resumes
+--   ~frieren        your library (s2e3, ch 27, vol 3 after a name jump to that episode or chapter); Enter opens it
+--   ~mal frieren    MyAnimeList ("mal manga ..." for manga); Enter opens the MAL page in Tankobon
+--   ~> sync         Tankobon's commands and Settings pages
 -- open.sh hands a link to Tankobon (starting it if needed) and focuses its window.
+
+-- Answers only when the plain search starts with "~": no "/" needed (the provider has no prefix and joins the
+-- global search). Anything else gets no rows from here.
+local SYMBOL = "~"
+local function strip(query)
+  if query:sub(1, #SYMBOL) == SYMBOL then return query:sub(#SYMBOL + 1) end
+  return nil
+end
 
 local BIN = noctalia.getenv("TANKOBON_QUERY") or noctalia.expandPath("~/.local/bin/tankobon-query")
 local OPEN = noctalia.pluginDir() .. "/open.sh"
@@ -192,7 +200,12 @@ local function commandRows(text)
 end
 
 function onQuery(query)
-  local text = noctalia.string.trim(query)
+  local rest = strip(query)
+  if not rest then
+    launcher.setResults(query, {})
+    return
+  end
+  local text = noctalia.string.trim(rest)
   local q = mode(text)
   if q.mode == "commands" then
     launcher.setResults(query, commandRows(q.text))
@@ -231,7 +244,7 @@ end
 
 function onActivate(id)
   if id == "" then
-    launcher.setQuery("")
+    launcher.setQuery("~")
     return
   end
   noctalia.runAsync({ OPEN, id })

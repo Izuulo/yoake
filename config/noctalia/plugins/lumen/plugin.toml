@@ -3,11 +3,11 @@ name = "Lumen"
 version = "1.0.0"
 plugin_api = 56
 icon = "sparkles"
-description = "Ask Lumen (/? in the launcher)."
+description = "Ask Lumen (? in the launcher)."
 
-# Noctalia puts its common prefix character (/) in front of the prefix.
+# No prefix: the provider joins the plain search and answers text that starts with "?".
 [[launcher_provider]]
 id = "lumen"
 entry = "provider.luau"
-prefix = "?"
+include_in_global_search = true
 glyph = "sparkles"

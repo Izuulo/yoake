@@ -1,5 +1,13 @@
 --!nonstrict
--- /! : search the web (Brave Search), or open what was typed when it looks like a URL. Opens in the default browser.
+-- ! : search the web (Brave Search), or open what was typed when it looks like a URL. Opens in the default browser.
+
+-- Answers only when the plain search starts with "!": no "/" needed (the provider has no prefix and joins the
+-- global search). Anything else gets no rows from here.
+local SYMBOL = "!"
+local function strip(query)
+  if query:sub(1, #SYMBOL) == SYMBOL then return query:sub(#SYMBOL + 1) end
+  return nil
+end
 
 local ENGINE = "https://search.brave.com/search?q="
 
@@ -15,7 +23,12 @@ local function toUrl(text)
 end
 
 function onQuery(query)
-  local term = noctalia.string.trim(query)
+  local rest = strip(query)
+  if not rest then
+    launcher.setResults(query, {})
+    return
+  end
+  local term = noctalia.string.trim(rest)
   if term == "" then
     launcher.setResults(query, {
       { id = "", title = "Search the web", subtitle = "Type a search, or a site like github.com", glyph = "world-search" },
@@ -38,7 +51,7 @@ end
 
 function onActivate(id)
   if id == "" then
-    launcher.setQuery("")
+    launcher.setQuery("!")
     return
   end
   noctalia.runAsync({ "xdg-open", id })

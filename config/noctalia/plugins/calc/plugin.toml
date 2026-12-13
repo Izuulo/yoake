@@ -1,0 +1,14 @@
+id = "yoake/calc"
+name = "Calculator"
+version = "1.0.0"
+plugin_api = 56
+icon = "calculator"
+description = "= in the launcher: qalc's answer (units, currencies, dates too). Enter copies it."
+
+# No prefix: the provider joins the plain search and answers text that starts with "=".
+[[launcher_provider]]
+id = "calc"
+entry = "provider.luau"
+include_in_global_search = true
+glyph = "calculator"
+debounce_ms = 80
