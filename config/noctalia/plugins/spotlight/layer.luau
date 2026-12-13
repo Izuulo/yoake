@@ -110,12 +110,14 @@ local function iconPath(name, size)
 end
 
 -- The keyboard is given back at once; the card shrinks away and the layer hides when that ends (paint). Should frame
--- ticks stop coming, a 0.4 s sleep hides it anyway. A new open while this runs is svc's hide + show: a new runtime.
+-- ticks stop coming, a sleep a little longer than the animation (at least 0.4 s) hides it anyway; a hidden runtime's
+-- callbacks never fire, so it can't hide a newer one. A new open while this runs is svc's hide + show: a new runtime.
 local function close()
   if closing then return end
   closing = true
   noctalia.runAsync({ "hyprctl", "dispatch", 'hl.dsp.submap("reset")' })
-  noctalia.runAsync({ "sleep", "0.4" }, function() noctalia.layer.hide("search") end)
+  local wait = string.format("%.2f", math.max(0.4, 0.108 / SPEED + 0.3))
+  noctalia.runAsync({ "sleep", wait }, function() noctalia.layer.hide("search") end)
   local now = noctalia.nowMs()
   retarget(openP, 0, 108, outCubic, now)
   retarget(dimP, 0, 72, outQuad, now)
@@ -302,6 +304,7 @@ paint = function()
   local p = valueOf(openP, now)
   local h = valueOf(cardH, now)
   local s = 0.96 + 0.04 * p
+  -- the dim: 0x4d (0.30). desk/rules.lua's ignore_alpha (0.32) must stay just above it, or the whole screen blurs
   layer.render(ui.column({ fill = string.format("#000000%02x", math.floor(0x4d * valueOf(dimP, now) + 0.5)),
                            flexGrow = 1, align = "center", onClick = close }, {
     ui.box({ height = TOP }),
