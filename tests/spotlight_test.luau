@@ -81,6 +81,19 @@ do
   check("hint row stays in its section", s[2] ~= nil and s[2].key == "apps" and #s[2].rows == 1 and s[2].rows[1].id == "")
 end
 
+-- merge: a noTop row is never the Top Hit, even when it scores highest; it stays in its section
+do
+  local s = Rank.merge({ actions = { { id = "reboot", title = "Restart", score = 0.9, noTop = true } },
+                         apps = { { id = "a", title = "a", score = 0.3 } } }, ORDER, nil)
+  check("noTop row is not the top hit", s[1].key == "top" and s[1].rows[1].id == "a")
+  check("noTop row stays in its section", s[2] ~= nil and s[2].key == "actions" and s[2].rows[1].id == "reboot")
+  local only = Rank.merge({ actions = { { id = "reboot", title = "Restart", score = 0.9, noTop = true },
+                                        { id = "lock", title = "Lock Screen", score = 0.5 } } }, ORDER, nil)
+  check("next row in the same source can be the top hit", only[1].key == "top" and only[1].rows[1].id == "lock")
+  local none = Rank.merge({ actions = { { id = "reboot", title = "Restart", score = 0.9, noTop = true } } }, ORDER, nil)
+  check("only noTop rows: no top hit", none[1].key == "actions" and #none == 1)
+end
+
 -- merge, prefixed
 do
   local s = Rank.merge({ actions = rows("act", 60, function(i) return i end) }, ORDER, "actions")

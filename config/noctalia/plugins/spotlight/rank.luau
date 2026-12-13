@@ -43,8 +43,8 @@ end
 
 -- answers: { [sourceId] = rows }. order: the sources in display order ({ id, section }).
 -- prefixed: the one source under a prefix (its rows keep their order), or nil for plain search: then each section
--- is sorted by score and cut to PER_SECTION, and the best row with a score above 0 (never a hint row, id "")
--- moves to a "Top Hit" section first. -> { { key, title, rows } }
+-- is sorted by score and cut to PER_SECTION, and the best row with a score above 0 (never a hint row, id "", and
+-- never a row marked noTop) moves to a "Top Hit" section first. -> { { key, title, rows } }
 function M.merge(answers, order, prefixed)
   local out = {}
   if prefixed then
@@ -63,9 +63,9 @@ function M.merge(answers, order, prefixed)
     if list and #list > 0 then
       local copy = sortStable(list)
       sorted[src.id] = copy
-      -- the first row that can be a Top Hit: a real row (not a hint) with a score above 0
+      -- the first row that can be a Top Hit: a real row (not a hint, not noTop) with a score above 0
       for i, r in copy do
-        if r.id ~= "" and (r.score or 0) > 0 then
+        if r.id ~= "" and not r.noTop and (r.score or 0) > 0 then
           if top == nil or r.score > top.score then
             top, topSource, topAt = r, src.id, i
           end
