@@ -4,6 +4,13 @@
 ---- Noctalia ----
 -- Its surfaces animate themselves; Hyprland's layer slide would play on top
 hl.layer_rule({ match = { namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$" }, no_anim = true })
+-- The wallpaper layers too (tsukiyo's fix for the same "jump"): Hyprland's layer slide moved the whole wallpaper during
+-- a change. wallfx's outline animates itself; a closing video player / scene renderer slid out over the transition
+-- (a ghost of the old picture); and Noctalia's own wallpaper must never slide in.
+hl.layer_rule({ match = { namespace = "noctalia-wallpaper" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "quickshell:wallfx" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "skwd-paper.*" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "linux-wallpaperengine" }, no_anim = true })
 -- Its settings window floats
 hl.window_rule({ match = { class = "^dev\\.noctalia\\.Noctalia$" }, float = true })
 -- kigae's "Switching to ..." overlay: glass over the wallpaper

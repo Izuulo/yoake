@@ -27,6 +27,12 @@ bash -n "$R/install.sh" || bad "install.sh doesn't parse"
 # The wallpaper sync (config/hypr/scripts/wallsync)
 python3 -I "$R/tests/wallsync_test.py" 2>&1 | tail -1 | grep -q '^OK' || bad "tests/wallsync_test.py"
 
+# Hyprland never animates the wallpaper layers (its slide moved the whole wallpaper during a change: the "jump")
+for ns in noctalia-wallpaper quickshell:wallfx 'skwd-paper.*' linux-wallpaperengine; do
+    grep -qF "layer_rule({ match = { namespace = \"$ns\" }, no_anim = true })" "$R/config/hypr/desk/rules.lua" \
+        || bad "config/hypr/desk/rules.lua: no no_anim layer rule for $ns"
+done
+
 # kigae.profile: every linked source exists in the repo
 while read -r dst src; do
     [ -e "$R/$src" ] || bad "kigae.profile: $dst -> $src, but $src doesn't exist"
