@@ -11,10 +11,6 @@ hl.layer_rule({ match = { namespace = "noctalia-wallpaper" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "quickshell:wallfx" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "skwd-paper.*" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "linux-wallpaperengine" }, no_anim = true })
--- The bar and the panels that grow out of it blur only the wallpaper (xray), never the windows under them: blurred over
--- different things (the bar over the wallpaper above the windows, a panel over a window) they showed a step where they
--- meet. Over the same blurred wallpaper they join without a seam.
-hl.layer_rule({ match = { namespace = "^noctalia-(bar-.+|attached-panel)$" }, xray = true })
 -- Its settings window floats
 hl.window_rule({ match = { class = "^dev\\.noctalia\\.Noctalia$" }, float = true })
 -- kigae's "Switching to ..." overlay: glass over the wallpaper
