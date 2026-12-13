@@ -2,6 +2,7 @@
 hl.config({
     input = {
         kb_layout          = "us",
+        kb_options         = "caps:escape",
         numlock_by_default = false,
         repeat_delay       = 250,
         repeat_rate        = 35,
