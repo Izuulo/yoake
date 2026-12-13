@@ -83,8 +83,8 @@ key_file = "~/.local/state/noctalia/storage.key"
 # files, web, tankobon, lumen and keys are launcher modes (see [shell.launcher] above); claude is the bar's usage rings.
 [plugins]
 auto_update = "none"
-enabled = ["yoake/wallfx", "yoake/calc", "yoake/windows", "yoake/actions", "yoake/files", "yoake/web",
-           "yoake/tankobon", "yoake/lumen", "yoake/keys", "yoake/claude"]
+enabled = ["yoake/wallfx", "yoake/spotlight", "yoake/calc", "yoake/windows", "yoake/actions", "yoake/files",
+           "yoake/web", "yoake/tankobon", "yoake/lumen", "yoake/keys", "yoake/claude"]
 
 [[plugins.source]]
 name = "yoake"

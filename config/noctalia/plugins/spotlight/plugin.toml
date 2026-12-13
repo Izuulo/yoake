@@ -1,0 +1,20 @@
+id = "yoake/spotlight"
+name = "Spotlight"
+version = "1.0.0"
+plugin_api = 60
+icon = "search"
+description = "yoake's launcher, with tsukiyo's Spotlight look: one search bar that grows into results. = @ > / ! ~ ?"
+
+# Super / Super+Space: `noctalia msg panel-toggle yoake/spotlight:search`. Just the bar when it opens; it grows
+# with the results (height = "content", up to max_height).
+[[panel]]
+id = "search"
+entry = "panel.luau"
+width = 640
+height = "content"
+max_height = 560
+placement = "floating"
+position = "top_center"
+keyboard_focus = "exclusive"
+# ↑ ↓ move the selection, Ctrl+Enter runs a row's other action (panel.luau onKey). Enter stays with the field.
+capture_keys = ["up", "down", "ctrl+Return"]
