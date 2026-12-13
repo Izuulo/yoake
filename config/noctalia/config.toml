@@ -19,9 +19,24 @@ setup_wizard_enabled = false
 telemetry_enabled = false
 # the KDE polkit agent (started by hypr/execs.lua) stays the one agent, as on tsukiyo
 polkit_agent = false
+# my picture wherever Noctalia shows the user (it draws it as a circle)
+avatar_path = "~/.face"
+
+# Noctalia's own glass mode for panels (launcher, control center, wallpaper picker, ...)
+[shell.panel]
+transparency_mode = "glass"
+
+# the CachyOS logo on the bar's launcher button, tinted like the other bar icons
+[widget.launcher]
+custom_image = "/usr/share/icons/cachyos.svg"
+custom_image_colorize = true
 
 # This desktop must not write other desktops' files:
 [theme]
+# colours from the wallpaper, Noctalia's own scheme (shell only: the templates below stay off)
+source = "wallpaper"
+wallpaper_scheme = "m3-content"
+mode = "dark"
 # don't set the GNOME/GTK color-scheme (org.gnome.desktop.interface color-scheme), which every desktop shares
 sync_color_scheme = false
 
@@ -48,3 +63,12 @@ source = []
 # run here).
 [wallpaper]
 directory = "~/.local/share/yoake/wallpapers"
+
+# kitty follows Noctalia's palette and dark/light mode. Noctalia's own kitty template would add an include line to
+# the shared ~/.config/kitty/kitty.conf (tsukiyo's too), so this renders the same template file into a file only
+# this profile owns; config/noctalia/kitty.conf (yoake's kitty snippet, see hypr/desk/env.lua) includes it, after
+# the shared colours, so it wins here and does nothing under tsukiyo. USR1 makes running kitties reload.
+[theme.templates.user.yoake_kitty]
+input_path = "/usr/share/noctalia/assets/templates/kitty/kitty.conf"
+output_path = "$XDG_STATE_HOME/yoake/kitty-colors.conf"
+post_hook = "pkill -USR1 -x kitty || true"
