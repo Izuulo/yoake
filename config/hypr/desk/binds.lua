@@ -13,8 +13,9 @@ local files    = "luciole"
 local SIDE     = ws.side
 
 -- ## Shell (Noctalia)
-bind("SUPER + SUPER_L", nmsg("panel-toggle launcher"), { release = true })   -- tap Super: launcher
-bind("SUPER + Space", nmsg("panel-toggle launcher"))   -- launcher
+local spotlight = exec("noctalia msg plugin yoake/spotlight:svc all open")
+bind("SUPER + SUPER_L", spotlight, { release = true })   -- tap Super: Spotlight
+bind("SUPER + Space", spotlight)   -- Spotlight (search apps, windows, actions, …)
 bind("SUPER + Period", nmsg("panel-toggle launcher /emo"))   -- emoji picker
 bind("SUPER + Slash", nmsg("panel-toggle launcher /keys"))   -- this list of keys (type to filter)
 bind("SUPER + V", nmsg("panel-toggle clipboard"))   -- clipboard history
@@ -27,9 +28,25 @@ bind("CTRL + ALT + C", nmsg("notification-clear-active"), locked)   -- dismiss n
 bind("CTRL + ALT + Delete", nmsg("panel-toggle session"))   -- session menu (lock, log out, reboot, shut down)
 bind("SUPER + L", nmsg("session lock"))   -- lock (Noctalia's lock screen)
 bind("SUPER + SHIFT + L", nmsg("session lock-and-suspend"), locked)   -- lock and sleep
-bind("CTRL + SUPER + ALT + R", exec("pkill -x noctalia; sleep 0.5; noctalia"), { release = true })   -- restart the shell
+-- (leaves Spotlight's submap first: a Noctalia that dies while Spotlight is open can't send it back)
+local restart_shell = exec("hyprctl dispatch 'hl.dsp.submap(\"reset\")'; pkill -x noctalia; sleep 0.5; noctalia")
+bind("CTRL + SUPER + ALT + R", restart_shell, { release = true })   -- restart the shell
 bind("CTRL + SHIFT + ALT + Delete", hl.dsp.exit())   -- leave Hyprland right away (if the shell is gone)
 bind("SUPER + CTRL + ALT + T", exec("kigae switch tsukiyo"))   -- back to the tsukiyo desktop (kigae)
+-- Spotlight (yoake/spotlight, open: `noctalia msg plugin yoake/spotlight:svc all open`) enters this submap while it's
+-- open: its layer gets no keys of its own, so these send them. Every close also leaves the submap here, so the keyboard
+-- is never stuck in it if Noctalia is down.
+local spot = function(ev) return "noctalia msg plugin yoake/spotlight:search all " .. ev end
+local spot_close = exec(spot("escape") .. "; hyprctl dispatch 'hl.dsp.submap(\"reset\")'")
+hl.define_submap("spotlight", function()
+  hl.bind("Escape", spot_close)   -- close
+  hl.bind("SUPER + SUPER_L", spot_close, { release = true })   -- tap Super again: close
+  hl.bind("SUPER + Space", spot_close)   -- Super+Space again: close
+  hl.bind("Up", exec(spot("up")), rep)   -- previous row
+  hl.bind("Down", exec(spot("down")), rep)   -- next row
+  hl.bind("CTRL + Return", exec(spot("alt")))   -- the selected row's other action
+  hl.bind("CTRL + SUPER + ALT + R", restart_shell, { release = true })   -- restart the shell (also from in here)
+end)
 
 -- ## Apps
 bind("SUPER + T", exec(terminal))   -- terminal (kitty)

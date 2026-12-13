@@ -48,23 +48,25 @@ plugins and IPC instead of a fork.
 Noctalia is the bar, launcher, notifications, OSD, clipboard history, emoji picker, control centre, wallpaper, lock
 screen, window switcher, screenshots and session menu. Nothing from Caelestia or Quickshell runs.
 
-### A launcher like tsukiyo's Spotlight
-It opens on my pinned apps. Start the search with a symbol to search one thing:
+### Spotlight as the launcher
+<kbd>Super</kbd> or <kbd>Super</kbd>+<kbd>Space</kbd> opens tsukiyo's Spotlight look, rebuilt as a Noctalia plugin
+([`config/noctalia/plugins/spotlight`](config/noctalia/plugins/spotlight)): just a search bar 22% down a dimmed screen,
+which grows into results as you type (Top Hit, then apps, windows and actions). <kbd>↑</kbd> <kbd>↓</kbd> pick,
+<kbd>Enter</kbd> runs, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> resumes in Tankobon, <kbd>Esc</kbd> or a click outside closes.
+Start with a symbol to search one thing:
 
 | Type | Searches |
 |---|---|
 | `=` | calculator (qalc: sums, units, currencies); Enter copies |
 | `@` | open windows; Enter focuses |
 | `>` | actions: lock, sleep, log out, restart, wallpaper, screenshot, … |
+| `/` | files in `~` (tsukiyo's plocate index) |
 | `!` | the web (Brave Search), or opens a URL |
 | `~` | [Tankobon](https://github.com/Izuulo/tankobon): `~` alone opens a panel of cover cards (Continue watching / reading, library search); `~frieren`, `~mal …`, `~> …` search as rows |
 | `?` | asks Lumen |
-| `//` | files in `~` (tsukiyo's plocate index) |
-| `/keys` | the desktop's keys (<kbd>Super</kbd>+<kbd>/</kbd>) |
-| `/emo` · `/wall` · `/pan` | emoji · wallpapers · Noctalia's panels |
 
-All but the last row are small Luau plugins in [`config/noctalia/plugins`](config/noctalia/plugins), one per mode, so
-each can be turned off in Settings → Plugins. `/` itself always opens Noctalia's own modes, so files and keys keep it.
+Noctalia's own launcher is still there for emoji (<kbd>Super</kbd>+<kbd>.</kbd>) and the desktop's keys
+(<kbd>Super</kbd>+<kbd>/</kbd>). Design: [`docs/specs/2026-12-13-spotlight-launcher-design.md`](docs/specs/2026-12-13-spotlight-launcher-design.md).
 
 ### Every wallpaper in one picker
 Noctalia's picker (<kbd>Alt</kbd>+<kbd>X</kbd>) shows my pictures, video wallpapers and Steam Workshop subscriptions.
@@ -148,7 +150,7 @@ it isn't committed. Linked workspaces pair a main and a side monitor (DP-3 and D
 
 | Keys | Does |
 |---|---|
-| <kbd>Super</kbd> (tap) / <kbd>Super</kbd>+<kbd>Space</kbd> | launcher |
+| <kbd>Super</kbd> (tap) / <kbd>Super</kbd>+<kbd>Space</kbd> | Spotlight |
 | <kbd>Super</kbd>+<kbd>/</kbd> | every key, searchable |
 | <kbd>Super</kbd>+<kbd>V</kbd> · <kbd>Super</kbd>+<kbd>.</kbd> | clipboard history · emoji |
 | <kbd>Alt</kbd>+<kbd>X</kbd> | wallpaper picker: pictures, videos and Workshop subscriptions |

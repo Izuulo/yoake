@@ -1,7 +1,8 @@
 --!nonstrict
--- // : files under $HOME. Searches tsukiyo's plocate index of the home folder (~/.cache/spotlight/home.db, kept fresh
--- by spotlight-index.timer), the same one tsukiyo's Spotlight uses; nothing here writes to it.
--- One word matches file names; several words must each appear somewhere in the path. Enter opens it.
+-- / Files under $HOME. Searches tsukiyo's plocate index of the home folder (~/.cache/spotlight/home.db, kept fresh by
+-- spotlight-index.timer); nothing here writes to it. One word matches file names; several words must each appear
+-- somewhere in the path. Enter opens it.
+local M = { id = "files", section = "Files", symbol = "/", hint = "Files: part of a name (two letters or more)" }
 
 local DB = noctalia.expandPath("~/.cache/spotlight/home.db")
 local HOME = noctalia.expandPath("~")
@@ -31,8 +32,7 @@ local function depth(path)
   return n
 end
 
-local function rows(text, output)
-  local term = noctalia.string.trim(text)
+local function rows(term, output)
   local wantHidden = term:find("%.") ~= nil
   local ranked = {}
   for line in output:gmatch("[^\n]+") do
@@ -62,18 +62,14 @@ local function rows(text, output)
   return out
 end
 
-function onQuery(query)
-  local term = noctalia.string.trim(query)
+function M.query(term, done, _prefixed, guard)
   if #term < 2 then
-    launcher.setResults(query, {
-      { id = "", title = "Search files", subtitle = "Type part of a file name (two letters or more)", glyph = "file-search" },
-    })
+    done({})
     return
   end
   if not noctalia.fileExists(DB) then
-    launcher.setResults(query, {
-      { id = "", title = "No file index yet", subtitle = "tsukiyo's spotlight-index.timer builds ~/.cache/spotlight/home.db", glyph = "alert-triangle" },
-    })
+    done({ { id = "", title = "No file index yet",
+             subtitle = "tsukiyo's spotlight-index.timer builds ~/.cache/spotlight/home.db", glyph = "alert-triangle" } })
     return
   end
   local ws = words(term)
@@ -83,15 +79,13 @@ function onQuery(query)
   if #ws == 1 then table.insert(argv, "-b") end
   table.insert(argv, "--")
   for _, w in ws do table.insert(argv, w) end
-  noctalia.runAsync(argv, function(result)
-    launcher.setResults(query, rows(term, result.stdout or ""))
-  end)
+  noctalia.runAsync(argv, guard(function(result)
+    done(rows(term, result.stdout or ""))
+  end))
 end
 
-function onActivate(id)
-  if id == "" then
-    launcher.setQuery("")
-    return
-  end
-  noctalia.openPath(id)
+function M.activate(row)
+  noctalia.openPath(row.id)
 end
+
+return M

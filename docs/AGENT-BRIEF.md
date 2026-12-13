@@ -19,15 +19,16 @@ Read this whole file before you start, then `~/yoake/README.md`, `config/noctali
   open PRs, and merge only with my OK. `~/.config/hypr` and `~/.config/noctalia` link into this repo (through the old
   `~/noctalia-desk` link), so **whatever branch is checked out is the live desktop.**
 - **Done:** repo setup (item 0), kitty tiling fix, wallpaper sync (item 1: yoake#3 + tsukiyo#7), look pass (item 2:
-  yoake#5–#14: glass, see-through bar, attached panels, m3-monochrome wallpaper colours, wallfx switch), launcher
-  pinned apps + prefixes (item 3, config part). The wallsync watcher runs from `desk/execs.lua`;
+  yoake#5–#14: glass, see-through bar, attached panels, m3-monochrome wallpaper colours, wallfx switch), the
+  Spotlight launcher (item 3). The wallsync watcher runs from `desk/execs.lua`;
   `config/hypr/scripts/wallsync status` shows what it sees.
-- **Item 3 plugins (2026-12-13):** `config/noctalia/plugins/{calc,windows,actions,web,tankobon,lumen,files,keys}`, one
-  launcher provider each (Pokémon left out on purpose). `= @ > ! ~ ?` are typed bare: those providers have no prefix,
-  set `include_in_global_search`, get the raw text and answer only when it starts with their symbol. `/` can't be bare
-  (it opens Noctalia's mode list), so files are `//` and keys `/keys`. Bare `~` opens the Tankobon panel
-  (`tankobon/panel.luau`: cover cards, progress, library search), since launcher rows can't be bigger. Enabling a new plugin needs `noctalia msg plugins enable yoake/<name>` too:
-  settings.toml keeps its own `[plugins] enabled` list, which wins over config.toml.
+- **Item 3, Spotlight (2026-12-13):** `config/noctalia/plugins/spotlight` (`yoake/spotlight`; spec in `docs/specs/`)
+  replaces Noctalia's launcher for Super and Super+Space. A `[[service]]` (`svc.luau`) shows the `search` layer and
+  enters Hyprland's `spotlight` submap, which sends the layer its keys as IPC. One module per source: apps, windows,
+  actions, files, web, tankobon, lumen, calc. Prefixes `=` `@` `>` `/` `!` `~` `?`; `~` typed into an empty bar opens
+  the Tankobon panel (`tankobon/panel.luau`). No pinned apps. Noctalia's own launcher stays only for Super+. (`/emo`)
+  and Super+/ (`/keys`, the `keys` plugin). Enabling a new plugin needs `noctalia msg plugins enable yoake/<name>`
+  too: settings.toml keeps its own `[plugins] enabled` list, which wins over config.toml.
 - **Still open from item 2:** README gallery screenshots.
 - **Still to do from item 0:**
   1. kigae still has this profile as `noctalia` (pointing through `~/noctalia-desk`). Rename it: switch to tsukiyo
@@ -100,11 +101,10 @@ matter here:
   when workspaces are unlinked (`config/tsukiyo.json`).
 
 ### Launcher = Spotlight
-- Tap Super / Super+Space opens a Spotlight-style search (`~/tsukiyo/spotlight/`, Quickshell) hosted in the launcher.
-  Prefixes: `=` calc (qalc), `@` windows, `>` actions, `/` files, `!` web/URL (Brave), `#` clipboard (Super+V),
-  `~` Tankobon/MAL, `:` Pokémon party, `?` Lumen. `Ctrl+/` guide built from the Hyprland binds file.
-- **Pinned apps** at the top of the empty launcher: kitty, Brave, Zed, Luciole, Spotify, Discord, Steam, Obsidian,
-  Tankobon, Lumen.
+- Tap Super / Super+Space opens a Spotlight-style search bar that grows into results (`~/tsukiyo/spotlight/`,
+  Quickshell, hosted in Caelestia's launcher). Prefixes: `=` calc (qalc), `@` windows, `>` actions, `/` files,
+  `!` web/URL (Brave), `#` clipboard (Super+V), `~` Tankobon/MAL, `:` Pokémon party, `?` Lumen.
+  yoake rebuilds the look as the `yoake/spotlight` plugin (item 3), without `#`, `:` or pinned apps.
 
 ### Wallpapers
 - **Alt+X wallpaper strip:** All / Still / Animated / Recent (last 24h), search by colour words, tags and `fav`.
@@ -186,17 +186,8 @@ include at it).
    shapes, CachyOS logo, WhiteSur icons if Noctalia uses an icon theme, my pfp (`~/.face`) wherever it shows a user.
    Bar layout like tsukiyo's (workspaces left, clock and status right, no tray/power/active window), and **no bar on
    DP-1**.
-3. **Launcher:** pinned apps as above, and Noctalia's launcher contexts (`/emo` etc.) mapped onto my prefixes as far
-   as they go. Super+V clipboard is already bound. Tell me which Spotlight prefixes have no Noctalia equivalent, and
-   suggest plugin vs. skip for each.
-   **Done 2026-12-13 (config part):** `[shell.launcher]` opens on the Pinned view with the ten apps. Noctalia always
-   puts one common character (`/`) before a provider prefix and can't drop it, so: `/=` calculator, `/@` windows,
-   `/>` session; `/emo`, `/wall`, `/pan` keep Noctalia's names. Built-in providers are only calculator, emoji,
-   windows, panels, session, wallpaper. No equivalent for `/` files, `!` web, `~` Tankobon, `:` Pokémon, `?` Lumen,
-   `Ctrl+/` guide; `#` clipboard is Super+V (a panel, not a provider). Plugins can add providers
-   (`launcher_provider` entries with `onQuery`/`onActivate`), so each missing one is a plugin candidate.
-   **Built 2026-12-13:** bare `=` `@` `>` `!` `~` `?` (own plugins), `//` files, `/keys` (Super+/; Ctrl+/ would clash
-   with editors' comment key). Pokémon skipped. API docs: https://docs.noctalia.dev/noctalia/plugins/development/.
+3. **Launcher: done 2026-12-13.** `yoake/spotlight` (see §0). Super+V clipboard stays a Noctalia panel, Pokémon skipped.
+   Plugin API docs: https://docs.noctalia.dev/noctalia/plugins/development/.
 4. **Claude usage rings** in the bar (5h + weekly): a plugin or script-backed widget. Reuse the data source from
    tsukiyo's `claudeLimits` bar entry (find it under `~/tsukiyo/shell/`).
 5. **Colours from the wallpaper:** decide with me how to turn on Noctalia's wallpaper palette and templates **without
@@ -242,5 +233,4 @@ include at it).
 - (decided: wallpaper colours, Noctalia's own scheme)
 - (decided: commits use the GitHub no-reply address, set in the repo config)
 - Which picker view should Alt+X open, and wallfx or Noctalia's transitions (item 1)?
-- Which Spotlight prefixes do I actually miss: Tankobon `~`, Pokémon `:`, Lumen `?`?
 - Is Mission Control/page switching wanted here at all, or should this desktop stay simpler?

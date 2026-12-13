@@ -1,22 +1,15 @@
 --!nonstrict
--- ~ : Tankobon, through `tankobon-query` (read-only JSON) and tankobon:// links, ported from tsukiyo's Spotlight
--- plugin (~/tsukiyo/spotlight/plugins/tankobon/tankobon.js).
---   ~               opens the Tankobon panel (panel.luau); backspacing to "~" lists Continue here, Enter resumes
---   ~frieren        your library (s2e3, ch 27, vol 3 after a name jump to that episode or chapter); Enter opens it
+-- ~ Tankobon, through `tankobon-query` (read-only JSON) and tankobon:// links.
+--   ~ typed into an empty search opens the Tankobon panel (layer.luau does that); backspacing to "~" lists Continue
+--   ~frieren        your library (s2e3, ch 27, vol 3 after a name jump to that episode or chapter); Enter opens its
+--                   page, Ctrl+Enter resumes it
 --   ~mal frieren    MyAnimeList ("mal manga ..." for manga); Enter opens the MAL page in Tankobon
 --   ~> sync         Tankobon's commands and Settings pages
--- open.sh hands a link to Tankobon (starting it if needed) and focuses its window.
-
--- Answers only when the plain search starts with "~": no "/" needed (the provider has no prefix and joins the
--- global search). Anything else gets no rows from here.
-local SYMBOL = "~"
-local function strip(query)
-  if query:sub(1, #SYMBOL) == SYMBOL then return query:sub(#SYMBOL + 1) end
-  return nil
-end
+-- ../tankobon/open.sh (the Tankobon panel's too) hands a link to Tankobon (starting it if needed) and focuses its window.
+local M = { id = "tankobon", section = "Tankobon", symbol = "~", hint = "Tankobon", emptyLists = true }
 
 local BIN = noctalia.getenv("TANKOBON_QUERY") or noctalia.expandPath("~/.local/bin/tankobon-query")
-local OPEN = noctalia.pluginDir() .. "/open.sh"
+local OPEN = noctalia.pluginDir() .. "/../tankobon/open.sh"
 
 -- Tankobon's own commands (tankobon://go/..., tankobon://run/...), with extra words to match on.
 local COMMANDS = {
@@ -79,13 +72,14 @@ local function glyphFor(kind)
   return kind == "anime" and "device-tv" or "book"
 end
 
-local function itemRow(it, subtitle, route)
+local function itemRow(it, subtitle, route, alt)
   return {
     id = route,
     title = it.title or "",
     subtitle = subtitle,
     icon = it.cover or nil,
     glyph = glyphFor(it.kind),
+    alt = alt,
   }
 end
 
@@ -94,7 +88,7 @@ local function searchSubtitle(it)
   if it.onServer then table.insert(parts, "On server") end
   table.insert(parts, kindWord(it.kind))
   if it.next and it.next.label then
-    table.insert(parts, "Next: " .. it.next.label)
+    table.insert(parts, "Next: " .. it.next.label .. "  ·  Ctrl+Enter resumes")
   elseif it.progress and it.progress.total then
     table.insert(parts, tostring(it.progress.done) .. " / " .. tostring(it.progress.total))
   end
@@ -133,7 +127,7 @@ local function continueRows(res)
       local sub = (it.onServer and "On server · " or "") .. verb
       if it.next and it.next.label then sub = sub .. " · " .. it.next.label end
       local route = (it.next and it.next.route) or pageRoute(it.kind, it.id)
-      table.insert(out, itemRow(it, sub, route))
+      table.insert(out, itemRow(it, sub, route, nil))
     end
   end
   add(res.watching, "Continue watching")
@@ -157,7 +151,7 @@ local function searchRows(res, text)
     })
   end
   for _, it in items do
-    table.insert(out, itemRow(it, searchSubtitle(it), pageRoute(it.kind, it.id)))
+    table.insert(out, itemRow(it, searchSubtitle(it), pageRoute(it.kind, it.id), it.next and it.next.route or nil))
   end
   table.insert(out, {
     id = "tankobon://mal/search?kind=anime&q=" .. noctalia.string.urlEncode(text),
@@ -199,36 +193,18 @@ local function commandRows(text)
   return out
 end
 
--- "~" typed into an empty launcher opens the panel (panel.luau); backspacing down to "~" lists Continue as rows.
--- This provider sees every plain search, so the previous text says which of the two happened.
-local lastQuery, lastAt = "", 0
-
-function onQuery(query)
-  local previous, previousAt = lastQuery, lastAt
-  lastQuery, lastAt = query, os.time()
-  local rest = strip(query)
-  if not rest then
-    launcher.setResults(query, {})
-    return
-  end
-  local fresh = previous == "" or previous:sub(1, 1) ~= SYMBOL or os.time() - previousAt > 3
-  if rest == "" and fresh then
-    launcher.setResults(query, { hint("Opening Tankobon…", "", "device-tv") })
-    noctalia.runAsync({ "noctalia", "msg", "panel-open", "yoake/tankobon:library" })
-    return
-  end
-  local text = noctalia.string.trim(rest)
-  local q = mode(text)
+function M.query(term, done, _prefixed, guard)
+  local q = mode(term)
   if q.mode == "commands" then
-    launcher.setResults(query, commandRows(q.text))
+    done(commandRows(q.text))
     return
   end
   if q.mode == "mal" and q.text == "" then
-    launcher.setResults(query, { hint("Search MyAnimeList", "Type a title after “mal” (“mal manga …” for manga)", "search") })
+    done({ hint("Search MyAnimeList", "Type a title after “mal” (“mal manga …” for manga)", "search") })
     return
   end
   if not noctalia.fileExists(BIN) then
-    launcher.setResults(query, { errorRow({ kind = "missing" }) })
+    done({ errorRow({ kind = "missing" }) })
     return
   end
   local argv
@@ -236,28 +212,29 @@ function onQuery(query)
     argv = { BIN, "continue", "--limit", "6" }
   elseif q.mode == "mal" then
     argv = { BIN, "mal", q.kind, q.text, "--limit", "8" }
-    launcher.setResults(query, { hint("Searching MyAnimeList…", q.text, "search") })
+    done({ hint("Searching MyAnimeList…", q.text, "search") })
   else
     argv = { BIN, "search", q.text, "--limit", "8" }
   end
-  noctalia.runAsync(argv, function(result)
+  -- tankobon-query takes no "--": a term that is exactly "--limit" or starts with "--" gets its usage error as a row; a single "-" is fine
+  noctalia.runAsync(argv, guard(function(result)
     local res, err = parse(result.stdout)
     if err then
-      launcher.setResults(query, { errorRow(err) })
+      done({ errorRow(err) })
     elseif q.mode == "continue" then
-      launcher.setResults(query, continueRows(res))
+      done(continueRows(res))
     elseif q.mode == "mal" then
-      launcher.setResults(query, malRows(res, q.kind))
+      done(malRows(res, q.kind))
     else
-      launcher.setResults(query, searchRows(res, q.text))
+      done(searchRows(res, q.text))
     end
-  end)
+  end))
 end
 
-function onActivate(id)
-  if id == "" then
-    launcher.setQuery("~")
-    return
-  end
-  noctalia.runAsync({ OPEN, id })
+function M.activate(row, alt)
+  local route = (alt and row.alt) or row.id
+  if not noctalia.fileExists(OPEN) then error("Tankobon's open.sh isn't at " .. OPEN, 0) end
+  noctalia.runAsync({ OPEN, route })
 end
+
+return M

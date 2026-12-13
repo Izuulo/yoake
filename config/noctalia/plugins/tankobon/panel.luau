@@ -1,5 +1,5 @@
 --!nonstrict
--- The Tankobon panel: typing "~" in the launcher opens it (or `noctalia msg panel-toggle yoake/tankobon:library`).
+-- The Tankobon panel: typing "~" into an empty Spotlight opens it (or `noctalia msg panel-toggle yoake/tankobon:library`).
 -- Empty search: one row of cover cards for Continue watching, then one for Continue reading, each with what's next.
 -- Typing searches the library (tankobon-query search). A card resumes the show (or opens its page when there's
 -- nothing to resume); arrow keys pick a card and Enter opens it (the first card when none is picked). Data comes from

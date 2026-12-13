@@ -1,0 +1,160 @@
+--!nonstrict
+-- Spotlight's pure logic (config/noctalia/plugins/spotlight): rank.luau and desktop.luau, with the plain luau binary.
+-- Run: luau tests/spotlight_test.luau  (tests/run.sh runs it when luau is installed)
+local Rank = require("../config/noctalia/plugins/spotlight/rank")
+local Desktop = require("../config/noctalia/plugins/spotlight/desktop")
+
+local failures = 0
+local function check(name, cond)
+  if not cond then
+    failures += 1
+    print("FAIL: " .. name)
+  end
+end
+
+local SYMBOLS = { ["="] = "calc", ["@"] = "windows", [">"] = "actions", ["/"] = "files", ["!"] = "web",
+                  ["~"] = "tankobon", ["?"] = "lumen" }
+local ORDER = {
+  { id = "apps", section = "Applications" }, { id = "windows", section = "Windows" },
+  { id = "actions", section = "Actions" }, { id = "calc", section = "Calculator" },
+}
+
+-- parse
+do
+  local p = Rank.parse("  firefox ", SYMBOLS)
+  check("plain text has no source", p.source == nil and p.term == "firefox")
+  for sym, id in SYMBOLS do
+    local q = Rank.parse(sym .. " term ", SYMBOLS)
+    check("prefix " .. sym .. " -> " .. id, q.source == id and q.term == "term")
+    local bare = Rank.parse(sym, SYMBOLS)
+    check("bare prefix " .. sym, bare.source == id and bare.term == "")
+  end
+  check("prefix only at the start", Rank.parse("a=b", SYMBOLS).source == nil)
+  check("~ keeps the rest", Rank.parse("~mal frieren", SYMBOLS).term == "mal frieren")
+end
+
+local function rows(prefix, n, scoreOf)
+  local out = {}
+  for i = 1, n do out[i] = { id = prefix .. i, title = prefix .. i, score = scoreOf(i) } end
+  return out
+end
+
+-- merge, plain search
+do
+  local answers = {
+    apps = rows("app", 8, function(i) return 0.5 - i * 0.01 end),
+    windows = rows("win", 2, function(i) return i == 2 and 0.9 or 0.1 end),
+    actions = {},
+  }
+  local s = Rank.merge(answers, ORDER, nil)
+  check("top hit first", s[1].key == "top" and s[1].title == "Top Hit" and #s[1].rows == 1)
+  check("top hit is the best row", s[1].rows[1].id == "win2")
+  check("sections follow the order", s[2].key == "apps" and s[3].key == "windows")
+  check("PER_SECTION per section", #s[2].rows == Rank.PER_SECTION)
+  check("sorted by score", s[2].rows[1].id == "app1")
+  check("top hit taken out of its section", #s[3].rows == 1 and s[3].rows[1].id == "win1")
+  check("empty sections dropped", #s == 3)
+  check("answers untouched", #answers.windows == 2)
+end
+
+-- merge: equal scores keep their source order (table.sort alone scrambles them)
+do
+  local s = Rank.merge({ apps = rows("app", 12, function() return 0.5 end) }, ORDER, nil)
+  check("equal scores: top hit is the earliest", s[1].key == "top" and s[1].rows[1].id == "app1")
+  local ids = {}
+  for i, r in s[2].rows do ids[i] = r.id end
+  check("equal scores: section keeps source order", table.concat(ids, ",") == "app2,app3,app4,app5,app6")
+end
+
+-- merge: no top hit without a positive score, none for hint rows
+do
+  local s = Rank.merge({ apps = { { id = "", title = "hint", score = 0 }, { id = "a", title = "a", score = 0 } } },
+                       ORDER, nil)
+  check("no top hit for hints or zero scores", s[1].key == "apps")
+end
+
+-- merge: a hint row with a higher score doesn't hide the real top hit
+do
+  local s = Rank.merge({ apps = { { id = "", title = "hint", score = 5 }, { id = "a", title = "a", score = 0.4 } } },
+                       ORDER, nil)
+  check("hint row does not hide the top hit", s[1].key == "top" and s[1].rows[1].id == "a")
+  check("hint row stays in its section", s[2] ~= nil and s[2].key == "apps" and #s[2].rows == 1 and s[2].rows[1].id == "")
+end
+
+-- merge: a noTop row is never the Top Hit, even when it scores highest; it stays in its section
+do
+  local s = Rank.merge({ actions = { { id = "reboot", title = "Restart", score = 0.9, noTop = true } },
+                         apps = { { id = "a", title = "a", score = 0.3 } } }, ORDER, nil)
+  check("noTop row is not the top hit", s[1].key == "top" and s[1].rows[1].id == "a")
+  check("noTop row stays in its section", s[2] ~= nil and s[2].key == "actions" and s[2].rows[1].id == "reboot")
+  local only = Rank.merge({ actions = { { id = "reboot", title = "Restart", score = 0.9, noTop = true },
+                                        { id = "lock", title = "Lock Screen", score = 0.5 } } }, ORDER, nil)
+  check("next row in the same source can be the top hit", only[1].key == "top" and only[1].rows[1].id == "lock")
+  local none = Rank.merge({ actions = { { id = "reboot", title = "Restart", score = 0.9, noTop = true } } }, ORDER, nil)
+  check("only noTop rows: no top hit", none[1].key == "actions" and #none == 1)
+end
+
+-- merge, prefixed
+do
+  local s = Rank.merge({ actions = rows("act", 60, function(i) return i end) }, ORDER, "actions")
+  check("prefixed: one section, no top hit", #s == 1 and s[1].key == "actions" and s[1].title == "Actions")
+  check("prefixed: up to 50 rows", #s[1].rows == 50)
+  check("prefixed: source order kept", s[1].rows[1].id == "act1")
+  check("prefixed: nothing -> no sections", #Rank.merge({}, ORDER, "calc") == 0)
+end
+
+-- flatten and step
+do
+  local s = Rank.merge({ apps = rows("app", 2, function() return 0.3 end),
+                         windows = rows("win", 1, function() return 0.1 end) }, ORDER, nil)
+  local flat = Rank.flatten(s)
+  check("flatten keeps display order", #flat == 3 and flat[1].id == "app1" and flat[3].id == "win1")
+  check("step down", Rank.step(1, 3, 1) == 2)
+  check("step wraps down", Rank.step(3, 3, 1) == 1)
+  check("step wraps up", Rank.step(1, 3, -1) == 3)
+  check("step with nothing", Rank.step(1, 0, 1) == 1)
+end
+
+-- desktop entries
+do
+  local firefox = "[Desktop Entry]\nType=Application\nName[de]=Feuerfuchs\nName=Firefox\nGenericName=Web Browser\n" ..
+                  "Keywords=internet;www;\nIcon=firefox\nExec=firefox %u\n\n[Desktop Action new]\nName=New Window\n"
+  local e = Desktop.parse(firefox, "Hyprland")
+  check("parses an app", e ~= nil and e.name == "Firefox" and e.generic == "Web Browser" and e.icon == "firefox")
+  check("localised names ignored", e ~= nil and e.name == "Firefox")
+  check("action groups ignored", e ~= nil and e.name ~= "New Window")
+  local actionFirst = "[Desktop Action new]\nNoDisplay=true\nName=New Window\n\n[Desktop Entry]\nType=Application\nName=Firefox\n"
+  local af = Desktop.parse(actionFirst, "Hyprland")
+  check("action group before the entry ignored", af ~= nil and af.name == "Firefox")
+  check("keywords as words", e ~= nil and e.keywords == "internet www ")
+  check("NoDisplay hidden", Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nNoDisplay=true\n", "Hyprland") == nil)
+  check("Hidden hidden", Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nHidden=true\n", "Hyprland") == nil)
+  check("links aren't apps", Desktop.parse("[Desktop Entry]\nType=Link\nName=X\n", "Hyprland") == nil)
+  check("no name, no app", Desktop.parse("[Desktop Entry]\nType=Application\n", "Hyprland") == nil)
+  check("OnlyShowIn other desktop",
+        Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nOnlyShowIn=KDE;\n", "Hyprland") == nil)
+  check("OnlyShowIn this desktop",
+        Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nOnlyShowIn=KDE;Hyprland;\n", "Hyprland") ~= nil)
+  check("NotShowIn this desktop",
+        Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nNotShowIn=Hyprland;\n", "Hyprland") == nil)
+  check("id from path", Desktop.id("kde/org.kde.dolphin.desktop") == "kde-org.kde.dolphin")
+  local list = Desktop.collect({
+    { rel = "zed.desktop", text = "[Desktop Entry]\nType=Application\nName=Zed\n" },
+    { rel = "brave.desktop", text = "[Desktop Entry]\nType=Application\nName=Brave Mine\n" },
+    { rel = "gone.desktop", text = "[Desktop Entry]\nType=Application\nName=Gone\nHidden=true\n" },
+    { rel = "brave.desktop", text = "[Desktop Entry]\nType=Application\nName=Brave System\n" },
+    { rel = "gone.desktop", text = "[Desktop Entry]\nType=Application\nName=Gone System\n" },
+  }, "Hyprland")
+  check("first directory wins, hidden override hides", #list == 2)
+  check("sorted by name, ids kept", list[1].name == "Brave Mine" and list[1].id == "brave" and list[2].id == "zed")
+  local same = Desktop.collect({
+    { rel = "b-term.desktop", text = "[Desktop Entry]\nType=Application\nName=Terminal\n" },
+    { rel = "a-term.desktop", text = "[Desktop Entry]\nType=Application\nName=Terminal\n" },
+  }, "Hyprland")
+  check("equal names sort by id", same[1].id == "a-term" and same[2].id == "b-term")
+  local bom = Desktop.parse("\239\187\191[Desktop Entry]\nType=Application\nName=Bom\n", "Hyprland")
+  check("UTF-8 BOM does not drop the app", bom ~= nil and bom.name == "Bom")
+end
+
+if failures > 0 then error(failures .. " check(s) failed") end
+print("OK")
