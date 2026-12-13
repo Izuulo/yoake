@@ -104,12 +104,15 @@ end
 
 -- desktop entries
 do
-  local firefox = "[Desktop Entry]\nType=Application\nName=Firefox\nName[de]=Feuerfuchs\nGenericName=Web Browser\n" ..
+  local firefox = "[Desktop Entry]\nType=Application\nName[de]=Feuerfuchs\nName=Firefox\nGenericName=Web Browser\n" ..
                   "Keywords=internet;www;\nIcon=firefox\nExec=firefox %u\n\n[Desktop Action new]\nName=New Window\n"
   local e = Desktop.parse(firefox, "Hyprland")
   check("parses an app", e ~= nil and e.name == "Firefox" and e.generic == "Web Browser" and e.icon == "firefox")
   check("localised names ignored", e ~= nil and e.name == "Firefox")
   check("action groups ignored", e ~= nil and e.name ~= "New Window")
+  local actionFirst = "[Desktop Action new]\nNoDisplay=true\nName=New Window\n\n[Desktop Entry]\nType=Application\nName=Firefox\n"
+  local af = Desktop.parse(actionFirst, "Hyprland")
+  check("action group before the entry ignored", af ~= nil and af.name == "Firefox")
   check("keywords as words", e ~= nil and e.keywords == "internet www ")
   check("NoDisplay hidden", Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nNoDisplay=true\n", "Hyprland") == nil)
   check("Hidden hidden", Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nHidden=true\n", "Hyprland") == nil)
@@ -131,6 +134,13 @@ do
   }, "Hyprland")
   check("first directory wins, hidden override hides", #list == 2)
   check("sorted by name, ids kept", list[1].name == "Brave Mine" and list[1].id == "brave" and list[2].id == "zed")
+  local same = Desktop.collect({
+    { rel = "b-term.desktop", text = "[Desktop Entry]\nType=Application\nName=Terminal\n" },
+    { rel = "a-term.desktop", text = "[Desktop Entry]\nType=Application\nName=Terminal\n" },
+  }, "Hyprland")
+  check("equal names sort by id", same[1].id == "a-term" and same[2].id == "b-term")
+  local bom = Desktop.parse("\239\187\191[Desktop Entry]\nType=Application\nName=Bom\n", "Hyprland")
+  check("UTF-8 BOM does not drop the app", bom ~= nil and bom.name == "Bom")
 end
 
 if failures > 0 then error(failures .. " check(s) failed") end

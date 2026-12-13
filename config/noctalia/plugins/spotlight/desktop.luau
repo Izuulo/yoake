@@ -14,6 +14,7 @@ end
 -- here (not Type=Application, no Name, NoDisplay/Hidden, OnlyShowIn without this desktop, NotShowIn with it).
 -- Localised keys (Name[de]) and action groups are skipped.
 function M.parse(text, desktopName)
+  text = text:gsub("^\239\187\191", "")
   local inEntry, f = false, {}
   for line in text:gmatch("[^\r\n]+") do
     local group = line:match("^%[(.-)%]%s*$")
@@ -54,7 +55,11 @@ function M.collect(files, desktopName)
       end
     end
   end
-  table.sort(out, function(a, b) return a.name:lower() < b.name:lower() end)
+  table.sort(out, function(a, b)
+    local an, bn = a.name:lower(), b.name:lower()
+    if an ~= bn then return an < bn end
+    return a.id < b.id
+  end)
   return out
 end
 
