@@ -9,8 +9,6 @@ order = ["default"]
 
 [bar.default]
 position = "top"
-# see-through, with the compositor blurring what's behind it
-background_opacity = 0.7
 start = ["launcher", "workspaces", "active_window"]
 center = ["clock"]
 end = ["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "control-center", "session"]
