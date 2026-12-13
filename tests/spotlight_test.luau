@@ -1,0 +1,88 @@
+--!nonstrict
+-- Spotlight's pure logic (config/noctalia/plugins/spotlight): rank.luau and desktop.luau, with the plain luau binary.
+-- Run: luau tests/spotlight_test.luau  (tests/run.sh runs it when luau is installed)
+local Rank = require("../config/noctalia/plugins/spotlight/rank")
+
+local failures = 0
+local function check(name, cond)
+  if not cond then
+    failures += 1
+    print("FAIL: " .. name)
+  end
+end
+
+local SYMBOLS = { ["="] = "calc", ["@"] = "windows", [">"] = "actions", ["/"] = "files", ["!"] = "web",
+                  ["~"] = "tankobon", ["?"] = "lumen" }
+local ORDER = {
+  { id = "apps", section = "Applications" }, { id = "windows", section = "Windows" },
+  { id = "actions", section = "Actions" }, { id = "calc", section = "Calculator" },
+}
+
+-- parse
+do
+  local p = Rank.parse("  firefox ", SYMBOLS)
+  check("plain text has no source", p.source == nil and p.term == "firefox")
+  for sym, id in SYMBOLS do
+    local q = Rank.parse(sym .. " term ", SYMBOLS)
+    check("prefix " .. sym .. " -> " .. id, q.source == id and q.term == "term")
+    local bare = Rank.parse(sym, SYMBOLS)
+    check("bare prefix " .. sym, bare.source == id and bare.term == "")
+  end
+  check("prefix only at the start", Rank.parse("a=b", SYMBOLS).source == nil)
+  check("~ keeps the rest", Rank.parse("~mal frieren", SYMBOLS).term == "mal frieren")
+end
+
+local function rows(prefix, n, scoreOf)
+  local out = {}
+  for i = 1, n do out[i] = { id = prefix .. i, title = prefix .. i, score = scoreOf(i) } end
+  return out
+end
+
+-- merge, plain search
+do
+  local answers = {
+    apps = rows("app", 8, function(i) return 0.5 - i * 0.01 end),
+    windows = rows("win", 2, function(i) return i == 2 and 0.9 or 0.1 end),
+    actions = {},
+  }
+  local s = Rank.merge(answers, ORDER, nil)
+  check("top hit first", s[1].key == "top" and s[1].title == "Top Hit" and #s[1].rows == 1)
+  check("top hit is the best row", s[1].rows[1].id == "win2")
+  check("sections follow the order", s[2].key == "apps" and s[3].key == "windows")
+  check("PER_SECTION per section", #s[2].rows == Rank.PER_SECTION)
+  check("sorted by score", s[2].rows[1].id == "app1")
+  check("top hit taken out of its section", #s[3].rows == 1 and s[3].rows[1].id == "win1")
+  check("empty sections dropped", #s == 3)
+  check("answers untouched", #answers.windows == 2)
+end
+
+-- merge: no top hit without a positive score, none for hint rows
+do
+  local s = Rank.merge({ apps = { { id = "", title = "hint", score = 5 }, { id = "a", title = "a", score = 0 } } },
+                       ORDER, nil)
+  check("no top hit for hints or zero scores", s[1].key == "apps")
+end
+
+-- merge, prefixed
+do
+  local s = Rank.merge({ actions = rows("act", 60, function(i) return i end) }, ORDER, "actions")
+  check("prefixed: one section, no top hit", #s == 1 and s[1].key == "actions" and s[1].title == "Actions")
+  check("prefixed: up to 50 rows", #s[1].rows == 50)
+  check("prefixed: source order kept", s[1].rows[1].id == "act1")
+  check("prefixed: nothing -> no sections", #Rank.merge({}, ORDER, "calc") == 0)
+end
+
+-- flatten and step
+do
+  local s = Rank.merge({ apps = rows("app", 2, function() return 0.3 end),
+                         windows = rows("win", 1, function() return 0.1 end) }, ORDER, nil)
+  local flat = Rank.flatten(s)
+  check("flatten keeps display order", #flat == 3 and flat[1].id == "app1" and flat[3].id == "win1")
+  check("step down", Rank.step(1, 3, 1) == 2)
+  check("step wraps down", Rank.step(3, 3, 1) == 1)
+  check("step wraps up", Rank.step(1, 3, -1) == 3)
+  check("step with nothing", Rank.step(1, 0, 1) == 1)
+end
+
+if failures > 0 then error(failures .. " check(s) failed") end
+print("OK")

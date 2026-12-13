@@ -38,6 +38,13 @@ while read -r dst src; do
     [ -e "$R/$src" ] || bad "kigae.profile: $dst -> $src, but $src doesn't exist"
 done < <(grep -E '^\.[^ ]+[[:space:]]+[^ ]+$' "$R/kigae.profile")
 
+# Spotlight's search logic (config/noctalia/plugins/spotlight): plain Luau, no Noctalia needed
+if command -v luau >/dev/null; then
+    out=$(luau "$R/tests/spotlight_test.luau" 2>&1) || bad "tests/spotlight_test.luau: $out"
+else
+    echo "skip: luau not installed"
+fi
+
 # Plugins (Luau, config/noctalia/plugins), when there are any: no lint errors or warnings
 P="$R/config/noctalia/plugins"
 if [ -d "$P" ] && command -v noctalia >/dev/null; then
