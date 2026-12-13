@@ -9,10 +9,12 @@ order = ["default"]
 
 [bar.default]
 position = "top"
-# see-through, with the compositor blurring what's behind it. Panels grow out of the bar (attached, Noctalia's
-# default); they let through about two-thirds as much of the background as the bar, so over bright wallpapers there
-# is a faint step where they meet (none at opacity 1).
-background_opacity = 0.7
+# see-through, with the compositor blurring what's behind it (Noctalia's compositor_blur, on by default). 0.45, near
+# Caelestia's 0.5 base: at 0.7 the dark surface colour plus Hyprland's darkening blur made it look solid black, with
+# none of the windows under it showing. Panels grow out of the bar (attached, Noctalia's default); they let through
+# about two-thirds as much of the background as the bar, so over bright wallpapers there is a faint step where they
+# meet (none at opacity 1).
+background_opacity = 0.45
 start = ["workspaces", "active_window"]
 center = ["clock"]
 end = ["media", "notifications", "clipboard", "network", "bluetooth", "volume", "control-center", "session"]
