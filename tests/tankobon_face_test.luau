@@ -291,6 +291,92 @@ do
   eq("clock hours", P.clock(3725), "1:02:05")
 end
 
+-- tankobon.js: parse, rows, commands, matching, countdowns
+do
+  eq("parse: no JSON", P.parse(nil).error.kind, "missing")
+  eq("parse: other version", P.parse({ v = 2, items = {} }).error.kind, "version")
+  local e = P.parse({ v = 1, error = { kind = "offline", message = "No network" } })
+  check("parse: an error object", e.error.kind == "offline" and e.error.message == "No network")
+  eq("parse: an answer", #P.parse({ v = 1, items = {} }).items, 0)
+  eq("page: anime", P.pageRoute({ kind = "anime", id = -42 }), "tankobon://anime/-42")
+  eq("page: novel", P.pageRoute({ kind = "novel", id = 9 }), "tankobon://series/9")
+
+  local rows = P.searchRows(FX.search, "frieren s2e3", true)
+  eq("target first", rows[1].title, "Play S2 E3 · The Land Where Souls Rest")
+  eq("target route", rows[1].route, "tankobon://watch/1234")
+  eq("target ctrl", rows[1].ctrlRoute, "tankobon://anime/-42")
+  check("target on top", not rows[1].noTop)
+  local show
+  for _, r in rows do
+    if r.id == "tankobon:anime:-42" then show = r end
+  end
+  eq("show route", show.route, "tankobon://anime/-42")
+  eq("show ctrl", show.ctrlRoute, "tankobon://resume/anime/-42")
+  eq("show icon", show.icon, "/home/u/.local/share/dev.tankobon.app/thumbs/ab.webp")
+  eq("show subtitle", show.subtitle, "On server · Anime · Next: S2 E3 · 12:40 left")
+  check("target above show", rows[1].score > show.score)
+  check("mal search last", rows[#rows].mal and rows[#rows].name == "frieren" and rows[#rows].noTop)
+  for _, r in rows do
+    if r.id == "tankobon:manga:7" then
+      eq("manga ctrl", r.ctrlRoute, "tankobon://series/7")
+      eq("manga subtitle", r.subtitle, "Manga · 3 / 10")
+    end
+  end
+
+  local plain = P.searchRows(FX.search, "frieren", false)
+  check("plain: at most 3", #plain <= 3 and #plain > 0)
+  local target
+  for _, r in plain do
+    check("plain: never Top Hit", r.noTop)
+    check("plain: real matches only", r.score >= 0.5)
+    check("plain: no MAL row", not r.mal and r.title ~= "Nothing Alike")
+    if r.id:sub(1, 16) == "tankobon:target:" then target = r end
+  end
+  if target then
+    for _, r in plain do check("plain: target above its show", r == target or r.score < target.score) end
+  end
+  eq("plain: an error is nothing", #P.searchRows({ error = { kind = "missing" } }, "frieren", false), 0)
+
+  local cont = P.continueRows(FX.continue)
+  eq("continue ids", cont[1].id .. "|" .. cont[2].id, "tankobon:anime:-42|tankobon:manga:7")
+  eq("continue resumes", cont[1].route, "tankobon://resume/anime/-42")
+  eq("continue ctrl page", cont[1].ctrlRoute, "tankobon://anime/-42")
+  eq("continue watching", cont[1].subtitle, "On server · Continue watching · S2 E3 · 12:40 left")
+  eq("continue reading", cont[2].subtitle, "Continue reading · Ch. 27 · p. 14")
+  check("continue order", cont[1].score > cont[2].score)
+
+  local mal = P.malRows(FX.mal, "anime")
+  eq("mal route", mal[1].route, "tankobon://mal/anime/52991")
+  eq("mal subtitle", mal[1].subtitle, "TV · 2023 · ★ 9.3 · In library")
+  eq("mal offline", mal[2].subtitle, "Movie · 2024 · Offline")
+  eq("mal type one-shot", P.malType("one_shot"), "One-shot")
+  eq("mal type kept", P.malType("Movie"), "Movie")
+  eq("mal type none", P.malType(nil), "")
+
+  local all = P.commandRows("")
+  check("all commands, in order", all[1].title == "Sync now" and #all > 10)
+  eq("sync", P.commandRows("sync")[1].route, "tankobon://run/sync-now")
+  eq("online", P.commandRows("online")[1].route, "tankobon://go/settings/online-details")
+  eq("no command", #P.commandRows("zzzz"), 0)
+  eq("error weird", P.errorRows({ error = { kind = "weird", message = "Something odd" } }, true)[1].title, "Something odd")
+  eq("error plain", #P.errorRows({ error = { kind = "offline", message = "x" } }, false), 0)
+
+  eq("score exact", P.score("frieren", "Frieren"), 1)
+  check("score prefix", P.score("fri", "Frieren") > 0.9)
+  check("score word start", math.abs(P.score("journey", "Frieren: Beyond Journey") - (0.75 + 0.05 * 7 / 23)) < 1e-9)
+  eq("score initials", P.score("fbj", "Frieren Beyond Journey"), 0.7)
+  check("score substring", P.score("ieren", "frieren") >= 0.55 and P.score("ieren", "frieren") < 0.7)
+  check("score subsequence", P.score("frn", "frieren") > 0 and P.score("frn", "frieren") <= 0.4)
+  eq("score none", P.score("xyz", "frieren"), 0)
+  eq("best: later fields count 0.8", P.best("frieren", { "Sousou", "Frieren" }), 0.8)
+
+  eq("until now", P.untilText(100, 200), "now")
+  eq("until days", P.untilText(1000 + 2 * 86400 + 60, 1000), "in 2 days")
+  eq("until a day", P.untilText(1000 + 86400, 1000), "in 1 day")
+  eq("until hours", P.untilText(1000 + 3 * 3600 + 5, 1000), "in 3 h")
+  eq("until minutes", P.untilText(1000 + 90, 1000), "in 2 min")
+end
+
 if failures > 0 then
   print(failures .. " failure(s)")
   error("tankobon face tests failed")

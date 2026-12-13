@@ -63,7 +63,7 @@ Start with a symbol to search one thing:
 | `>` | actions: lock, sleep, log out, restart, wallpaper, screenshot, … |
 | `/` | files in `~` (tsukiyo's plocate index) |
 | `!` | the web (Brave Search), or opens a URL |
-| `~` | [Tankobon](https://github.com/Izuulo/tankobon): `~` alone grows the card into yomichi's Tankobon face (Continue · Anime · Manga · Folders · Calendar, the show with its seasons and episodes or volumes; type to search or filter: `tv`, `completed`, `airing`, …); `~frieren`, `~mal …`, `~> …` search as rows |
+| `~` | [Tankobon](https://github.com/Izuulo/tankobon): `~` alone grows the card into yomichi's Tankobon face (Continue · Anime · Manga · Folders · Calendar, the show with its seasons and episodes or volumes; type to search or filter: `tv`, `completed`, `airing`, …); `~frieren`, `~mal …`, `~> …` search as rows; a plain search also lists up to 3 library matches (never the Top Hit) |
 | `?` | asks Lumen |
 
 Noctalia's own launcher is still there for emoji (<kbd>Super</kbd>+<kbd>.</kbd>) and the desktop's keys

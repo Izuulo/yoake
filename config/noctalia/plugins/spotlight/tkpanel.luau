@@ -239,6 +239,102 @@ function M.errorRows(res, prefixed)
   return { { id = "tankobon:error", title = title, subtitle = sub, route = fix } }
 end
 
+-- ---- the rows of `~…` and the plain search (tankobon.js) ----
+-- Each row: { id, title, subtitle, icon, kind, itemId, alt, route, ctrlRoute, score, noTop }; Enter opens route,
+-- Ctrl+Enter the face on a show (kind + itemId), else ctrlRoute.
+
+local function kindWord(kind)
+  if kind == "anime" then return "Anime" elseif kind == "novel" then return "Novel" end
+  return "Manga"
+end
+
+local function itemRow(it, score)
+  local parts = {}
+  if it.onServer then table.insert(parts, "On server") end
+  table.insert(parts, kindWord(it.kind))
+  local nx = type(it.next) == "table" and it.next or nil
+  if nx and nx.label then
+    table.insert(parts, "Next: " .. nx.label)
+  elseif type(it.progress) == "table" and it.progress.total and it.progress.total ~= 0 then
+    table.insert(parts, num(it.progress.done or 0) .. " / " .. num(it.progress.total))
+  end
+  local page = M.pageRoute(it)
+  return {
+    id = "tankobon:" .. tostring(it.kind) .. ":" .. num(it.id), title = it.title or "", subtitle = table.concat(parts, " · "),
+    icon = it.cover or "", kind = it.kind, itemId = it.id, alt = it.subtitle or "",
+    route = page, ctrlRoute = nx and nx.route or page, score = score,
+  }
+end
+
+-- Library search. Tankobon ranks the items; the score decides where the section's rows sit among Spotlight's others.
+-- Without the prefix: at most 3 rows, never the Top Hit, and only real matches of the name (>= 0.5).
+function M.searchRows(res, term, prefixed)
+  if not res or res.error then return {} end
+  local name = M.nameOnly(term)
+  local items = isList(res.items) and res.items or {}
+  local rows = {}
+  for i, it in items do
+    local s = M.best(name, { it.title, it.subtitle })
+    -- an alias hit (no match on the shown names) keeps Tankobon's order, under the real matches
+    table.insert(rows, itemRow(it, prefixed and math.max(s, 0.5) - (i - 1) * 0.001 or s - (i - 1) * 0.001))
+  end
+  if not prefixed then
+    local kept = {}
+    for _, r in rows do
+      if r.score >= 0.5 and #kept < 3 then
+        r.noTop = true
+        table.insert(kept, r)
+      end
+    end
+    rows = kept
+  end
+  local tg = type(res.target) == "table" and res.target or nil
+  if tg and tg.route and (prefixed or #rows > 0) then
+    if not prefixed then rows = slice(rows, 1, 2) end   -- still 3 rows in all
+    local show
+    for _, it in items do
+      if it.id == tg.seriesId and ((it.kind == "anime") == (tg.seriesKind == "anime")) then
+        show = it
+        break
+      end
+    end
+    local top = 0
+    for _, r in rows do top = math.max(top, r.score) end
+    table.insert(rows, 1, {
+      id = "tankobon:target:" .. tg.route, title = tg.label or "", subtitle = show and show.title or "",
+      icon = show and show.cover or "", target = true, kind = tg.seriesKind == "anime" and "anime" or "manga",
+      itemId = tg.seriesId, route = tg.route, ctrlRoute = M.pageRoute({ kind = tg.seriesKind, id = tg.seriesId }),
+      score = prefixed and 1 or top + 0.01, noTop = not prefixed or nil,
+    })
+  end
+  if prefixed and name ~= "" then
+    table.insert(rows, { id = "tankobon:mal-search", title = "Search MyAnimeList for “" .. name .. "”",
+                         subtitle = "Opens in Tankobon", mal = true, name = name, route = "", ctrlRoute = "",
+                         score = 0.01, noTop = true })
+  end
+  return rows
+end
+
+-- The bare prefix: Continue watching, then Continue reading. Enter resumes, Ctrl+Enter opens the page.
+function M.continueRows(res)
+  if not res or res.error then return {} end
+  local out = {}
+  local function add(list, verb)
+    for _, it in (isList(list) and list or {}) do
+      local r = itemRow(it, 0.9 - #out * 0.01)
+      local nx = type(it.next) == "table" and it.next or nil
+      r.subtitle = (it.onServer and "On server · " or "") .. verb .. ((nx and nx.label) and (" · " .. nx.label) or "")
+      local page = r.route
+      r.route = nx and nx.route or page
+      r.ctrlRoute = page
+      table.insert(out, r)
+    end
+  end
+  add(res.watching, "Continue watching")
+  add(res.reading, "Continue reading")
+  return out
+end
+
 -- ---- the tabs ----
 
 function M.tabCalls(bin, tab)

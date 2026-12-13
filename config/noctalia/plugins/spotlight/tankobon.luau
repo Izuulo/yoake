@@ -7,7 +7,8 @@
 --   ~mal frieren    MyAnimeList ("mal manga …" for manga); Enter opens the MAL page in Tankobon, Ctrl+Enter
 --                   myanimelist.net
 --   ~> sync         Tankobon's commands and Settings pages
---   Ctrl+Enter on a show opens the face on it. "tankobon" in the plain search offers the face too.
+--   frieren        (no prefix) up to 3 library matches, never the Top Hit; "tankobon" also offers the face
+--   Ctrl+Enter on a show opens the face on it; on other rows its other link (ctrlRoute) when it has one.
 -- ../tankobon/open.sh hands a link to Tankobon (starting it if needed) and focuses its window.
 local P = require("./tkpanel.luau")
 
@@ -15,11 +16,6 @@ local M = { id = "tankobon", section = "Tankobon", symbol = "~", hint = "Tankobo
 
 local BIN = noctalia.getenv("TANKOBON_QUERY") or noctalia.expandPath("~/.local/bin/tankobon-query")
 local OPEN = noctalia.pluginDir() .. "/../tankobon/open.sh"
-
-local function kindWord(kind)
-  if kind == "anime" then return "Anime" elseif kind == "novel" then return "Novel" end
-  return "Manga"
-end
 
 local function glyphFor(kind)
   return kind == "anime" and "device-tv" or "book"
@@ -38,64 +34,26 @@ local function errorRow(res)
   return hint(r.title, r.subtitle)
 end
 
--- A library show: Enter opens its page (or `route`), Ctrl+Enter the face on it.
-local function itemRow(it, subtitle, route)
+-- tkpanel's rows (tankobon.js's shapes) as Spotlight rows: id is what Enter opens.
+local function asRow(r)
+  local route = r.route
+  if r.mal then route = "tankobon://mal/search?kind=anime&q=" .. noctalia.string.urlEncode(r.name) end
   return {
-    id = route or P.pageRoute(it), title = it.title or "", subtitle = subtitle, icon = it.cover or nil,
-    glyph = glyphFor(it.kind), kind = it.kind, itemId = it.id, alt = it.subtitle or "",
+    id = route, title = r.title, subtitle = r.subtitle, icon = (r.icon ~= nil and r.icon ~= "") and r.icon or nil,
+    glyph = r.mal and "search" or (r.target and (r.kind == "anime" and "device-tv" or "book")) or glyphFor(r.kind),
+    kind = r.kind, itemId = r.itemId, alt = r.alt, ctrlRoute = r.ctrlRoute, score = r.score, noTop = r.noTop,
   }
 end
 
-local function searchSubtitle(it)
-  local parts = {}
-  if it.onServer then table.insert(parts, "On server") end
-  table.insert(parts, kindWord(it.kind))
-  if type(it.next) == "table" and it.next.label then
-    table.insert(parts, "Next: " .. it.next.label)
-  elseif type(it.progress) == "table" and it.progress.total and it.progress.total ~= 0 then
-    table.insert(parts, P.num(it.progress.done or 0) .. " / " .. P.num(it.progress.total))
-  end
-  return table.concat(parts, " · ")
-end
-
-local function continueRows(res)
+local function rowsOf(list)
   local out = {}
-  local function add(list, verb)
-    for _, it in (list or {}) do
-      local sub = (it.onServer and "On server · " or "") .. verb
-      if type(it.next) == "table" and it.next.label then sub = sub .. " · " .. it.next.label end
-      table.insert(out, itemRow(it, sub, type(it.next) == "table" and it.next.route or nil))
-    end
-  end
-  add(res.watching, "Continue watching")
-  add(res.reading, "Continue reading")
-  if #out == 0 then out[1] = hint("Nothing to continue", "Type a title to search your library", "device-tv") end
+  for _, r in list do table.insert(out, asRow(r)) end
   return out
 end
 
-local function searchRows(res, text)
-  local out = {}
-  local items = type(res.items) == "table" and res.items or {}
-  local tg = res.target
-  if type(tg) == "table" and tg.route then
-    local show
-    for _, it in items do
-      if it.id == tg.seriesId and ((it.kind == "anime") == (tg.seriesKind == "anime")) then show = it end
-    end
-    table.insert(out, {
-      id = tg.route, title = tg.label or "", subtitle = show and show.title or "",
-      icon = show and show.cover or nil, glyph = tg.kind == "episode" and "device-tv" or "book",
-      kind = tg.seriesKind == "anime" and "anime" or "manga", itemId = tg.seriesId,
-    })
-  end
-  for _, it in items do table.insert(out, itemRow(it, searchSubtitle(it))) end
-  local name = P.nameOnly(text)
-  if name ~= "" then
-    table.insert(out, {
-      id = "tankobon://mal/search?kind=anime&q=" .. noctalia.string.urlEncode(name),
-      title = "Search MyAnimeList for “" .. name .. "”", subtitle = "Opens in Tankobon", glyph = "search", noTop = true,
-    })
-  end
+local function continueRows(res)
+  local out = rowsOf(P.continueRows(res))
+  if #out == 0 then out[1] = hint("Nothing to continue", "Type a title to search your library", "device-tv") end
   return out
 end
 
@@ -120,14 +78,25 @@ end
 
 function M.query(term, done, prefixed, guard)
   if not prefixed then
-    -- the plain search: the face itself, by name (never the Top Hit: the Tankobon app keeps that)
-    local s = P.best(term, { "Tankobon", "library anime manga" })
+    -- the plain search: up to 3 library matches (never the Top Hit), and the face itself by name
+    local face = {}
+    local s = P.best(term, { "Tankobon" })
     if s >= 0.5 then
-      done({ { id = "tankobon:face", title = "Tankobon", subtitle = "Your library: Continue, Anime, Manga, Folders, Calendar",
-               glyph = "books", face = "", score = s, noTop = true } })
-    else
-      done({})
+      face[1] = { id = "tankobon:face", title = "Tankobon", glyph = "books", face = "", score = s, noTop = true,
+                  subtitle = "Your library: Continue, Anime, Manga, Folders, Calendar" }
     end
+    local q = P.mode(term, false)
+    if q.mode ~= "search" or not noctalia.fileExists(BIN) then
+      done(face)
+      return
+    end
+    noctalia.runAsync({ BIN, "search", q.text, "--limit", tostring(q.limit) }, guard(function(result)
+      local ok, v = pcall(noctalia.json.decode, result.stdout or "")
+      local res = P.parse(ok and v or nil)
+      local out = res.error and {} or rowsOf(P.searchRows(res, q.text, false))   -- plain searches never nag
+      for _, r in face do table.insert(out, r) end
+      done(out)
+    end))
     return
   end
   local q = P.mode(term, true)
@@ -150,7 +119,7 @@ function M.query(term, done, prefixed, guard)
     argv = { BIN, "mal", q.kind, q.text, "--limit", "8" }
     done({ hint("Searching MyAnimeList…", q.text, "search") })
   else
-    argv = { BIN, "search", q.text, "--limit", "8" }
+    argv = { BIN, "search", q.text, "--limit", tostring(q.limit) }
   end
   -- tankobon-query takes no "--": a term that is exactly "--limit" or starts with "--" gets its usage error as a row; a single "-" is fine
   noctalia.runAsync(argv, guard(function(result)
@@ -163,7 +132,7 @@ function M.query(term, done, prefixed, guard)
     elseif q.mode == "mal" then
       done(malRows(res, q.kind))
     else
-      done(searchRows(res, q.text))
+      done(rowsOf(P.searchRows(res, q.text, true)))
     end
   end))
 end
@@ -179,8 +148,9 @@ function M.activate(row, alt)
     noctalia.runAsync({ "xdg-open", row.url })
     return nil
   end
+  local route = (alt and row.ctrlRoute ~= nil and row.ctrlRoute ~= "") and row.ctrlRoute or row.id
   if not noctalia.fileExists(OPEN) then error("Tankobon's open.sh isn't at " .. OPEN, 0) end
-  noctalia.runAsync({ OPEN, row.id })
+  noctalia.runAsync({ OPEN, route })
   return nil
 end
 
