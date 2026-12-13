@@ -56,11 +56,28 @@ do
   check("answers untouched", #answers.windows == 2)
 end
 
+-- merge: equal scores keep their source order (table.sort alone scrambles them)
+do
+  local s = Rank.merge({ apps = rows("app", 12, function() return 0.5 end) }, ORDER, nil)
+  check("equal scores: top hit is the earliest", s[1].key == "top" and s[1].rows[1].id == "app1")
+  local ids = {}
+  for i, r in s[2].rows do ids[i] = r.id end
+  check("equal scores: section keeps source order", table.concat(ids, ",") == "app2,app3,app4,app5,app6")
+end
+
 -- merge: no top hit without a positive score, none for hint rows
 do
-  local s = Rank.merge({ apps = { { id = "", title = "hint", score = 5 }, { id = "a", title = "a", score = 0 } } },
+  local s = Rank.merge({ apps = { { id = "", title = "hint", score = 0 }, { id = "a", title = "a", score = 0 } } },
                        ORDER, nil)
   check("no top hit for hints or zero scores", s[1].key == "apps")
+end
+
+-- merge: a hint row with a higher score doesn't hide the real top hit
+do
+  local s = Rank.merge({ apps = { { id = "", title = "hint", score = 5 }, { id = "a", title = "a", score = 0.4 } } },
+                       ORDER, nil)
+  check("hint row does not hide the top hit", s[1].key == "top" and s[1].rows[1].id == "a")
+  check("hint row stays in its section", s[2] ~= nil and s[2].key == "apps" and #s[2].rows == 1 and s[2].rows[1].id == "")
 end
 
 -- merge, prefixed

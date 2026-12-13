@@ -26,8 +26,19 @@ local function take(list, n)
   return out
 end
 
-local function byScore(a, b)
-  return (a.score or 0) > (b.score or 0)
+-- Highest score first; equal scores keep their order in the source list (table.sort alone doesn't keep it).
+-- The source's rows aren't touched: the sort runs on wrappers that remember each row's position.
+local function sortStable(list)
+  local wrapped = {}
+  for i, r in list do wrapped[i] = { row = r, i = i } end
+  table.sort(wrapped, function(a, b)
+    local sa, sb = a.row.score or 0, b.row.score or 0
+    if sa ~= sb then return sa > sb end
+    return a.i < b.i
+  end)
+  local out = {}
+  for i, w in wrapped do out[i] = w.row end
+  return out
 end
 
 -- answers: { [sourceId] = rows }. order: the sources in display order ({ id, section }).
@@ -46,22 +57,26 @@ function M.merge(answers, order, prefixed)
     return out
   end
   local sorted = {}
-  local top, topSource = nil, nil
+  local top, topSource, topAt = nil, nil, nil
   for _, src in order do
     local list = answers[src.id]
     if list and #list > 0 then
-      local copy = table.clone(list)
-      table.sort(copy, byScore)
+      local copy = sortStable(list)
       sorted[src.id] = copy
-      local best = copy[1]
-      if best.id ~= "" and (best.score or 0) > 0 and (top == nil or best.score > top.score) then
-        top, topSource = best, src.id
+      -- the first row that can be a Top Hit: a real row (not a hint) with a score above 0
+      for i, r in copy do
+        if r.id ~= "" and (r.score or 0) > 0 then
+          if top == nil or r.score > top.score then
+            top, topSource, topAt = r, src.id, i
+          end
+          break
+        end
       end
     end
   end
   if top then
     table.insert(out, { key = "top", title = "Top Hit", rows = { top } })
-    table.remove(sorted[topSource], 1)
+    table.remove(sorted[topSource], topAt)
   end
   for _, src in order do
     local list = sorted[src.id]
