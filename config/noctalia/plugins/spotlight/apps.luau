@@ -1,13 +1,13 @@
 --!nonstrict
 -- Applications: every visible .desktop app, matched on its name, generic name and keywords. Enter launches it.
--- The list is read when Spotlight opens, at most once a minute (find + awk; desktop.luau parses).
+-- The list is read every time Spotlight opens (find + desktop-keys.awk; desktop.luau parses).
 local Desktop = require("./desktop.luau")
 
 local M = { id = "apps", section = "Applications", global = true }
 
 local DESKTOP = "Hyprland"
 local entries = {}
-local readAt = nil
+local loaded = false   -- the list has been read (once per open: every show is a fresh runtime)
 local readError = nil   -- why the last read failed, until one works
 local waiting = nil   -- { term, done } asked before the first read finished
 
@@ -23,31 +23,31 @@ local function dirs()
   return out
 end
 
--- awk keeps only what desktop.luau reads from each file (group headers and the [Desktop Entry] keys it uses): reading
--- and parsing every whole file in Luau ran past Noctalia's CPU budget for one callback. Each file comes out as
--- "\30" (record separator), its path inside the folder, a newline, then its kept lines. Folders in priority order.
-local AWK = [[
-FNR == 1 { sub(/^\357\273\277/, ""); printf "\036%s\n", substr(FILENAME, 3); g = "" }
-/^\[.*\][ \t]*$/ { g = $0; sub(/[ \t]*$/, "", g); print g; next }
-g == "[Desktop Entry]" && /^(Type|Name|GenericName|Keywords|Icon|NoDisplay|Hidden|OnlyShowIn|NotShowIn)[ \t]*=/ { print }
-]]
-
+-- desktop-keys.awk (next to this file) cuts each .desktop file down to what desktop.luau reads; folders in priority order.
 local function read()
+  local awk = noctalia.pluginDir() .. "/desktop-keys.awk"
   local argv = { "sh", "-c",
-                 'awkp=$1; shift; for d in "$@"; do [ -d "$d" ] && (cd "$d" && find -L . -type f -name "*.desktop" -exec awk "$awkp" {} +); done',
-                 "sh", AWK }
+                 'awkf=$1; shift; rc=0; for d in "$@"; do if [ -d "$d" ]; then (cd "$d" && find -L . -type f -name "*.desktop" -exec awk -f "$awkf" {} +) || rc=$?; fi; done; exit $rc',
+                 "sh", awk }
   for _, d in dirs() do table.insert(argv, d) end
   noctalia.runAsync(argv, function(result)
     local ok, err = pcall(function()
+      local stdout, stderr = result.stdout or "", result.stderr or ""
+      -- A failed find/awk with nothing read is an error row, not an empty list. With some files read (one bad
+      -- folder or a broken link), those apps still show.
+      local failed = (result.exitCode ~= nil and result.exitCode ~= 0) or stderr ~= ""
+      if failed and not stdout:find("\30", 1, true) then
+        error("find/awk failed (exit " .. tostring(result.exitCode) .. "): " .. stderr, 0)
+      end
       local files = {}
-      for rec in (result.stdout or ""):gmatch("\30([^\30]*)") do
+      for rec in stdout:gmatch("\30([^\30]*)") do
         local rel, text = rec:match("^([^\n]*)\n?(.*)$")
         if rel and rel ~= "" then table.insert(files, { rel = rel, text = text }) end
       end
       entries = Desktop.collect(files, DESKTOP)
     end)
     if ok then
-      readAt = os.time()
+      loaded = true
       readError = nil
     else
       readError = err
@@ -61,7 +61,7 @@ local function read()
 end
 
 function M.open()
-  if readAt == nil or os.time() - readAt > 60 then read() end
+  read()
 end
 
 local function fz(term, text)
@@ -70,7 +70,7 @@ local function fz(term, text)
 end
 
 function M.query(term, done)
-  if readAt == nil then
+  if not loaded then
     if readError then
       done({ { id = "", title = "Applications couldn't be read", subtitle = tostring(readError),
                glyph = "alert-triangle" } })
