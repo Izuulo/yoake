@@ -150,7 +150,7 @@ it isn't committed. Linked workspaces pair a main and a side monitor (DP-3 and D
 
 | Keys | Does |
 |---|---|
-| <kbd>Super</kbd> (tap) / <kbd>Super</kbd>+<kbd>Space</kbd> | launcher |
+| <kbd>Super</kbd> (tap) / <kbd>Super</kbd>+<kbd>Space</kbd> | Spotlight |
 | <kbd>Super</kbd>+<kbd>/</kbd> | every key, searchable |
 | <kbd>Super</kbd>+<kbd>V</kbd> · <kbd>Super</kbd>+<kbd>.</kbd> | clipboard history · emoji |
 | <kbd>Alt</kbd>+<kbd>X</kbd> | wallpaper picker: pictures, videos and Workshop subscriptions |
