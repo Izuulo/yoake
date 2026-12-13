@@ -21,6 +21,12 @@ hl.on("hyprland.start", function()
     -- when Noctalia stops being this session's shell.
     hl.exec_cmd(home .. "/.config/hypr/scripts/wallsync")
 
+    -- skwd's full picker (Super+Alt+X) takes Noctalia's colours (config.toml: [theme.templates.user.yoake_skwd])
+    -- while this Hyprland runs: the marker sits in this instance's runtime folder, which a tsukiyo session (another
+    -- Hyprland instance) never sees, so tsukiyo's picker keeps Caelestia's colours.
+    hl.exec_cmd("sh -c 'printf %s \"$1\" > \"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/skwd-colors\"' sh '"
+        .. home .. "/.local/state/yoake/skwd-colors.json'")
+
     -- kigae's "Switching to ..." overlay right after a switch, until Noctalia's bar is up (does nothing otherwise)
     hl.exec_cmd("command -v kigae >/dev/null && kigae splash in")
 end)
