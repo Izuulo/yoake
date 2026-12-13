@@ -26,6 +26,36 @@ polkit_agent = false
 # my picture wherever Noctalia shows the user (it draws it as a circle)
 avatar_path = "~/.face"
 
+# Launcher (tap Super or Super+Space): opens on my pinned apps, the same ones as tsukiyo's Spotlight, in this order.
+# (desktop entry IDs without ".desktop": with it, Noctalia silently shows nothing)
+[shell.launcher]
+default_view = "pinned"
+pinned = [
+  "kitty",
+  "brave-browser",
+  "dev.zed.Zed",
+  "dev.noctalia.luciole",
+  "spotify-launcher",
+  "discord",
+  "steam",
+  "obsidian",
+  "tankobon",
+  "lumen",
+]
+
+# Search modes, as close to tsukiyo's Spotlight prefixes as Noctalia goes. Noctalia puts one common character (/)
+# in front of every mode and can't drop it, so tsukiyo's "=" becomes "/=" here, "@" becomes "/@" and so on.
+# Emoji (/emo), wallpapers (/wall) and panels (/pan) keep Noctalia's names: tsukiyo had no prefix for them.
+# Nothing here for tsukiyo's / files, ! web, # clipboard (Super+V opens Noctalia's), ~ Tankobon, : Pokémon, ? Lumen.
+[shell.launcher.providers.calculator]
+prefix = "="
+
+[shell.launcher.providers.windows]
+prefix = "@"
+
+[shell.launcher.providers.session]
+prefix = ">"
+
 # Noctalia's own glass mode for panels (launcher, control center, wallpaper picker, ...)
 [shell.panel]
 transparency_mode = "glass"

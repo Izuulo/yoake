@@ -18,16 +18,19 @@ Read this whole file before you start, then `~/yoake/README.md`, `config/noctali
 - **Repo:** `~/yoake` = github.com/Izuulo/yoake (default branch `master`). Everything is merged; work on branches,
   open PRs, and merge only with my OK. `~/.config/hypr` and `~/.config/noctalia` link into this repo (through the old
   `~/noctalia-desk` link), so **whatever branch is checked out is the live desktop.**
-- **Done:** repo setup (item 0), kitty tiling fix, wallpaper sync (item 1: yoake#3 + tsukiyo#7). The wallsync watcher runs
-  from `desk/execs.lua`; `config/hypr/scripts/wallsync status` shows what it sees.
+- **Done:** repo setup (item 0), kitty tiling fix, wallpaper sync (item 1: yoake#3 + tsukiyo#7), look pass (item 2:
+  yoake#5–#14: glass, see-through bar, attached panels, m3-monochrome wallpaper colours, wallfx switch), launcher
+  pinned apps + prefixes (item 3, config part). The wallsync watcher runs from `desk/execs.lua`;
+  `config/hypr/scripts/wallsync status` shows what it sees.
+- **Open from item 3:** which missing Spotlight prefixes to build as Luau launcher-provider plugins (see item 3).
+- **Still open from item 2:** README gallery screenshots.
 - **Still to do from item 0:**
   1. kigae still has this profile as `noctalia` (pointing through `~/noctalia-desk`). Rename it: switch to tsukiyo
      (I have to agree first: it restarts Hyprland), `kigae remove noctalia`, `kigae add ~/yoake` (named `yoake`),
      `kigae check yoake`, `kigae plan yoake`, kigae's safe check, then delete the `~/noctalia-desk` link and switch
      back with `kigae switch yoake`. Until then `kigae switch noctalia` is how you get here.
   2. Ask me whether to rename the default branch `master` -> `main`.
-- **Next feature:** item 2, the look pass, started on branch `look-pass` (glass panels, see-through bar, wallpaper
-  colours, CachyOS logo, `~/.face`). **Decided 2026-12-13:** make yoake native to Noctalia, not a copy of tsukiyo:
+- **Next feature:** item 4, Claude usage rings. **Decided 2026-12-13:** make yoake native to Noctalia, not a copy of tsukiyo:
   when Noctalia has a setting for something, use it. Colours come from Noctalia's built-in wallpaper scheme. The
   bar stays on DP-1 (the vertical monitor), so ignore "no bar on DP-1" below.
 - **Watch out:** `~/tsukiyo` has someone's uncommitted picker work (46 files: smart folders, full-res previews, ...).
@@ -181,6 +184,12 @@ include at it).
 3. **Launcher:** pinned apps as above, and Noctalia's launcher contexts (`/emo` etc.) mapped onto my prefixes as far
    as they go. Super+V clipboard is already bound. Tell me which Spotlight prefixes have no Noctalia equivalent, and
    suggest plugin vs. skip for each.
+   **Done 2026-12-13 (config part):** `[shell.launcher]` opens on the Pinned view with the ten apps. Noctalia always
+   puts one common character (`/`) before a provider prefix and can't drop it, so: `/=` calculator, `/@` windows,
+   `/>` session; `/emo`, `/wall`, `/pan` keep Noctalia's names. Built-in providers are only calculator, emoji,
+   windows, panels, session, wallpaper. No equivalent for `/` files, `!` web, `~` Tankobon, `:` Pokémon, `?` Lumen,
+   `Ctrl+/` guide; `#` clipboard is Super+V (a panel, not a provider). Plugins can add providers
+   (`launcher_provider` entries with `onQuery`/`onActivate`), so each missing one is a plugin candidate.
 4. **Claude usage rings** in the bar (5h + weekly): a plugin or script-backed widget. Reuse the data source from
    tsukiyo's `claudeLimits` bar entry (find it under `~/tsukiyo/shell/`).
 5. **Colours from the wallpaper:** decide with me how to turn on Noctalia's wallpaper palette and templates **without
