@@ -35,7 +35,7 @@ Read this whole file before you start, then `~/yoake/README.md`, `config/noctali
      `kigae check yoake`, `kigae plan yoake`, kigae's safe check, then delete the `~/noctalia-desk` link and switch
      back with `kigae switch yoake`. Until then `kigae switch noctalia` is how you get here.
   2. Ask me whether to rename the default branch `master` -> `main`.
-- **Next feature:** item 4, Claude usage rings. **Decided 2026-12-13:** make yoake native to Noctalia, not a copy of tsukiyo:
+- **Item 4 built 2026-12-13:** Claude usage rings, `plugins/claude` (`yoake/claude:rings` before media; spec in `docs/specs/`). **Next feature:** item 5. **Decided 2026-12-13:** make yoake native to Noctalia, not a copy of tsukiyo:
   when Noctalia has a setting for something, use it. Colours come from Noctalia's built-in wallpaper scheme. The
   bar stays on DP-1 (the vertical monitor), so ignore "no bar on DP-1" below.
 - **Watch out:** `~/tsukiyo` has someone's uncommitted picker work (46 files: smart folders, full-res previews, ...).
