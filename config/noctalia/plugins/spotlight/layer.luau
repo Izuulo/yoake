@@ -12,7 +12,9 @@ local SOURCES = {
   require("./apps.luau"),
   require("./windows.luau"),
   require("./actions.luau"),
+  require("./files.luau"),
   require("./web.luau"),
+  require("./tankobon.luau"),
   require("./lumen.luau"),
   require("./calc.luau"),
 }
