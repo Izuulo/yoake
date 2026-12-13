@@ -48,6 +48,13 @@ plugins and IPC instead of a fork.
 Noctalia is the bar, launcher, notifications, OSD, clipboard history, emoji picker, control centre, wallpaper, lock
 screen, window switcher, screenshots and session menu. Nothing from Caelestia or Quickshell runs.
 
+### Every wallpaper in one picker
+Noctalia's picker (<kbd>Alt</kbd>+<kbd>X</kbd>) shows my pictures, video wallpapers and Steam Workshop subscriptions.
+Noctalia draws pictures; videos and Wallpaper Engine scenes play through [skwd](https://github.com/liixini/skwd-wall)
+on top of their still. [`config/hypr/scripts/wallsync`](config/hypr/scripts/wallsync) keeps the two in step, adds new
+downloads and subscriptions on its own, and needs [tsukiyo](https://github.com/Izuulo/tsukiyo)'s wallfx (its
+`noctalia` target). Design: [`docs/specs/2026-12-13-wallpaper-sync-design.md`](docs/specs/2026-12-13-wallpaper-sync-design.md).
+
 ### tsukiyo's keys and look
 The same keys as tsukiyo (Caelestia's actions mapped to `noctalia msg …`), the same monitors and linked workspaces,
 and the same see-through windows with a 2px border. Colours are fixed for now: tsukiyo's monochrome scheme.
@@ -125,7 +132,8 @@ it isn't committed. Linked workspaces pair a main and a side monitor (DP-3 and D
 |---|---|
 | <kbd>Super</kbd> (tap) / <kbd>Super</kbd>+<kbd>Space</kbd> | launcher |
 | <kbd>Super</kbd>+<kbd>V</kbd> · <kbd>Super</kbd>+<kbd>.</kbd> | clipboard history · emoji |
-| <kbd>Alt</kbd>+<kbd>X</kbd> | wallpaper picker |
+| <kbd>Alt</kbd>+<kbd>X</kbd> | wallpaper picker: pictures, videos and Workshop subscriptions |
+| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd> | skwd's full picker (views, Wallhaven and Workshop downloads) |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> · <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>,</kbd> | control centre · Noctalia's settings |
 | <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> | dark ⇄ light |
 | <kbd>Alt</kbd>+<kbd>Tab</kbd> | window switcher |

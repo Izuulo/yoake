@@ -13,6 +13,25 @@ Read this whole file before you start, then `~/yoake/README.md`, `config/noctali
 
 ---
 
+## 0. Where things stand (2026-12-13, read first)
+
+- **Repo:** `~/yoake` = github.com/Izuulo/yoake (default branch `master`). Everything is merged; work on branches,
+  open PRs, and merge only with my OK. `~/.config/hypr` and `~/.config/noctalia` link into this repo (through the old
+  `~/noctalia-desk` link), so **whatever branch is checked out is the live desktop.**
+- **Done:** repo setup (item 0), kitty tiling fix, wallpaper sync (item 1: yoake#3 + tsukiyo#7). The wallsync watcher runs
+  from `desk/execs.lua`; `config/hypr/scripts/wallsync status` shows what it sees.
+- **Still to do from item 0:**
+  1. kigae still has this profile as `noctalia` (pointing through `~/noctalia-desk`). Rename it: switch to tsukiyo
+     (I have to agree first: it restarts Hyprland), `kigae remove noctalia`, `kigae add ~/yoake` (named `yoake`),
+     `kigae check yoake`, `kigae plan yoake`, kigae's safe check, then delete the `~/noctalia-desk` link and switch
+     back with `kigae switch yoake`. Until then `kigae switch noctalia` is how you get here.
+  2. Ask me whether to rename the default branch `master` -> `main`.
+- **Next feature:** item 2, the look pass.
+- **Watch out:** `~/tsukiyo` has someone's uncommitted picker work (46 files: smart folders, full-res previews, ...).
+  Never stash, reset or discard it. To pull tsukiyo, apply the incoming diff on top and `git reset` (mixed) to the
+  new commit, as was done for tsukiyo#7. Never run `skwd-daemon` bare: it has no `--help`, and it starts a second
+  daemon that takes over the players.
+
 ## 1. What Noctalia is (and why that changes the approach)
 
 - **Native C++, no Qt or QML.** It is one binary (`/usr/bin/noctalia`) drawing with cairo/pango and OpenGL ES straight
