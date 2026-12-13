@@ -3,18 +3,20 @@ name = "Spotlight"
 version = "1.0.0"
 plugin_api = 60
 icon = "search"
-description = "yoake's launcher, with tsukiyo's Spotlight look: one search bar that grows into results. = @ > / ! ~ ?"
+description = "yoake's launcher, looking like tsukiyo's Spotlight: a search bar 22% down a dimmed screen that grows into results and a preview. = @ > / ! ~ ?"
 
-# Super / Super+Space: `noctalia msg panel-toggle yoake/spotlight:search`. Just the bar when it opens; it grows
-# with the results (height = "content", up to max_height).
-[[panel]]
+# Super / Super+Space: `noctalia msg plugin yoake/spotlight:svc all open` (svc.luau shows the layer and enters
+# Hyprland's "spotlight" submap, which sends Escape / ↑ / ↓ / Ctrl+Enter to the layer: layers get no keys of their own).
+[[service]]
+id = "svc"
+entry = "svc.luau"
+
+# The whole screen while open: the dim backdrop (click = close) and the Spotlight card 22% down, on the focused monitor.
+[[layer]]
 id = "search"
-entry = "panel.luau"
-width = 640
-height = "content"
-max_height = 560
-placement = "floating"
-position = "top_center"
-keyboard_focus = "exclusive"
-# ↑ ↓ move the selection, Ctrl+Enter runs a row's other action (panel.luau onKey). Enter stays with the field.
-capture_keys = ["up", "down", "ctrl+Return"]
+entry = "layer.luau"
+layer = "overlay"
+anchors = ["top", "bottom", "left", "right"]
+exclusive_zone = -1
+keyboard = "exclusive"
+output = "focused"

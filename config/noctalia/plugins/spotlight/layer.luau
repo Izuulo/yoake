@@ -1,9 +1,10 @@
 --!nonstrict
--- Spotlight (yoake's launcher): tsukiyo's Spotlight look in Noctalia. Just the search bar when it opens; typing grows
--- it into sections (Top Hit first). A symbol first searches one thing: = @ > / ! ~ ?. ↑ ↓ pick a row, Enter runs it,
--- Ctrl+Enter runs its other action, Escape closes (Noctalia's). Each kind of result is a module next to this one
--- (apps.luau, windows.luau, ...); rank.luau turns their answers into sections.
--- Open: `noctalia msg panel-toggle yoake/spotlight:search` (Super, Super+Space).
+-- Spotlight (yoake's launcher), drawn whole as a layer so it looks like tsukiyo's: the screen dimmed, the card 22% down.
+-- Just the search bar when it opens; typing grows it into sections (Top Hit first) and the preview of the selected row.
+-- A symbol first searches one thing: = @ > / ! ~ ?. ↑ ↓ pick a row, Enter runs it, Ctrl+Enter runs its other action,
+-- Escape or a click outside closes. Each kind of result is a module next to this one (apps.luau, windows.luau, ...);
+-- rank.luau turns their answers into sections.
+-- Open: `noctalia msg plugin yoake/spotlight:svc all open` (svc.luau).
 local Rank = require("./rank.luau")
 
 -- Display order of the sections.
@@ -17,8 +18,19 @@ for _, s in SOURCES do
   if s.symbol then SYMBOLS[s.symbol] = s.id end
 end
 
+-- The look, from tsukiyo's Spotlight (Panel.qml, SearchBar.qml, ResultList.qml, ResultRow.qml, DefaultPreview.qml)
+-- with its settings: textSize 0.94, panelOpacity 0.86, dim 0.3, position "upper" (the card's top 22% down).
+local SCALE = 0.94
+local function px(n) return math.floor(n * SCALE + 0.5) end
+local FONT = "Adwaita Sans"   -- the old one's; Noctalia's own is sans-serif (Noto Sans)
+local BAR_H = 56
 local ROW_H = 44
-local WIDTH = 640
+local HEADER_H = 28
+local LIST_W = 680
+local PREVIEW_W = 380
+local PREVIEW_MIN_H = 240
+local BODY_MAX_H = 440
+local LIST_MARGIN = 8   -- Noctalia's scroll pads its content 8 px top and bottom (tsukiyo's list had 6)
 
 local text = ""                              -- what's in the search field
 local parsed = { source = nil, term = "" }
@@ -26,44 +38,63 @@ local answers = {}                           -- { [sourceId] = rows } for the cu
 local seq = 0                                -- the current search; answers for older ones are dropped
 local flat = {}                              -- the rows on screen, top to bottom
 local sel = 1                                -- the selected row in flat
-local inputGen = 0                           -- bumped on open: a new field key gives an empty field
-local icons = {}                             -- icon name -> file path, or false when there's none
+local inputGen = 0                           -- bumped when the text is set from outside: a new key shows it
+local icons = {}                             -- "size:name" -> file path, or false when there's none
 
 local render, run, activate
 
-local function iconPath(name)
+local function iconPath(name, size)
   if name == nil or name == "" then return nil end
-  if icons[name] == nil then
+  size = size or 56
+  local k = size .. ":" .. name
+  if icons[k] == nil then
     local p
     if name:sub(1, 1) == "/" then
       p = noctalia.fileExists(name) and name or nil
     else
-      p = noctalia.appIconPath(name, 56)
+      p = noctalia.appIconPath(name, size)
     end
-    icons[name] = (p and p ~= "") and p or false
+    icons[k] = (p and p ~= "") and p or false
   end
-  return icons[name] or nil
+  return icons[k] or nil
+end
+
+local function close()
+  noctalia.runAsync({ "hyprctl", "dispatch", 'hl.dsp.submap("reset")' })
+  noctalia.layer.hide("search")
+end
+
+-- The card's top: 22% of this monitor's height.
+local function topGap()
+  local name = layer.outputName()
+  for _, o in (noctalia.outputs() or {}) do
+    if o.name == name or o.connector == name then
+      local h = o.height or o.logicalHeight or (o.pixelHeight and o.scaleFactor and o.pixelHeight / o.scaleFactor)
+      if h then return math.floor(h * 0.22 + 0.5) end
+    end
+  end
+  return 200
 end
 
 local function failRow(s, err)
   return { id = "", title = s.section .. " couldn't answer", subtitle = tostring(err), glyph = "alert-triangle" }
 end
 
+-- One result (ResultRow.qml): the icon (or a glyph) and the title; the dim subtitle only on the selected row.
 local function row(r, index)
   local selected = index == sel
   local hint = r.id == ""
   local fg = selected and "on_primary" or (hint and "on_surface_variant" or "on_surface")
   local path = iconPath(r.icon)
   local subtitle = selected and r.subtitle and r.subtitle ~= ""
-  local children = {
-    path and ui.image({ path = path, width = 28, height = 28, fit = "contain" })
-      or ui.glyph({ name = r.glyph or "file", size = 22, color = fg }),
-    ui.label({ text = r.title or "", fontSize = 15, color = fg, maxLines = 1,
-               maxWidth = subtitle and 360 or WIDTH - 100 }),
+  local listW = LIST_W - 16
+  local labels = {
+    ui.label({ text = r.title or "", fontSize = px(15), fontFamily = FONT, color = fg, maxLines = 1,
+               maxWidth = listW - 64 - (subtitle and 160 or 0) }),
   }
   if subtitle then
-    table.insert(children, ui.label({ text = r.subtitle, fontSize = 12, color = fg, opacity = 0.6, maxLines = 1,
-                                      flexGrow = 1 }))
+    table.insert(labels, ui.label({ text = r.subtitle, fontSize = px(12), fontFamily = FONT, color = fg, opacity = 0.6,
+                                  maxLines = 1, flexGrow = 1 }))
   end
   return ui.row({
     key = "row:" .. index, height = ROW_H, radius = 10, paddingH = 12, gap = 12, align = "center",
@@ -75,7 +106,35 @@ local function row(r, index)
         render()
       end
     end,
-  }, children)
+  }, {
+    path and ui.image({ path = path, width = 28, height = 28, fit = "contain" })
+      or ui.row({ width = 28, height = 28, align = "center", justify = "center" },
+                { ui.glyph({ name = r.glyph or "file", size = px(20), color = fg }) }),
+    ui.row({ gap = 10, align = "center", flexGrow = 1 }, labels),
+  })
+end
+
+-- A section's header (ResultList.qml): uppercase, small and dim, at the foot of its 28 px.
+local function header(title)
+  return ui.column({ height = HEADER_H, justify = "end", align = "start", paddingH = 22 - 8 }, {
+    ui.label({ text = string.upper(title or ""), fontSize = px(11), fontFamily = FONT, fontWeight = "semibold",
+               color = "on_surface_variant", opacity = 0.7, maxLines = 1 }),
+    ui.box({ height = 5 }),
+  })
+end
+
+-- The selected row, big (DefaultPreview.qml): its icon at 96 px and its title under it.
+local function preview(r)
+  local path = iconPath(r.icon, 192)
+  return ui.row({ width = PREVIEW_W, align = "stretch" }, {
+    ui.box({ width = 1, fill = "outline/0.25" }),
+    ui.column({ flexGrow = 1, padding = 20, gap = 12, align = "center", justify = "center" }, {
+      path and ui.image({ path = path, width = 96, height = 96, fit = "contain" })
+        or ui.glyph({ name = r.glyph or "file", size = 64, color = "on_surface_variant" }),
+      ui.label({ text = r.title or "", fontSize = 20, fontFamily = FONT, fontWeight = "semibold", color = "on_surface",
+                 maxLines = 2, maxWidth = PREVIEW_W - 40, textAlign = "center" }),
+    }),
+  })
 end
 
 local function onChange(newText)
@@ -84,7 +143,7 @@ local function onChange(newText)
   -- "~" typed into an empty search opens Tankobon's panel instead (backspacing down to "~" lists Continue as rows)
   if text == "~" and previous == "" and BY_ID.tankobon then
     noctalia.runAsync({ "noctalia", "msg", "panel-open", "yoake/tankobon:library" })
-    panel.close()
+    close()
     return
   end
   run()
@@ -99,33 +158,55 @@ render = function()
   flat = Rank.flatten(sections)
   if sel > #flat then sel = math.max(#flat, 1) end
   local body = {}
+  local rowsH = 2 * LIST_MARGIN
   local src = parsed.source and BY_ID[parsed.source]
   if src and parsed.term == "" and not src.emptyLists then
-    table.insert(body, ui.label({ key = "hint", text = src.symbol .. " " .. src.hint, fontSize = 13,
-                                  color = "on_surface_variant/0.7" }))
+    table.insert(body, ui.row({ key = "hint", height = ROW_H, paddingH = 14, align = "center" }, {
+      ui.label({ text = src.symbol .. " " .. src.hint, fontSize = px(13), fontFamily = FONT,
+                 color = "on_surface_variant", opacity = 0.7 }),
+    }))
+    rowsH += ROW_H
   end
   local index = 0
   for _, s in sections do
-    local children = { ui.label({ text = s.title, fontSize = 11, fontWeight = "medium", color = "on_surface_variant" }) }
+    -- the Top Hit is the first row, with no header above it (as on tsukiyo: it's obvious what it is)
+    if s.key ~= "top" then
+      table.insert(body, header(s.title))
+      rowsH += HEADER_H
+    end
     for _, r in s.rows do
       index += 1
-      table.insert(children, row(r, index))
+      table.insert(body, row(r, index))
+      rowsH += ROW_H
     end
-    table.insert(body, ui.column({ key = "section:" .. s.key, gap = 2 }, children))
   end
-  local tree = {
-    ui.row({ key = "bar", gap = 14, align = "center", paddingH = 8 }, {
-      ui.glyph({ name = "search", size = 22, color = "on_surface_variant" }),
-      ui.input({ key = "search:" .. inputGen, value = text, placeholder = "Spotlight Search", fontSize = 22,
-                 frameVisible = false, focus = true, flexGrow = 1, onChange = onChange, onSubmit = onSubmit }),
+  local selected = flat[sel]
+  local showPreview = selected ~= nil and selected.id ~= ""
+  local card = {
+    -- 18 / 0 / -4 put the glyph and the text where tsukiyo's were (20 px in, text 14 px after the glyph): Noctalia's
+    -- input has its own inner padding.
+    ui.row({ key = "bar", height = BAR_H, gap = 0, align = "center", paddingH = 18 }, {
+      ui.glyph({ name = "search", size = px(22), color = "on_surface_variant" }),
+      ui.input({ key = "search:" .. inputGen, value = text, placeholder = "Spotlight Search", fontSize = px(22),
+                 frameVisible = false, focus = true, flexGrow = 1, translateX = -4, onChange = onChange, onSubmit = onSubmit }),
     }),
   }
   if #body > 0 then
-    table.insert(tree, ui.separator({}))
-    table.insert(tree, ui.scroll({ key = "results", gap = 10, flexGrow = 1,
-                                   revealKey = #flat > 0 and ("row:" .. sel) or "" }, body))
+    local bodyH = math.min(math.max(rowsH, showPreview and PREVIEW_MIN_H or 0), BODY_MAX_H)
+    table.insert(card, ui.box({ height = 1, fill = "outline/0.25" }))
+    -- paddingH 4: the scroll adds 4 of its own, so rows sit 8 px in (and headers 22) as on tsukiyo; LIST_MARGIN is
+    -- its own top and bottom padding
+    local list = ui.scroll({ key = "results", paddingH = 4, paddingV = 0, gap = 0, flexGrow = 1,
+                             revealKey = #flat > 0 and ("row:" .. sel) or "" }, body)
+    table.insert(card, ui.row({ key = "body", height = bodyH, align = "stretch" },
+                              showPreview and { list, preview(selected) } or { list }))
   end
-  panel.render(ui.column({ gap = 10, align = "stretch" }, tree))
+  layer.render(ui.column({ fill = "#0000004d", flexGrow = 1, align = "center", onClick = close }, {
+    ui.box({ height = topGap() }),
+    ui.column({ key = "card", width = showPreview and LIST_W + PREVIEW_W or LIST_W, radius = 18, fill = "surface/0.86",
+                border = "outline/0.35", borderWidth = 1, clip = true, align = "stretch",
+                onClick = function() end }, card),
+  }))
 end
 
 run = function()
@@ -167,32 +248,31 @@ activate = function(index, alt)
     render()
     return
   end
-  panel.close()
+  close()
 end
 
-function onOpen(_context)
-  text = ""
-  parsed = { source = nil, term = "" }
-  answers = {}
-  sel = 1
-  seq += 1
-  inputGen += 1
-  for _, s in SOURCES do
-    if s.open then
-      local ok, err = pcall(s.open)
-      if not ok then answers[s.id] = { failRow(s, err) } end
-    end
-  end
-  render()
-end
-
-function onKey(chord, pressed, _repeated)
-  if not pressed then return end
-  if chord == "down" or chord == "up" then
+-- Keys come from Hyprland's "spotlight" submap (desk/binds.lua): a layer gets none of its own. "text" sets the
+-- search as if it was typed (for scripted checks: `noctalia msg plugin yoake/spotlight:search all text kit`).
+function onIpc(event, payload)
+  if event == "down" or event == "up" then
     if #flat == 0 then return end
-    sel = Rank.step(sel, #flat, chord == "down" and 1 or -1)
+    sel = Rank.step(sel, #flat, event == "down" and 1 or -1)
     render()
-  elseif chord == "ctrl+Return" then
+  elseif event == "alt" then
     activate(sel, true)
+  elseif event == "escape" then
+    close()
+  elseif event == "text" then
+    inputGen += 1
+    onChange(payload ~= nil and tostring(payload) or "")
   end
 end
+
+-- Every show starts a new runtime, so this runs on each open: an empty search, the sources told, just the bar.
+for _, s in SOURCES do
+  if s.open then
+    local ok, err = pcall(s.open)
+    if not ok then answers[s.id] = { failRow(s, err) } end
+  end
+end
+render()

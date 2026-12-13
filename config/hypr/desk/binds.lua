@@ -30,6 +30,19 @@ bind("SUPER + SHIFT + L", nmsg("session lock-and-suspend"), locked)   -- lock an
 bind("CTRL + SUPER + ALT + R", exec("pkill -x noctalia; sleep 0.5; noctalia"), { release = true })   -- restart the shell
 bind("CTRL + SHIFT + ALT + Delete", hl.dsp.exit())   -- leave Hyprland right away (if the shell is gone)
 bind("SUPER + CTRL + ALT + T", exec("kigae switch tsukiyo"))   -- back to the tsukiyo desktop (kigae)
+-- Spotlight (yoake/spotlight, open: `noctalia msg plugin yoake/spotlight:svc all open`) enters this submap while it's
+-- open: its layer gets no keys of its own, so these send them. Every close also leaves the submap here, so the keyboard
+-- is never stuck in it if Noctalia is down.
+local spot = function(ev) return "noctalia msg plugin yoake/spotlight:search all " .. ev end
+local spot_close = exec(spot("escape") .. "; hyprctl dispatch 'hl.dsp.submap(\"reset\")'")
+hl.define_submap("spotlight", function()
+  hl.bind("Escape", spot_close)   -- close
+  hl.bind("SUPER + SUPER_L", spot_close, { release = true })   -- tap Super again: close
+  hl.bind("SUPER + Space", spot_close)   -- Super+Space again: close
+  hl.bind("Up", exec(spot("up")), rep)   -- previous row
+  hl.bind("Down", exec(spot("down")), rep)   -- next row
+  hl.bind("CTRL + Return", exec(spot("alt")))   -- the selected row's other action
+end)
 
 -- ## Apps
 bind("SUPER + T", exec(terminal))   -- terminal (kitty)
