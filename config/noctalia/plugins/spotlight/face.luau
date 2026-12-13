@@ -413,7 +413,8 @@ function M.enter(ctrl)
   end
   if r.url and ctrl then env.openUrl(r.url); return end
   if r.route and r.route ~= "" and not (r.kind ~= nil and r.id ~= nil) then go(r.route); return end
-  if ctrl and r.kind ~= nil then go(P.pageRoute(r)); return end
+  -- as yomichi's: Ctrl opens the row's page (a show without its kind opens as a series)
+  if ctrl and r.id ~= nil then go(P.pageRoute(r)); return end
   if not toShow() and r.next and r.next ~= "" then go(r.next); return end
   env.render()
 end
@@ -471,6 +472,11 @@ function M.start(arg, hostEnv)
     S.argShow = true
   end
   loadTab(S.tab)
+end
+
+-- A line shown over the list (the host can't do what was asked, e.g. Tankobon's open.sh is missing).
+function M.note(text)
+  if S then S.note = text end
 end
 
 function M.stop() S = nil end
@@ -679,6 +685,11 @@ local function leftColumn()
   else
     top = Col({ height = 50 - SCROLL_V, paddingLeft = 20, paddingTop = 17, align = "start" }, {
       T(filtering() and "Filtered" or "Results", 14, "on_surface", { fontWeight = "bold" }),
+    })
+  end
+  if S.note then
+    top = Col({ height = 50 - SCROLL_V, paddingLeft = 20, paddingTop = 17, align = "start" }, {
+      T(S.note, 13, "primary", { maxLines = 1, maxWidth = LEFT_W - 40 }),
     })
   end
   local onlyHeader = #S.rows == 1 and S.rows[1].header

@@ -65,7 +65,29 @@ local faceFrom = ""
 -- The Hyprland submap holding the keyboard (svc.luau entered "spotlight"); the face has its own (desk/binds.lua):
 -- "spotlight-face" with nothing typed (←/→ the tabs, Backspace goes back), "spotlight-face-typing" while typing in
 -- the list (←/→ and Backspace edit the text), "spotlight-face-show" while typing with the keys on the show.
-local submap = "spotlight"
+-- Dispatches go one at a time (the next from the last one's callback), always to the latest wanted submap, so two
+-- hyprctl calls can never land out of order. close() makes "reset" the last one; nothing changes it after that.
+local submap = "spotlight"                   -- what Hyprland was last told (or is being told)
+local wantSubmap = "spotlight"
+local submapBusy = false
+local submapLocked = false
+
+local function pumpSubmap()
+  if submapBusy or wantSubmap == submap then return end
+  submapBusy = true
+  submap = wantSubmap
+  noctalia.runAsync({ "hyprctl", "dispatch", string.format('hl.dsp.submap("%s")', submap) }, function()
+    submapBusy = false
+    pumpSubmap()
+  end)
+end
+
+local function wantMap(name, lock)
+  if submapLocked then return end
+  submapLocked = lock or false
+  wantSubmap = name
+  pumpSubmap()
+end
 
 -- Motion, as tsukiyo's Spotlight moved (SpotlightWindow.qml, Backdrop.qml, Panel.qml): the card fades in and grows from
 -- 96% around its top edge (162 ms OutCubic, out in 108), the dim comes in over 81 ms (out in 72), and the card's width
@@ -127,7 +149,7 @@ end
 local function close()
   if closing then return end
   closing = true
-  noctalia.runAsync({ "hyprctl", "dispatch", 'hl.dsp.submap("reset")' })
+  wantMap("reset", true)
   local wait = string.format("%.2f", math.max(0.4, 0.108 / SPEED + 0.3))
   noctalia.runAsync({ "sleep", wait }, function() noctalia.layer.hide("search") end)
   local now = noctalia.nowMs()
@@ -218,16 +240,28 @@ local TK_BIN = noctalia.getenv("TANKOBON_QUERY") or noctalia.expandPath("~/.loca
 local tkDetails = {}                         -- "kind:id" -> the detail item, { error }, or false while it's asked for
 local malPics = {}                           -- malId -> local path, or false while it downloads
 
+-- The fetch waits 90 ms (as yomichi's Preview did) so moving through the rows doesn't ask for every show passed.
+local detailWait = nil                       -- the show whose fetch is waiting
 local function tkDetail(r)
   local dk = r.kind == "anime" and "anime" or "series"
   local k = dk .. ":" .. TkP.num(r.itemId)
-  if tkDetails[k] == nil then
-    tkDetails[k] = false
-    noctalia.runAsync({ TK_BIN, "detail", dk, TkP.num(r.itemId) }, function(result)
-      local ok, v = pcall(noctalia.json.decode, result and result.stdout or "")
-      local res = TkP.parse(ok and v or nil)
-      tkDetails[k] = res.error and { error = res.error } or (res.item or {})
-      render()
+  if tkDetails[k] == nil and detailWait ~= k then
+    detailWait = k
+    noctalia.runAsync({ "sleep", "0.09" }, function()
+      if detailWait ~= k or tkDetails[k] ~= nil then return end
+      detailWait = nil
+      local cur = flat[sel]
+      if not cur or cur.itemId == nil or (cur.kind == "anime" and "anime" or "series") .. ":" .. TkP.num(cur.itemId) ~= k then
+        render()   -- moved on: the row now shown asks for its own
+        return
+      end
+      tkDetails[k] = false
+      noctalia.runAsync({ TK_BIN, "detail", dk, TkP.num(r.itemId) }, function(result)
+        local ok, v = pcall(noctalia.json.decode, result and result.stdout or "")
+        local res = TkP.parse(ok and v or nil)
+        tkDetails[k] = res.error and { error = res.error } or (res.item or {})
+        render()
+      end)
     end)
   end
   return tkDetails[k] or nil
@@ -244,13 +278,23 @@ local function malPicture(r)
     if noctalia.fileExists(dest) then
       malPics[id] = dest
     else
+      -- into a .part first, renamed when whole; a failed download is forgotten so the next query tries again
       malPics[id] = false
       noctalia.mkdirAll(dir)
-      noctalia.download(pic, dest, function(ok)
-        if ok then
+      local part = dest .. ".part"
+      noctalia.download(pic, part, function(ok)
+        if not ok then
+          malPics[id] = nil
+          return
+        end
+        noctalia.runAsync({ "mv", "-f", part, dest }, function(result)
+          if result and result.exitCode ~= nil and result.exitCode ~= 0 then
+            malPics[id] = nil
+            return
+          end
           malPics[id] = dest
           render()
-        end
+        end)
       end)
     end
   end
@@ -338,10 +382,7 @@ local function setSubmap()
   if faceOn then
     want = text == "" and "spotlight-face" or (Face.arrowsOurs() and "spotlight-face-show" or "spotlight-face-typing")
   end
-  if want ~= submap then
-    submap = want
-    noctalia.runAsync({ "hyprctl", "dispatch", string.format('hl.dsp.submap("%s")', want) })
-  end
+  wantMap(want)
 end
 
 local openFace, closeFace
@@ -566,6 +607,11 @@ local OPEN = noctalia.pluginDir() .. "/../tankobon/open.sh"
 local faceEnv = {
   render = function() render() end,
   go = function(route)
+    if not noctalia.fileExists(OPEN) then
+      Face.note("Tankobon's open.sh is missing (plugins/tankobon/open.sh)")
+      render()
+      return
+    end
     noctalia.runAsync({ OPEN, route })
     close()
   end,
@@ -605,6 +651,23 @@ end
 -- search as if it was typed (for scripted checks: `noctalia msg plugin yoake/spotlight:search all text kit`).
 function onIpc(event, payload)
   if closing then return end
+  if event == "close" then          -- Super, Super+Space: close from anywhere, the face included
+    close()
+    return
+  end
+  if event == "faceWith" then       -- open the face on a show: `… faceWith anime:-42` (or manga:7)
+    local arg = payload ~= nil and tostring(payload) or ""
+    if arg:match("^anime:%-?%d+$") or arg:match("^manga:%-?%d+$") then
+      if faceOn then
+        Face.start(arg, faceEnv)
+        render()
+      else
+        openFace(arg, text)
+      end
+      setSubmap()
+    end
+    return
+  end
   if faceOn and event ~= "text" then
     if event == "alt" then
       Face.enter(true)

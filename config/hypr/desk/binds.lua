@@ -37,7 +37,8 @@ bind("SUPER + CTRL + ALT + T", exec("kigae switch tsukiyo"))   -- back to the ts
 -- open: its layer gets no keys of its own, so these send them. Every close also leaves the submap here, so the keyboard
 -- is never stuck in it if Noctalia is down.
 local spot = function(ev) return "noctalia msg plugin yoake/spotlight:search all " .. ev end
-local spot_close = exec(spot("escape") .. "; hyprctl dispatch 'hl.dsp.submap(\"reset\")'")
+-- "close" closes from anywhere (the face included); the reset is the backstop should Noctalia not answer
+local spot_close = exec(spot("close") .. "; hyprctl dispatch 'hl.dsp.submap(\"reset\")'")
 -- Every Spotlight submap: the close keys (they leave the submap by themselves), ↑ ↓, Ctrl+Enter, the shell restart;
 -- then its own keys.
 local function spot_submap(name, own)
