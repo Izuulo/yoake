@@ -44,6 +44,10 @@ local seq = 0                                -- the current search; answers for 
 local flat = {}                              -- the rows on screen, top to bottom
 local sel = 1                                -- the selected row in flat
 local inputGen = 0                           -- bumped when the text is set from outside: a new key shows it
+-- When keys, IPC or typing last moved the selection or changed the rows. A pointer resting over the list gets a
+-- hover event on every re-render, which would steal the selection back; hovers this soon after are ignored.
+local touched = -1
+local HOVER_QUIET = 0.4
 local icons = {}                             -- "size:name" -> file path, or false when there's none
 
 local render, run, activate
@@ -119,7 +123,7 @@ local function row(r, index)
     fill = selected and "primary/0.9" or nil,
     onClick = function() activate(index, false) end,
     onHover = function(hovered)
-      if hovered ~= false and sel ~= index then
+      if hovered ~= false and sel ~= index and os.clock() - touched > HOVER_QUIET then
         sel = index
         render()
       end
@@ -228,6 +232,7 @@ render = function()
 end
 
 run = function()
+  touched = os.clock()
   seq += 1
   local mine = seq
   answers = {}
@@ -248,6 +253,7 @@ run = function()
       rows = rows or {}
       for _, r in rows do r.source = s.id end
       answers[s.id] = rows
+      touched = os.clock()
       render()
     end, parsed.source ~= nil)
     if not ok then answers[s.id] = { failRow(s, err) } end
@@ -275,6 +281,7 @@ function onIpc(event, payload)
   if event == "down" or event == "up" then
     if #flat == 0 then return end
     sel = Rank.step(sel, #flat, event == "down" and 1 or -1)
+    touched = os.clock()
     render()
   elseif event == "alt" then
     activate(sel, true)
