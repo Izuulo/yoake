@@ -9,8 +9,9 @@ order = ["default"]
 
 [bar.default]
 position = "top"
-# see-through, with the compositor blurring what's behind it. Panels float below it (see [shell.panel]): attached
-# panels meet the bar edge to edge and show a seam at any opacity below 1.
+# see-through, with the compositor blurring what's behind it. Panels grow out of the bar (attached, Noctalia's
+# default); they let through about two-thirds as much of the background as the bar, so over bright wallpapers there
+# is a faint step where they meet (none at opacity 1).
 background_opacity = 0.7
 start = ["workspaces", "active_window"]
 center = ["clock"]
@@ -28,10 +29,6 @@ avatar_path = "~/.face"
 # Noctalia's own glass mode for panels (launcher, control center, wallpaper picker, ...)
 [shell.panel]
 transparency_mode = "glass"
-# open as floating cards under the bar instead of growing out of it (no seam against the see-through bar)
-control_center_placement = "floating"
-session_placement = "floating"
-wallpaper_placement = "floating"
 
 
 # This desktop must not write other desktops' files:
