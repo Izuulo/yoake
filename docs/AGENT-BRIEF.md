@@ -26,7 +26,10 @@ Read this whole file before you start, then `~/yoake/README.md`, `config/noctali
      `kigae check yoake`, `kigae plan yoake`, kigae's safe check, then delete the `~/noctalia-desk` link and switch
      back with `kigae switch yoake`. Until then `kigae switch noctalia` is how you get here.
   2. Ask me whether to rename the default branch `master` -> `main`.
-- **Next feature:** item 2, the look pass.
+- **Next feature:** item 2, the look pass, started on branch `look-pass` (glass panels, see-through bar, wallpaper
+  colours, CachyOS logo, `~/.face`). **Decided 2026-12-13:** make yoake native to Noctalia, not a copy of tsukiyo:
+  when Noctalia has a setting for something, use it. Colours come from Noctalia's built-in wallpaper scheme. The
+  bar stays on DP-1 (the vertical monitor), so ignore "no bar on DP-1" below.
 - **Watch out:** `~/tsukiyo` has someone's uncommitted picker work (46 files: smart folders, full-res previews, ...).
   Never stash, reset or discard it. To pull tsukiyo, apply the incoming diff on top and `git reset` (mixed) to the
   new commit, as was done for tsukiyo#7. Never run `skwd-daemon` bare: it has no `--help`, and it starts a second
@@ -220,7 +223,7 @@ include at it).
 ## 6. Questions to ask me before starting
 
 - Glass level: as see-through as tsukiyo, or a bit more solid for Noctalia?
-- Monochrome by default (as now), or wallpaper colours?
+- (decided: wallpaper colours, Noctalia's own scheme)
 - (decided: commits use the GitHub no-reply address, set in the repo config)
 - Which picker view should Alt+X open, and wallfx or Noctalia's transitions (item 1)?
 - Which Spotlight prefixes do I actually miss: Tankobon `~`, Pokémon `:`, Lumen `?`?
