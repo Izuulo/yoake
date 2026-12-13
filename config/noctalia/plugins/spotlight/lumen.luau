@@ -12,6 +12,7 @@ function M.query(term, done)
   done({ { id = term, title = "Ask Lumen: “" .. term .. "”", subtitle = "Opens the answer in Lumen", glyph = "sparkles" } })
 end
 
+-- Everything after --ask is the question (lumen joins it), so a term starting with "-" is just text. `--ask=...` isn't a form lumen knows.
 function M.activate(row)
   noctalia.runAsync({ LUMEN, "open", "--ask", row.id })
 end

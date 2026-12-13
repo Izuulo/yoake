@@ -216,6 +216,7 @@ function M.query(term, done, _prefixed, guard)
   else
     argv = { BIN, "search", q.text, "--limit", "8" }
   end
+  -- tankobon-query takes no "--": a term that is exactly "--limit" or starts with "--" gets its usage error as a row; a single "-" is fine
   noctalia.runAsync(argv, guard(function(result)
     local res, err = parse(result.stdout)
     if err then
