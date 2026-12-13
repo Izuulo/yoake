@@ -9,6 +9,8 @@ order = ["default"]
 
 [bar.default]
 position = "top"
+# see-through, with the compositor blurring what's behind it
+background_opacity = 0.7
 start = ["launcher", "workspaces", "active_window"]
 center = ["clock"]
 end = ["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "control-center", "session"]
@@ -19,9 +21,24 @@ setup_wizard_enabled = false
 telemetry_enabled = false
 # the KDE polkit agent (started by hypr/execs.lua) stays the one agent, as on tsukiyo
 polkit_agent = false
+# my picture wherever Noctalia shows the user (it draws it as a circle)
+avatar_path = "~/.face"
+
+# Noctalia's own glass mode for panels (launcher, control center, wallpaper picker, ...)
+[shell.panel]
+transparency_mode = "glass"
+
+# the CachyOS logo on the bar's launcher button, tinted like the other bar icons
+[widget.launcher]
+custom_image = "/usr/share/icons/cachyos.svg"
+custom_image_colorize = true
 
 # This desktop must not write other desktops' files:
 [theme]
+# colours from the wallpaper, Noctalia's own scheme (shell only: the templates below stay off)
+source = "wallpaper"
+wallpaper_scheme = "m3-content"
+mode = "dark"
 # don't set the GNOME/GTK color-scheme (org.gnome.desktop.interface color-scheme), which every desktop shares
 sync_color_scheme = false
 
