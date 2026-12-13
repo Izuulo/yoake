@@ -136,11 +136,12 @@ class Library(unittest.TestCase):
         for we, kind, title in (("7", "scene", "A/B scene"), ("8", "web", "A web page"), ("9", "Video", "Clip")):
             os.makedirs(os.path.join(self.shop, we))
             with open(os.path.join(self.shop, we, "project.json"), "w") as f:
-                json.dump({"type": kind, "title": title}, f)
+                json.dump({"type": kind, "title": title, "file": "clip.mp4"}, f)
             open(os.path.join(self.shop, we, "preview.jpg"), "wb").close()
         ws._skwd_paths = lambda: (self.pics, self.vids, self.shop)
         ws.SCENE_RENDERS = os.path.join(t, "renders")
-        self.fx = type("FX", (), {"frame": staticmethod(lambda p: self.frame)})()
+        self.framed = []
+        self.fx = type("FX", (), {"frame": staticmethod(lambda p: self.framed.append(p) or self.frame)})()
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -169,6 +170,17 @@ class Library(unittest.TestCase):
         open(render, "wb").close()
         self.ws.build_library(self.fx)
         self.assertEqual(os.readlink(os.path.join(self.ws.LIB, "Workshop", "A B scene · 7.png")), render)
+
+    def test_a_workshop_video_still_comes_from_the_video_not_the_small_preview(self):
+        open(os.path.join(self.shop, "9", "clip.mp4"), "wb").close()
+        self.ws.build_library(self.fx)
+        self.assertEqual(os.readlink(os.path.join(self.ws.LIB, "Workshop", "Clip · 9.png")), self.frame)
+        self.assertIn(os.path.join(self.shop, "9", "clip.mp4"), self.framed)
+
+    def test_a_workshop_video_without_its_file_falls_back_to_the_preview(self):
+        self.ws.build_library(self.fx)
+        self.assertEqual(os.readlink(os.path.join(self.ws.LIB, "Workshop", "Clip · 9.jpg")),
+                         os.path.join(self.shop, "9", "preview.jpg"))
 
 
 if __name__ == "__main__":
