@@ -41,6 +41,8 @@ done < <(grep -E '^\.[^ ]+[[:space:]]+[^ ]+$' "$R/kigae.profile")
 # Spotlight's search logic (config/noctalia/plugins/spotlight): plain Luau, no Noctalia needed
 if command -v luau >/dev/null; then
     out=$(luau "$R/tests/spotlight_test.luau" 2>&1) || bad "tests/spotlight_test.luau: $out"
+    # the Tankobon face's logic (tkpanel.luau), on yomichi's fixtures (tests/tankobon_fixtures.luau)
+    out=$(luau "$R/tests/tankobon_face_test.luau" 2>&1) || bad "tests/tankobon_face_test.luau: $out"
 else
     echo "skip: luau not installed"
 fi
