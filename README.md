@@ -93,12 +93,12 @@ cd ~/yoake
 ./install.sh              # local.lua for your monitors, then add yoake to kigae
 ```
 
-With [kigae](https://github.com/Izuulo/kigae), yoake is added as the profile `noctalia`. Your desktop stays as it is
+With [kigae](https://github.com/Izuulo/kigae), yoake is added as the profile `yoake`. Your desktop stays as it is
 until you switch:
 
 ```sh
-kigae check noctalia && kigae plan noctalia
-kigae switch noctalia     # and back: kigae switch <your setup>, or Super+Ctrl+Alt+T to tsukiyo
+kigae check yoake && kigae plan yoake
+kigae switch yoake     # and back: kigae switch <your setup>, or Super+Ctrl+Alt+T to tsukiyo
 ```
 
 Without kigae (or with `--links`), it links `~/.config/hypr` and `~/.config/noctalia` straight away.

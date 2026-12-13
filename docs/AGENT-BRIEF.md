@@ -119,7 +119,7 @@ include at it).
    - Commit e-mail: done, GitHub no-reply (repo-local `user.email`).
    - GitHub: I run `! gh repo create Izuulo/yoake --public --source ~/yoake --push`. After that: branches + PRs,
      merge only with my OK.
-   - From tsukiyo: `kigae add ~/yoake --as noctalia`, `kigae check/plan noctalia`, then remove the `~/noctalia-desk`
+   - From tsukiyo: `kigae remove noctalia`, `kigae add ~/yoake` (profile name `yoake`), `kigae check/plan yoake`, then remove the `~/noctalia-desk`
      link. Don't do it while yoake is the running desktop.
    - README gallery: screenshots once the look pass (item 2) is done.
 
@@ -175,7 +175,7 @@ include at it).
   this profile owns, or be undone when switching back. Theme templates stay off until we agree on where their output
   goes. kigae's safe check catches leaks: run it.
 - **Before any real switch:** `~/Documents/projects/kigae/tests/kigae-safe.sh --nested` (must say all passed +
-  "unchanged"), plus `kigae check noctalia` and `kigae plan noctalia`. Then switch with `kigae switch noctalia` and
+  "unchanged"), plus `kigae check yoake` and `kigae plan yoake`. Then switch with `kigae switch yoake` and
   back with `kigae switch tsukiyo` / Super+Ctrl+Alt+T. If the fingerprint says CHANGED after I picked a wallpaper, that's
   skwd/Caelestia recolouring, not a leak: rerun without touching the wallpaper.
 - **Keep the KDE polkit agent** (Noctalia's `polkit_agent = false`), KWallet for secrets, storage key in a file.

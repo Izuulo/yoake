@@ -1,5 +1,5 @@
 # kigae profile for yoake: Hyprland with the Noctalia shell (noctalia 5.7), laid over your own setup.
-# Add it with: kigae add ~/yoake --as noctalia
+# Add it with: kigae add ~/yoake   (the profile is named after the folder: yoake)
 name=yoake
 # Hyprland's config starts noctalia (desk/execs.lua)
 requires=Hyprland noctalia

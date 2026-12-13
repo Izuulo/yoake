@@ -3,7 +3,7 @@
 #   ./install.sh --dry-run   say what would happen, change nothing
 #   ./install.sh             set up local.lua, then add yoake as a kigae profile (or, without kigae, link the configs)
 #   ./install.sh --links     link ~/.config/hypr and ~/.config/noctalia even if kigae is installed
-# With kigae the configs are only linked when you switch to the profile (kigae switch noctalia), so your current
+# With kigae the configs are only linked when you switch to the profile (kigae switch yoake), so your current
 # desktop stays as it is. Without kigae, whatever is at those paths is moved to ~/.local/state/yoake/backup/<date>/.
 set -euo pipefail
 R=$(cd "$(dirname "$0")" && pwd)
@@ -42,11 +42,11 @@ link() {   # link <path under $HOME> <source in the repo>
     run ln -s -- "$src" "$dst"
 }
 if command -v kigae >/dev/null && [ $links -eq 0 ]; then
-    if kigae list --names 2>/dev/null | grep -qx noctalia; then
-        say "kigae: a profile named noctalia exists already ($(kigae which noctalia | cut -f1)); re-adding it from here"
+    if kigae list --names 2>/dev/null | grep -qx yoake; then
+        say "kigae: a profile named yoake exists already ($(kigae which yoake | cut -f1)); re-adding it from here"
     fi
-    run kigae add "$R" --as noctalia
-    say "kigae: next, kigae check noctalia && kigae plan noctalia, then kigae switch noctalia"
+    run kigae add "$R" --as yoake
+    say "kigae: next, kigae check yoake && kigae plan yoake, then kigae switch yoake"
 else
     # Exactly the pairs kigae.profile lists
     while read -r dst src; do link "$dst" "$src"; done < <(grep -E '^\.[^ ]+[[:space:]]+[^ ]+$' "$R/kigae.profile")
