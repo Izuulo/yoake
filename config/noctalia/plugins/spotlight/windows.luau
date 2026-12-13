@@ -1,6 +1,7 @@
 --!nonstrict
 -- @ Windows (also in plain search): open windows (hyprctl clients), matched on title and app. Enter focuses it, on
 -- whatever workspace. "@" alone lists them all.
+local Rank = require("./rank.luau")
 local M = { id = "windows", section = "Windows", symbol = "@", hint = "Open windows", global = true, emptyLists = true }
 
 function M.query(term, done, prefixed, guard)
@@ -18,7 +19,7 @@ function M.query(term, done, prefixed, guard)
         local app = c.class or ""
         local s = 1 - i * 0.001
         if term ~= "" then
-          s = math.max(noctalia.fuzzyScore(term, c.title) or 0, noctalia.fuzzyScore(term, app) or 0)
+          s = math.max(Rank.norm(noctalia.fuzzyScore(term, c.title), term), Rank.norm(noctalia.fuzzyScore(term, app), term))
         end
         if term == "" or s > 0 then
           local ws = c.workspace and c.workspace.name or ""

@@ -59,7 +59,7 @@ end
 
 -- merge: equal scores keep their source order (table.sort alone scrambles them)
 do
-  local s = Rank.merge({ apps = rows("app", 12, function() return 0.5 end) }, ORDER, nil)
+  local s = Rank.merge({ apps = rows("app", 12, function() return 0.8 end) }, ORDER, nil)
   check("equal scores: top hit is the earliest", s[1].key == "top" and s[1].rows[1].id == "app1")
   local ids = {}
   for i, r in s[2].rows do ids[i] = r.id end
@@ -75,7 +75,7 @@ end
 
 -- merge: a hint row with a higher score doesn't hide the real top hit
 do
-  local s = Rank.merge({ apps = { { id = "", title = "hint", score = 5 }, { id = "a", title = "a", score = 0.4 } } },
+  local s = Rank.merge({ apps = { { id = "", title = "hint", score = 5 }, { id = "a", title = "a", score = 0.8 } } },
                        ORDER, nil)
   check("hint row does not hide the top hit", s[1].key == "top" and s[1].rows[1].id == "a")
   check("hint row stays in its section", s[2] ~= nil and s[2].key == "apps" and #s[2].rows == 1 and s[2].rows[1].id == "")
@@ -84,14 +84,31 @@ end
 -- merge: a noTop row is never the Top Hit, even when it scores highest; it stays in its section
 do
   local s = Rank.merge({ actions = { { id = "reboot", title = "Restart", score = 0.9, noTop = true } },
-                         apps = { { id = "a", title = "a", score = 0.3 } } }, ORDER, nil)
+                         apps = { { id = "a", title = "a", score = 0.8 } } }, ORDER, nil)
   check("noTop row is not the top hit", s[1].key == "top" and s[1].rows[1].id == "a")
   check("noTop row stays in its section", s[2] ~= nil and s[2].key == "actions" and s[2].rows[1].id == "reboot")
   local only = Rank.merge({ actions = { { id = "reboot", title = "Restart", score = 0.9, noTop = true },
-                                        { id = "lock", title = "Lock Screen", score = 0.5 } } }, ORDER, nil)
+                                        { id = "lock", title = "Lock Screen", score = 0.8 } } }, ORDER, nil)
   check("next row in the same source can be the top hit", only[1].key == "top" and only[1].rows[1].id == "lock")
   local none = Rank.merge({ actions = { { id = "reboot", title = "Restart", score = 0.9, noTop = true } } }, ORDER, nil)
   check("only noTop rows: no top hit", none[1].key == "actions" and #none == 1)
+end
+
+-- merge: a loose match is listed but never the Top Hit
+do
+  local s = Rank.merge({ apps = { { id = "vol", title = "Volume Control", score = 0.31 } } }, ORDER, nil)
+  check("loose match: no top hit", s[1].key == "apps" and s[1].rows[1].id == "vol")
+  local edge = Rank.merge({ apps = { { id = "a", title = "a", score = Rank.TOP_MIN } } }, ORDER, nil)
+  check("score at TOP_MIN is a top hit", edge[1].key == "top")
+end
+
+-- norm: fuzzyScore per typed letter, clamped to 0..1
+do
+  check("norm: nil is 0", Rank.norm(nil, "kit") == 0)
+  check("norm: negative is 0", Rank.norm(-0.03, "x") == 0)
+  check("norm: per letter", math.abs(Rank.norm(2.89, "kit") - 2.89 / 3) < 1e-9)
+  check("norm: clamped to 1", Rank.norm(9, "ab") == 1)
+  check("norm: empty term", Rank.norm(0.5, "") == 0.5)
 end
 
 -- merge, prefixed
@@ -126,7 +143,7 @@ do
   local actionFirst = "[Desktop Action new]\nNoDisplay=true\nName=New Window\n\n[Desktop Entry]\nType=Application\nName=Firefox\n"
   local af = Desktop.parse(actionFirst, "Hyprland")
   check("action group before the entry ignored", af ~= nil and af.name == "Firefox")
-  check("keywords as words", e ~= nil and e.keywords == "internet www ")
+  check("keywords as a list", e ~= nil and #e.keywords == 2 and e.keywords[1] == "internet" and e.keywords[2] == "www")
   check("NoDisplay hidden", Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nNoDisplay=true\n", "Hyprland") == nil)
   check("Hidden hidden", Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nHidden=true\n", "Hyprland") == nil)
   check("links aren't apps", Desktop.parse("[Desktop Entry]\nType=Link\nName=X\n", "Hyprland") == nil)

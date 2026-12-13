@@ -10,7 +10,7 @@ local function listHas(list, name)
   return false
 end
 
--- The [Desktop Entry] group of one file -> { name, generic, keywords, icon }, or nil when it isn't a visible app
+-- The [Desktop Entry] group of one file -> { name, generic, keywords (a list), icon }, or nil when it isn't a visible app
 -- here (not Type=Application, no Name, NoDisplay/Hidden, OnlyShowIn without this desktop, NotShowIn with it).
 -- Localised keys (Name[de]) and action groups are skipped.
 function M.parse(text, desktopName)
@@ -29,7 +29,12 @@ function M.parse(text, desktopName)
   if f.NoDisplay == "true" or f.Hidden == "true" then return nil end
   if f.OnlyShowIn and not listHas(f.OnlyShowIn, desktopName) then return nil end
   if f.NotShowIn and listHas(f.NotShowIn, desktopName) then return nil end
-  local keywords = (f.Keywords or ""):gsub(";", " ")
+  -- each keyword on its own: scored as one joined string, a long list matches almost any word letter by letter
+  local keywords = {}
+  for k in (f.Keywords or ""):gmatch("[^;]+") do
+    local w = k:match("^%s*(.-)%s*$")
+    if w ~= "" then table.insert(keywords, w) end
+  end
   return { name = f.Name, generic = f.GenericName or "", keywords = keywords, icon = f.Icon or "" }
 end
 

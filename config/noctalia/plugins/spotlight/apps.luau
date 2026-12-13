@@ -2,6 +2,7 @@
 -- Applications: every visible .desktop app, matched on its name, generic name and keywords. Enter launches it.
 -- The list is read every time Spotlight opens (find + desktop-keys.awk; desktop.luau parses).
 local Desktop = require("./desktop.luau")
+local Rank = require("./rank.luau")
 
 local M = { id = "apps", section = "Applications", global = true }
 
@@ -68,7 +69,13 @@ end
 
 local function fz(term, text)
   if text == nil or text == "" then return 0 end
-  return noctalia.fuzzyScore(term, text) or 0
+  return Rank.norm(noctalia.fuzzyScore(term, text), term)
+end
+
+local function fzAny(term, list)
+  local best = 0
+  for _, k in list do best = math.max(best, fz(term, k)) end
+  return best
 end
 
 function M.query(term, done, _prefixed, guard)
@@ -83,7 +90,7 @@ function M.query(term, done, _prefixed, guard)
   end
   local out = {}
   for _, e in entries do
-    local s = math.max(fz(term, e.name), 0.8 * fz(term, e.generic), 0.8 * fz(term, e.keywords))
+    local s = math.max(fz(term, e.name), 0.8 * fz(term, e.generic), 0.8 * fzAny(term, e.keywords))
     if s > 0 then
       table.insert(out, { id = e.id, title = e.name, subtitle = e.generic ~= "" and e.generic or "Application",
                           icon = e.id, glyph = "app-window", score = s })

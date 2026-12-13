@@ -1,6 +1,7 @@
 --!nonstrict
 -- > Actions (also in plain search): the desktop's jobs, the same as yoake's keys. ">" alone lists them all.
 -- Screenshot and colour picker wait a moment so Spotlight has faded before they freeze the screen.
+local Rank = require("./rank.luau")
 local M = { id = "actions", section = "Actions", symbol = ">", hint = "Actions", global = true, emptyLists = true }
 
 -- { id, title, extra words to match, glyph, command }
@@ -28,8 +29,8 @@ function M.query(term, done, prefixed)
     local s = 1 - i * 0.001
     if term ~= "" then
       -- the extra words only count under ">": a loose plain search must not surface Log Out or Shut Down through them
-      s = noctalia.fuzzyScore(term, a[2]) or 0
-      if prefixed then s = math.max(s, noctalia.fuzzyScore(term, a[3]) or 0) end
+      s = Rank.norm(noctalia.fuzzyScore(term, a[2]), term)
+      if prefixed then s = math.max(s, Rank.norm(noctalia.fuzzyScore(term, a[3]), term)) end
     end
     if term == "" or s > 0 then
       table.insert(out, { id = a[1], title = a[2], subtitle = "Action", glyph = a[4], score = s,
