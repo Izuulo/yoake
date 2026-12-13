@@ -16,6 +16,7 @@ local SIDE     = ws.side
 bind("SUPER + SUPER_L", nmsg("panel-toggle launcher"), { release = true })   -- tap Super: launcher
 bind("SUPER + Space", nmsg("panel-toggle launcher"))   -- launcher
 bind("SUPER + Period", nmsg("panel-toggle launcher /emo"))   -- emoji picker
+bind("SUPER + Slash", nmsg("panel-toggle launcher /keys"))   -- this list of keys (type to filter)
 bind("SUPER + V", nmsg("panel-toggle clipboard"))   -- clipboard history
 bind("SUPER + ALT + N", nmsg("panel-toggle control-center"))   -- control centre (notifications, quick settings)
 bind("SUPER + ALT + Comma", nmsg("settings-toggle"))   -- Noctalia's settings

@@ -1,0 +1,14 @@
+id = "yoake/tankobon"
+name = "Tankobon"
+version = "1.0.0"
+plugin_api = 56
+icon = "device-tv"
+description = "Your Tankobon library, Continue, MyAnimeList and Tankobon's commands (/~ in the launcher)."
+
+# Noctalia puts its common prefix character (/) in front of the prefix.
+[[launcher_provider]]
+id = "tankobon"
+entry = "provider.luau"
+prefix = "~"
+glyph = "device-tv"
+debounce_ms = 120

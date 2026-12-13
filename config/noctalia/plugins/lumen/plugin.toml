@@ -1,0 +1,13 @@
+id = "yoake/lumen"
+name = "Lumen"
+version = "1.0.0"
+plugin_api = 56
+icon = "sparkles"
+description = "Ask Lumen (/? in the launcher)."
+
+# Noctalia puts its common prefix character (/) in front of the prefix.
+[[launcher_provider]]
+id = "lumen"
+entry = "provider.luau"
+prefix = "?"
+glyph = "sparkles"
