@@ -116,7 +116,7 @@ include at it).
    `install.sh` (`--dry-run`, `--links`; `kigae add` or plain links, backs up and never deletes), `tests/run.sh`
    (config validate without warnings, Lua syntax, profile sources exist, plugin lint, no personal details), monitors in
    an uncommitted `config/hypr/local.lua` (`local.example.lua` committed). Still open:
-   - Commit author e-mail: decide before the first push (see the questions in §6).
+   - Commit e-mail: done, GitHub no-reply (repo-local `user.email`).
    - GitHub: I run `! gh repo create Izuulo/yoake --public --source ~/yoake --push`. After that: branches + PRs,
      merge only with my OK.
    - From tsukiyo: `kigae add ~/yoake --as noctalia`, `kigae check/plan noctalia`, then remove the `~/noctalia-desk`
@@ -202,7 +202,7 @@ include at it).
 
 - Glass level: as see-through as tsukiyo, or a bit more solid for Noctalia?
 - Monochrome by default (as now), or wallpaper colours?
-- Commit e-mail for the public history: keep the current one, or rewrite to a GitHub noreply address before the first push?
+- (decided: commits use the GitHub no-reply address, set in the repo config)
 - Which picker view should Alt+X open, and wallfx or Noctalia's transitions (item 1)?
 - Which Spotlight prefixes do I actually miss: Tankobon `~`, Pokémon `:`, Lumen `?`?
 - Is Mission Control/page switching wanted here at all, or should this desktop stay simpler?
