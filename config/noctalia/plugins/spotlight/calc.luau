@@ -3,7 +3,8 @@
 local M = { id = "calc", section = "Calculator", symbol = "=", hint = "Calculate: a sum, a conversion (5 ft to cm) or a date" }
 
 function M.query(term, done)
-  noctalia.runAsync({ "qalc", "-t", term }, function(result)
+  -- "--": a term like "-h" is an expression, not an option
+  noctalia.runAsync({ "qalc", "-t", "--", term }, function(result)
     local answer = noctalia.string.trim(result.stdout or "")
     if result.exitCode ~= 0 or answer == "" then
       done({ { id = "", title = "…", subtitle = term, glyph = "calculator" } })
