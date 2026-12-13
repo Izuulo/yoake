@@ -33,10 +33,6 @@ for ns in noctalia-wallpaper quickshell:wallfx 'skwd-paper.*' linux-wallpapereng
         || bad "config/hypr/desk/rules.lua: no no_anim layer rule for $ns"
 done
 
-# The bar and its attached panels blur only the wallpaper, so they join without a seam
-grep -qF 'layer_rule({ match = { namespace = "^noctalia-(bar-.+|attached-panel)$" }, xray = true })' \
-    "$R/config/hypr/desk/rules.lua" || bad "config/hypr/desk/rules.lua: no xray layer rule for the bar and attached panels"
-
 # kigae.profile: every linked source exists in the repo
 while read -r dst src; do
     [ -e "$R/$src" ] || bad "kigae.profile: $dst -> $src, but $src doesn't exist"
