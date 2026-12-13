@@ -1,0 +1,43 @@
+# Noctalia (v5.7) for the noctalia-desk kigae profile, linked to ~/.config/noctalia.
+# Hand-written; Noctalia never rewrites it. What you change in its Settings window goes to
+# ~/.local/state/noctalia/settings.toml instead and wins over this file.
+# Check it with: noctalia config validate ~/.config/noctalia/config.toml
+
+# One bar on top of every monitor, Noctalia's default widgets.
+[bar]
+order = ["default"]
+
+[bar.default]
+position = "top"
+start = ["launcher", "workspaces", "active_window"]
+center = ["clock"]
+end = ["media", "tray", "notifications", "clipboard", "network", "bluetooth", "volume", "control-center", "session"]
+
+[shell]
+# no first-run wizard: it would ask for choices this file already makes
+setup_wizard_enabled = false
+telemetry_enabled = false
+# the KDE polkit agent (started by hypr/execs.lua) stays the one agent, as on tsukiyo
+polkit_agent = false
+
+# This desktop must not write other desktops' files:
+[theme]
+# don't set the GNOME/GTK color-scheme (org.gnome.desktop.interface color-scheme), which every desktop shares
+sync_color_scheme = false
+
+[theme.templates]
+# no generated GTK/Qt/kdeglobals/terminal/compositor theme files
+enable_builtin_templates = false
+enable_community_templates = false
+
+# Encrypted storage (clipboard and notification history, calendar) keeps its key in a file, never in the
+# Secret Service: saved logins stay on KWallet and Noctalia doesn't touch it. hypr/execs.lua creates the key
+# (64 lowercase hex characters, mode 600) before Noctalia starts if it's missing.
+[storage]
+key_source = "file"
+key_file = "~/.local/state/noctalia/storage.key"
+
+# No plugins and no plugin downloads: no plugin sources (git clones from GitHub), no auto-updates
+[plugins]
+auto_update = "none"
+source = []

@@ -1,0 +1,146 @@
+-- Finn's keys (tsukiyo's hypr/shared/binds-shared.lua and the Caelestia keys hypr-vars.lua kept), with every
+-- Caelestia/Quickshell action replaced by Noctalia's (`noctalia msg ...`). Same key, same job where Noctalia has one.
+local ws    = require("desk.workspaces")
+local exec  = hl.dsp.exec_cmd
+local nmsg  = function(args) return exec("noctalia msg " .. args) end
+local locked, rep, locked_rep = { locked = true }, { repeating = true }, { locked = true, repeating = true }
+local function bind(keys, action, flags) hl.bind(keys, action, flags) end
+
+local terminal = "kitty"
+local browser  = "brave --password-store=kwallet6"
+local editor   = "zeditor"
+local files    = "luciole"
+local SIDE     = ws.side
+
+-- ## Shell (Noctalia)
+bind("SUPER + SUPER_L", nmsg("panel-toggle launcher"), { release = true })   -- tap Super: launcher
+bind("SUPER + Space", nmsg("panel-toggle launcher"))   -- launcher
+bind("SUPER + Period", nmsg("panel-toggle launcher /emo"))   -- emoji picker
+bind("SUPER + V", nmsg("panel-toggle clipboard"))   -- clipboard history
+bind("SUPER + ALT + N", nmsg("panel-toggle control-center"))   -- control centre (notifications, quick settings)
+bind("SUPER + ALT + Comma", nmsg("settings-toggle"))   -- Noctalia's settings
+bind("ALT + X", nmsg("panel-toggle wallpaper"))   -- wallpaper picker
+bind("SUPER + SHIFT + T", nmsg("theme-mode-toggle"))   -- dark <-> light
+bind("CTRL + ALT + C", nmsg("notification-clear-active"), locked)   -- dismiss notifications
+bind("CTRL + ALT + Delete", nmsg("panel-toggle session"))   -- session menu (lock, log out, reboot, shut down)
+bind("SUPER + L", nmsg("session lock"))   -- lock (Noctalia's lock screen)
+bind("SUPER + SHIFT + L", nmsg("session lock-and-suspend"), locked)   -- lock and sleep
+bind("CTRL + SUPER + ALT + R", exec("pkill -x noctalia; sleep 0.5; noctalia"), { release = true })   -- restart the shell
+bind("CTRL + SHIFT + ALT + Delete", hl.dsp.exit())   -- leave Hyprland right away (if the shell is gone)
+bind("SUPER + CTRL + ALT + T", exec("kigae switch tsukiyo"))   -- back to the tsukiyo desktop (kigae)
+
+-- ## Apps
+bind("SUPER + T", exec(terminal))   -- terminal (kitty)
+bind("SUPER + N", exec(terminal .. " nvim"))   -- Neovim
+bind("SUPER + A", exec("pkill -x cava || kitty --class cava -e cava"))   -- music visualiser, toggle
+bind("SUPER + ALT + A", exec("kitty --class termfx -e termfx"))   -- terminal animations menu
+bind("SUPER + W", exec(browser))   -- browser
+bind("SUPER + C", exec(editor))   -- editor
+bind("SUPER + E", exec(files))   -- files
+bind("CTRL + SHIFT + Escape", exec("kitty --class sysmon -e btop"))   -- system monitor (btop)
+bind("CTRL + ALT + V", exec("pwvucontrol"))   -- audio mixer
+
+-- ## Windows
+bind("SUPER + Q", hl.dsp.window.close())   -- close window
+bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))   -- fullscreen
+bind("SUPER + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized" }))   -- maximise
+bind("SUPER + ALT + Space", hl.dsp.window.float())   -- float / tile
+bind("SUPER + P", hl.dsp.window.pin())   -- pin to every workspace
+bind("CTRL + SUPER + Backslash", hl.dsp.window.center())   -- centre window
+bind("SUPER + J", hl.dsp.layout("togglesplit"))   -- flip the split
+bind("ALT + TAB", nmsg("window-switcher"))   -- window switcher
+bind("SUPER + GRAVE", hl.dsp.window.cycle_next(), rep)   -- next window
+bind("SHIFT + SUPER + GRAVE", hl.dsp.window.cycle_next({ next = false }), rep)   -- previous window
+
+-- Super+B: float the focused window into the bottom half of the side screen (eye level for videos); again: tile
+local function lg_bottom_rect()
+    local m = hl.get_monitor(SIDE)
+    if not m then return nil end
+    local W, H = m.width, m.height
+    if m.transform % 2 == 1 then W, H = H, W end
+    local g = 8
+    return m, m.x + g, m.y + math.floor(H / 2) + g / 2, W - 2 * g, math.floor(H / 2) - g - g / 2
+end
+local function toggle_lg_bottom()
+    local w = hl.get_active_window()
+    if not w then return end
+    local m, x, y, cw, ch = lg_bottom_rect()
+    if not m then return end
+    local sel = "address:" .. w.address
+    local at = w.at or {}
+    if w.floating and math.abs((at[1] or at.x or 0) - x) < 4 and math.abs((at[2] or at.y or 0) - y) < 4 then
+        hl.dispatch(hl.dsp.window.float({ action = "disable", window = sel }))
+        return
+    end
+    if not (w.monitor and w.monitor.name == SIDE) and m.active_workspace then
+        hl.dispatch(hl.dsp.window.move({ workspace = m.active_workspace.id, window = sel, follow = false }))
+    end
+    hl.dispatch(hl.dsp.window.float({ action = "enable", window = sel }))
+    hl.dispatch(hl.dsp.window.resize({ x = cw, y = ch, window = sel }))
+    hl.dispatch(hl.dsp.window.move({ x = x, y = y, window = sel }))
+end
+bind("SUPER + B", toggle_lg_bottom)   -- float into the side screen's bottom half (again: tile)
+
+for _, d in ipairs({ "left", "right", "up", "down" }) do
+    bind("SUPER + " .. d, hl.dsp.focus({ direction = d }))   -- focus that way
+    bind("SUPER + SHIFT + " .. d, hl.dsp.window.move({ direction = d }))   -- move window that way
+end
+bind("SUPER + Minus",         hl.dsp.window.resize({ x = -40, y = 0, relative = true }), rep)   -- narrower
+bind("SUPER + Equal",         hl.dsp.window.resize({ x = 40,  y = 0, relative = true }), rep)   -- wider
+bind("SUPER + SHIFT + Minus", hl.dsp.window.resize({ x = 0, y = -40, relative = true }), rep)   -- shorter
+bind("SUPER + SHIFT + Equal", hl.dsp.window.resize({ x = 0, y = 40,  relative = true }), rep)   -- taller
+bind("SUPER + mouse:272", hl.dsp.window.drag(),   { mouse = true })   -- drag a window
+bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })   -- resize a window
+
+-- Groups (tabbed windows)
+bind("SUPER + Comma", hl.dsp.group.toggle())   -- make / dissolve a group
+bind("SUPER + SHIFT + Comma", hl.dsp.group.lock())   -- lock the group
+bind("SUPER + U", hl.dsp.window.move({ out_of_group = true }))   -- take the window out of its group
+bind("CTRL + ALT + TAB", hl.dsp.group.next(), rep)   -- next tab in the group
+bind("CTRL + SHIFT + ALT + TAB", hl.dsp.group.prev(), rep)   -- previous tab in the group
+
+-- ## Workspaces (1-5 switch both monitors while linked)
+for i = 1, 10 do
+    local k = i % 10
+    bind("SUPER + " .. k,         function() hl.dispatch(hl.dsp.focus({ workspace = ws.ws(i) })) end)   -- go to workspace
+    bind("SUPER + ALT + " .. k,   function() hl.dispatch(hl.dsp.window.move({ workspace = ws.ws(i) })) end)   -- move window there
+    bind("SUPER + SHIFT + " .. k, function() hl.dispatch(hl.dsp.window.move({ workspace = ws.ws(i), follow = false })) end)   -- move it, stay
+end
+bind("SUPER + K", ws.toggle_link)   -- link / unlink the two monitors' workspaces
+bind("SUPER + Page_Down", hl.dsp.focus({ workspace = "m+1" }))   -- next workspace
+bind("SUPER + Page_Up",   hl.dsp.focus({ workspace = "m-1" }))   -- previous workspace
+bind("CTRL + SUPER + Right", function() ws.step(1) end)   -- next workspace (stops at the end)
+bind("CTRL + SUPER + Left",  function() ws.step(-1) end)   -- previous workspace (stops at the end)
+bind("SUPER + mouse_down", function() ws.step(1) end)   -- next workspace
+bind("SUPER + mouse_up",   function() ws.step(-1) end)   -- previous workspace
+bind("SUPER + S",       hl.dsp.workspace.toggle_special("special"))   -- scratchpad
+bind("SUPER + ALT + S", hl.dsp.window.move({ workspace = "special:special" }))   -- move window to the scratchpad
+bind("SUPER + M",       hl.dsp.workspace.toggle_special("music"))   -- music workspace
+bind("SUPER + D",       hl.dsp.workspace.toggle_special("communication"))   -- chat workspace
+bind("CTRL + SUPER + Escape", hl.dsp.workspace.toggle_special("sysmon"))   -- system monitor workspace
+
+-- ## Screenshots (Noctalia's; saved and copied to the clipboard)
+bind("Print",             nmsg("screenshot-fullscreen"), locked)   -- screen
+bind("SUPER + SHIFT + P", nmsg("screenshot-fullscreen"))   -- screen (keyboard without Print)
+bind("SUPER + SHIFT + S", nmsg("screenshot-region"))   -- region
+bind("ALT + Print",       nmsg("screenshot-window"))   -- focused window
+bind("SUPER + SHIFT + O", nmsg("screenshot-window"))   -- focused window
+bind("SUPER + SHIFT + A", nmsg("screenshot-annotate"))   -- freeze and annotate
+bind("SUPER + SHIFT + C", nmsg("color-pick"))   -- colour picker
+
+-- ## Media, volume, brightness (Noctalia shows the OSD)
+bind("CTRL + SUPER + Space", exec("playerctl play-pause"), locked)   -- play / pause
+bind("CTRL + SUPER + Equal", exec("playerctl next"), locked)   -- next track
+bind("CTRL + SUPER + Minus", exec("playerctl previous"), locked)   -- previous track
+bind("XF86AudioPlay",  exec("playerctl play-pause"), locked)   -- play / pause
+bind("XF86AudioPause", exec("playerctl play-pause"), locked)   -- play / pause
+bind("XF86AudioNext",  exec("playerctl next"), locked)   -- next track
+bind("XF86AudioPrev",  exec("playerctl previous"), locked)   -- previous track
+bind("XF86AudioStop",  exec("playerctl stop"), locked)   -- stop
+bind("SUPER + SHIFT + M",    nmsg("volume-mute"), locked)   -- mute
+bind("XF86AudioMute",        nmsg("volume-mute"), locked)   -- mute
+bind("XF86AudioMicMute",     nmsg("mic-mute"), locked)   -- mute the mic
+bind("XF86AudioRaiseVolume", nmsg("volume-up 5"), locked_rep)   -- volume up
+bind("XF86AudioLowerVolume", nmsg("volume-down 5"), locked_rep)   -- volume down
+bind("XF86MonBrightnessUp",   nmsg("brightness-up"), locked_rep)   -- brightness up
+bind("XF86MonBrightnessDown", nmsg("brightness-down"), locked_rep)   -- brightness down

@@ -1,0 +1,21 @@
+-- Startup. Noctalia is the whole shell here: bar, launcher, notifications, OSD, clipboard history, lock screen,
+-- wallpaper. Nothing of Caelestia starts (no caelestia shell, no qs, no wl-paste/cliphist: Noctalia keeps its own
+-- clipboard history). gnome-keyring is never started: saved logins stay on KWallet.
+local home = os.getenv("HOME")
+
+hl.on("hyprland.start", function()
+    -- KWallet unlocks with the login password, and KDE's polkit agent asks for admin rights (as on tsukiyo)
+    hl.exec_cmd("/usr/lib/pam_kwallet_init")
+    hl.exec_cmd("/usr/lib/polkit-kde-authentication-agent-1")
+
+    hl.exec_cmd("hyprctl setcursor WhiteSur-cursors 24")
+
+    -- Noctalia's encrypted storage reads its key from a file (config.toml: [storage] key_source = "file"), and
+    -- doesn't create it: make one (32 random bytes as 64 lowercase hex characters, mode 600) the first time.
+    local key = home .. "/.local/state/noctalia/storage.key"
+    hl.exec_cmd("sh -c '[ -s \"$1\" ] || { umask 077; mkdir -p \"${1%/*}\" && od -An -tx1 -N32 /dev/urandom "
+        .. "| tr -d \" \\n\" > \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"; }; exec noctalia' sh '" .. key .. "'")
+
+    -- kigae's "Switching to ..." overlay right after a switch, until Noctalia's bar is up (does nothing otherwise)
+    hl.exec_cmd("command -v kigae >/dev/null && kigae splash in")
+end)
