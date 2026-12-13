@@ -67,21 +67,32 @@ end
 -- The card's top: 22% of this monitor's height, in logical px (the layer's own units). noctalia.outputs() gives
 -- height and pixelHeight (both after rotation: a portrait monitor here reads 1440x2560); every monitor here is scale 1,
 -- so they agree and it can't be seen which one is logical. pixelHeight / scaleFactor is logical whatever height turns
--- out to be, so that comes first; height is the fallback. No output matching the layer's: the first one.
+-- out to be, so that comes first; height is the fallback. The layer's output not listed: the focused one (the layer
+-- opens there), then the first; no height at all: 200.
 local function topGap()
   local outs = noctalia.outputs() or {}
-  local name = layer.outputName()
-  local out = outs[1]
-  for _, o in outs do
-    if o.name == name or o.connector == name then out = o end
+  local function find(name)
+    if name == nil or name == "" then return nil end
+    for _, o in outs do
+      if o.name == name or o.connector == name then return o end
+    end
+    return nil
   end
-  if out == nil then return 200 end   -- no outputs listed at all
+  local focused = noctalia.focusedOutputName and noctalia.focusedOutputName() or nil
+  local out = find(layer.outputName()) or find(focused) or outs[1]
+  if out == nil then return 200 end
   local h = (out.pixelHeight and out.scaleFactor and out.scaleFactor > 0) and out.pixelHeight / out.scaleFactor
             or out.height
-  return math.floor((h or 0) * 0.22 + 0.5)
+  if h == nil or h <= 0 then return 200 end
+  return math.floor(h * 0.22 + 0.5)
 end
 local TOP = topGap()   -- once: a layer runtime lives on one output, from show to hide
 
+local function failRow(s, err)
+  return { id = "", title = s.section .. " couldn't answer", subtitle = tostring(err), glyph = "alert-triangle" }
+end
+
+-- One result (ResultRow.qml): the icon (or a glyph) and the title; the dim subtitle only on the selected row.
 local function row(r, index)
   local selected = index == sel
   local hint = r.id == ""
