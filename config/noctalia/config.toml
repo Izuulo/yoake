@@ -12,7 +12,7 @@ position = "top"
 # see-through, with the compositor blurring what's behind it. Panels float below it (see [shell.panel]): attached
 # panels meet the bar edge to edge and show a seam at any opacity below 1.
 background_opacity = 0.7
-start = ["launcher", "workspaces", "active_window"]
+start = ["workspaces", "active_window"]
 center = ["clock"]
 end = ["media", "notifications", "clipboard", "network", "bluetooth", "volume", "control-center", "session"]
 
@@ -33,10 +33,6 @@ control_center_placement = "floating"
 session_placement = "floating"
 wallpaper_placement = "floating"
 
-# the CachyOS logo on the bar's launcher button, tinted like the other bar icons
-[widget.launcher]
-custom_image = "/usr/share/icons/cachyos.svg"
-custom_image_colorize = true
 
 # This desktop must not write other desktops' files:
 [theme]
