@@ -1,0 +1,61 @@
+--!nonstrict
+-- .desktop files -> the apps Spotlight lists. Noctalia's plugin API can't list apps, so apps.luau reads the files and
+-- this turns them into entries. No noctalia.* calls (tests/spotlight_test.luau runs it with plain luau).
+local M = {}
+
+local function listHas(list, name)
+  for item in list:gmatch("[^;]+") do
+    if item:lower() == name:lower() then return true end
+  end
+  return false
+end
+
+-- The [Desktop Entry] group of one file -> { name, generic, keywords, icon }, or nil when it isn't a visible app
+-- here (not Type=Application, no Name, NoDisplay/Hidden, OnlyShowIn without this desktop, NotShowIn with it).
+-- Localised keys (Name[de]) and action groups are skipped.
+function M.parse(text, desktopName)
+  local inEntry, f = false, {}
+  for line in text:gmatch("[^\r\n]+") do
+    local group = line:match("^%[(.-)%]%s*$")
+    if group then
+      inEntry = group == "Desktop Entry"
+    elseif inEntry then
+      local k, v = line:match("^([%w%-]+)%s*=%s*(.-)%s*$")
+      if k and f[k] == nil then f[k] = v end
+    end
+  end
+  if f.Type ~= "Application" or not f.Name or f.Name == "" then return nil end
+  if f.NoDisplay == "true" or f.Hidden == "true" then return nil end
+  if f.OnlyShowIn and not listHas(f.OnlyShowIn, desktopName) then return nil end
+  if f.NotShowIn and listHas(f.NotShowIn, desktopName) then return nil end
+  local keywords = (f.Keywords or ""):gsub(";", " ")
+  return { name = f.Name, generic = f.GenericName or "", keywords = keywords, icon = f.Icon or "" }
+end
+
+-- "kde/org.kde.dolphin.desktop" (relative to an applications folder) -> "kde-org.kde.dolphin", the desktop id.
+function M.id(rel)
+  local id = rel:gsub("/", "-")
+  id = id:gsub("%.desktop$", "")
+  return id
+end
+
+-- files: { { rel, text } } with the user's folder first, then XDG_DATA_DIRS in order. The first file for an id wins,
+-- even when it hides the app (that's how a user hides a system app). -> entries with id, sorted by name.
+function M.collect(files, desktopName)
+  local seen, out = {}, {}
+  for _, file in files do
+    local id = M.id(file.rel)
+    if not seen[id] then
+      seen[id] = true
+      local e = M.parse(file.text, desktopName)
+      if e then
+        e.id = id
+        table.insert(out, e)
+      end
+    end
+  end
+  table.sort(out, function(a, b) return a.name:lower() < b.name:lower() end)
+  return out
+end
+
+return M

@@ -2,6 +2,7 @@
 -- Spotlight's pure logic (config/noctalia/plugins/spotlight): rank.luau and desktop.luau, with the plain luau binary.
 -- Run: luau tests/spotlight_test.luau  (tests/run.sh runs it when luau is installed)
 local Rank = require("../config/noctalia/plugins/spotlight/rank")
+local Desktop = require("../config/noctalia/plugins/spotlight/desktop")
 
 local failures = 0
 local function check(name, cond)
@@ -99,6 +100,37 @@ do
   check("step wraps down", Rank.step(3, 3, 1) == 1)
   check("step wraps up", Rank.step(1, 3, -1) == 3)
   check("step with nothing", Rank.step(1, 0, 1) == 1)
+end
+
+-- desktop entries
+do
+  local firefox = "[Desktop Entry]\nType=Application\nName=Firefox\nName[de]=Feuerfuchs\nGenericName=Web Browser\n" ..
+                  "Keywords=internet;www;\nIcon=firefox\nExec=firefox %u\n\n[Desktop Action new]\nName=New Window\n"
+  local e = Desktop.parse(firefox, "Hyprland")
+  check("parses an app", e ~= nil and e.name == "Firefox" and e.generic == "Web Browser" and e.icon == "firefox")
+  check("localised names ignored", e ~= nil and e.name == "Firefox")
+  check("action groups ignored", e ~= nil and e.name ~= "New Window")
+  check("keywords as words", e ~= nil and e.keywords == "internet www ")
+  check("NoDisplay hidden", Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nNoDisplay=true\n", "Hyprland") == nil)
+  check("Hidden hidden", Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nHidden=true\n", "Hyprland") == nil)
+  check("links aren't apps", Desktop.parse("[Desktop Entry]\nType=Link\nName=X\n", "Hyprland") == nil)
+  check("no name, no app", Desktop.parse("[Desktop Entry]\nType=Application\n", "Hyprland") == nil)
+  check("OnlyShowIn other desktop",
+        Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nOnlyShowIn=KDE;\n", "Hyprland") == nil)
+  check("OnlyShowIn this desktop",
+        Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nOnlyShowIn=KDE;Hyprland;\n", "Hyprland") ~= nil)
+  check("NotShowIn this desktop",
+        Desktop.parse("[Desktop Entry]\nType=Application\nName=X\nNotShowIn=Hyprland;\n", "Hyprland") == nil)
+  check("id from path", Desktop.id("kde/org.kde.dolphin.desktop") == "kde-org.kde.dolphin")
+  local list = Desktop.collect({
+    { rel = "zed.desktop", text = "[Desktop Entry]\nType=Application\nName=Zed\n" },
+    { rel = "brave.desktop", text = "[Desktop Entry]\nType=Application\nName=Brave Mine\n" },
+    { rel = "gone.desktop", text = "[Desktop Entry]\nType=Application\nName=Gone\nHidden=true\n" },
+    { rel = "brave.desktop", text = "[Desktop Entry]\nType=Application\nName=Brave System\n" },
+    { rel = "gone.desktop", text = "[Desktop Entry]\nType=Application\nName=Gone System\n" },
+  }, "Hyprland")
+  check("first directory wins, hidden override hides", #list == 2)
+  check("sorted by name, ids kept", list[1].name == "Brave Mine" and list[1].id == "brave" and list[2].id == "zed")
 end
 
 if failures > 0 then error(failures .. " check(s) failed") end
