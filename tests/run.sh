@@ -58,12 +58,12 @@ fi
 # Undefined names in the plugins' Luau (a renamed helper, a typo): `noctalia plugins lint` doesn't catch them, luau-analyze does.
 # Everything it says is a failure except the three kinds listed here:
 #  - globals Noctalia's runtime provides to plugin scripts: noctalia, ui, layer, panel, barWidget, launcher
-#  - FunctionUnused for the callbacks Noctalia calls by name (onIpc, onOpen, update, ...): nothing in the file calls them
+#  - FunctionUnused for the callbacks Noctalia calls by name (onIpc, onFrameTick, onOpen, update, ...): nothing in the file calls them
 #  - the one known false positive: files.luau's `#term` (a string) reads as "'#' on a table without an array part"
 if command -v luau-analyze >/dev/null; then
     out=$(luau-analyze "$P"/*/*.luau 2>&1 \
           | grep -v -E "TypeError: Unknown global '(noctalia|ui|layer|panel|barWidget|launcher)'" \
-          | grep -v -E "FunctionUnused: Function '(onIpc|onOpen|onQuery|onActivate|onClick|onKey|onSearchChange|onSearchSubmit|onCloseClicked|update)' is never used" \
+          | grep -v -E "FunctionUnused: Function '(onIpc|onFrameTick|onOpen|onQuery|onActivate|onClick|onKey|onSearchChange|onSearchSubmit|onCloseClicked|update)' is never used" \
           | grep -v -E "spotlight/files\.luau\([0-9]+,[0-9]+\): TableOperations: Using '#' on a table without an array part")
     [ -z "$out" ] || bad "luau-analyze on config/noctalia/plugins: $out"
 else

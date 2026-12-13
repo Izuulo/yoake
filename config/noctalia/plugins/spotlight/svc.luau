@@ -5,5 +5,7 @@ function onIpc(event, _payload)
   if event == "open" then
     noctalia.layer.show("search")
     noctalia.runAsync({ "hyprctl", "dispatch", 'hl.dsp.submap("spotlight")' })
+    -- shown already (still running its close animation): show does nothing, so the layer is told to open again
+    noctalia.runAsync({ "noctalia", "msg", "plugin", "yoake/spotlight:search", "all", "open" })
   end
 end

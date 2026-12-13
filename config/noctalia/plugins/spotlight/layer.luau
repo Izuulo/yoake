@@ -53,7 +53,53 @@ local touched = -1
 local HOVER_QUIET = 0.4
 local icons = {}                             -- "size:name" -> file path, or false when there's none
 
-local render, run, activate
+local render, run, activate, paint
+
+-- Motion, as tsukiyo's Spotlight moved (SpotlightWindow.qml, Backdrop.qml, Panel.qml): the card fades in and grows from
+-- 96% around its top edge (162 ms OutCubic, out in 108), the dim comes in over 81 ms (out in 72), and the card's width
+-- and height follow the results and the preview (180 ms OutQuart). Each value is a tween run from onFrameTick, which
+-- is only asked for while one is moving: a resting Spotlight costs no frames.
+local function outCubic(t) return 1 - (1 - t) ^ 3 end
+local function outQuad(t) return 1 - (1 - t) ^ 2 end
+local function outQuart(t) return 1 - (1 - t) ^ 4 end
+
+-- Noctalia's own animation settings ([shell.animation], Settings > Appearance): off makes every tween instant, the
+-- speed divides the times.
+local ANIMATE = noctalia.getSetting("shell.animation.enabled") ~= false
+local SPEED = tonumber(noctalia.getSetting("shell.animation.speed")) or 1
+if SPEED <= 0 then SPEED = 1 end
+
+local function tween(v) return { from = v, to = v, t0 = 0, dur = 0, ease = outCubic } end
+local function valueOf(a, now)
+  if a.dur <= 0 or now >= a.t0 + a.dur then return a.to end
+  return a.from + (a.to - a.from) * a.ease((now - a.t0) / a.dur)
+end
+local function moving(a, now) return a.dur > 0 and now < a.t0 + a.dur end
+-- Run a to `to` from wherever it is now (so a new target mid-way turns smoothly).
+local function retarget(a, to, ms, ease, now)
+  if to == a.to and (moving(a, now) or valueOf(a, now) == to) then return end
+  a.from = valueOf(a, now)
+  a.to = to
+  a.t0 = now
+  a.dur = ANIMATE and ms / SPEED or 0
+  a.ease = ease
+end
+
+local openP = tween(0)                       -- the card: opacity p, scale 0.96 + 0.04 p
+local dimP = tween(0)                        -- the backdrop's dim, times its 30%
+local cardW = tween(LIST_W)
+local cardH = tween(BAR_H)
+local closing = false                        -- the close animation is running: the layer hides when it ends
+local content = {}                           -- the card's children, built by render() for paint() to draw each frame
+local ticking = false
+
+local function animate()
+  if not ticking then
+    ticking = true
+    layer.setNeedsFrameTick(true)
+  end
+  paint()
+end
 
 local function iconPath(name, size)
   if name == nil or name == "" then return nil end
@@ -71,9 +117,25 @@ local function iconPath(name, size)
   return icons[k] or nil
 end
 
+-- The keyboard is given back at once; the card shrinks away and the layer hides when that ends (paint).
 local function close()
+  if closing then return end
+  closing = true
   noctalia.runAsync({ "hyprctl", "dispatch", 'hl.dsp.submap("reset")' })
-  noctalia.layer.hide("search")
+  local now = noctalia.nowMs()
+  retarget(openP, 0, 108, outCubic, now)
+  retarget(dimP, 0, 72, outQuad, now)
+  animate()
+end
+
+-- svc opened Spotlight again while it was closing: the same runtime turns back into the open.
+local function reopen()
+  if not closing then return end
+  closing = false
+  local now = noctalia.nowMs()
+  retarget(openP, 1, 162, outCubic, now)
+  retarget(dimP, 1, 81, outQuad, now)
+  animate()
 end
 
 -- The card's top: 22% of this monitor's height, in logical px (the layer's own units). noctalia.outputs() gives
@@ -126,7 +188,7 @@ local function row(r, index)
     fill = selected and "primary/0.9" or nil,
     onClick = function() activate(index, false) end,
     onHover = function(hovered)
-      if hovered ~= false and sel ~= index and os.clock() - touched > HOVER_QUIET then
+      if hovered ~= false and not closing and sel ~= index and os.clock() - touched > HOVER_QUIET then
         sel = index
         picked = true
         render()
@@ -164,6 +226,7 @@ local function preview(r)
 end
 
 local function onChange(newText)
+  if closing then return end
   local previous = text
   text = newText or ""
   -- "~" typed into an empty search opens Tankobon's panel instead (backspacing down to "~" lists Continue as rows)
@@ -176,6 +239,7 @@ local function onChange(newText)
 end
 
 local function onSubmit(_text)
+  if closing then return end
   activate(sel, false)
 end
 
@@ -219,7 +283,8 @@ render = function()
   end
   local selected = flat[sel]
   local showPreview = selected ~= nil and selected.id ~= ""
-  local card = {
+  local targetH = BAR_H
+  local cardList = {
     -- 18 / 0 / -4 put the glyph and the text where tsukiyo's were (20 px in, text 14 px after the glyph): Noctalia's
     -- input has its own inner padding.
     ui.row({ key = "bar", height = BAR_H, gap = 0, align = "center", paddingH = 18 }, {
@@ -230,20 +295,47 @@ render = function()
   }
   if #body > 0 then
     local bodyH = math.min(math.max(rowsH, showPreview and PREVIEW_MIN_H or 0), BODY_MAX_H)
-    table.insert(card, ui.box({ height = 1, fill = "outline/0.25" }))
+    table.insert(cardList, ui.box({ height = 1, fill = "outline/0.25" }))
     -- paddingH 4: the scroll adds 4 of its own, so rows sit 8 px in (and headers 22) as on tsukiyo; LIST_MARGIN is
     -- its own top and bottom padding
     local list = ui.scroll({ key = "results", paddingH = 4, paddingV = 0, gap = 0, flexGrow = 1,
                              revealKey = #flat > 0 and ("row:" .. sel) or "" }, body)
-    table.insert(card, ui.row({ key = "body", height = bodyH, align = "stretch" },
-                              showPreview and { list, preview(selected) } or { list }))
+    table.insert(cardList, ui.row({ key = "body", height = bodyH, align = "stretch" },
+                                  showPreview and { list, preview(selected) } or { list }))
+    targetH += 1 + bodyH
   end
-  layer.render(ui.column({ fill = "#0000004d", flexGrow = 1, align = "center", onClick = close }, {
+  content = cardList
+  local now = noctalia.nowMs()
+  retarget(cardW, showPreview and LIST_W + PREVIEW_W or LIST_W, 180, outQuart, now)
+  retarget(cardH, targetH, 180, outQuart, now)
+  animate()
+end
+
+-- Draws the card at the tweens' current values: only the outer frame changes from frame to frame.
+paint = function()
+  local now = noctalia.nowMs()
+  local p = valueOf(openP, now)
+  local h = valueOf(cardH, now)
+  local s = 0.96 + 0.04 * p
+  layer.render(ui.column({ fill = string.format("#000000%02x", math.floor(0x4d * valueOf(dimP, now) + 0.5)),
+                           flexGrow = 1, align = "center", onClick = close }, {
     ui.box({ height = TOP }),
-    ui.column({ key = "card", width = showPreview and LIST_W + PREVIEW_W or LIST_W, radius = 18, fill = "surface/0.86",
-                border = "outline/0.35", borderWidth = 1, clip = true, align = "stretch",
-                onClick = function() end }, card),
+    -- scale is around the centre; moving it up by h(1 - s)/2 keeps the top edge (the bar) where it is
+    ui.column({ key = "card", width = math.floor(valueOf(cardW, now) + 0.5), height = math.floor(h + 0.5),
+                radius = 18, fill = "surface/0.86", border = "outline/0.35", borderWidth = 1, clip = true,
+                align = "stretch", opacity = p, scale = s, translateY = -h * (1 - s) / 2,
+                onClick = function() end }, content),
   }))
+  if closing and not moving(openP, now) and not moving(dimP, now) then
+    noctalia.layer.hide("search")
+  elseif ticking and not (moving(openP, now) or moving(dimP, now) or moving(cardW, now) or moving(cardH, now)) then
+    ticking = false
+    layer.setNeedsFrameTick(false)
+  end
+end
+
+function onFrameTick(_deltaMs)
+  paint()
 end
 
 run = function()
@@ -290,6 +382,7 @@ run = function()
 end
 
 activate = function(index, alt)
+  if closing then return end
   local r = flat[index]
   if r == nil or r.id == "" then return end
   local s = BY_ID[r.source]
@@ -306,6 +399,11 @@ end
 -- Keys come from Hyprland's "spotlight" submap (desk/binds.lua): a layer gets none of its own. "text" sets the
 -- search as if it was typed (for scripted checks: `noctalia msg plugin yoake/spotlight:search all text kit`).
 function onIpc(event, payload)
+  if event == "open" then
+    reopen()
+    return
+  end
+  if closing then return end
   if event == "down" or event == "up" then
     if #flat == 0 then return end
     sel = Rank.step(sel, #flat, event == "down" and 1 or -1)
@@ -322,11 +420,17 @@ function onIpc(event, payload)
   end
 end
 
--- Every show starts a new runtime, so this runs on each open: an empty search, the sources told, just the bar.
+-- Every show starts a new runtime, so this runs on each open: an empty search, the sources told, just the bar, fading
+-- and growing in.
 for _, s in SOURCES do
   if s.open then
     local ok, err = pcall(s.open)
     if not ok then answers[s.id] = { failRow(s, err) } end
   end
+end
+do
+  local now = noctalia.nowMs()
+  retarget(openP, 1, 162, outCubic, now)
+  retarget(dimP, 1, 81, outQuad, now)
 end
 render()
