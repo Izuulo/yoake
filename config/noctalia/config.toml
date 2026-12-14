@@ -93,3 +93,116 @@ post_hook = "pkill -USR1 -x kitty || true"
 [theme.templates.user.yoake_skwd]
 input_path = "templates/skwd-colors.json"
 output_path = "$XDG_STATE_HOME/yoake/skwd-colors.json"
+
+# Lock screen: a terminal-style block clock (HH:MM:SS in Yoake Blocks, fonts/ via tools/make-blocks-font.py) with
+# the ISO date under it in the middle of the main screen (DP-3), and a slim password field below that only warns
+# about Caps Lock. Noctalia puts a login box on every screen the lock shows on (leaving DP-1 out of [lockscreen]
+# monitors turns it black), so the vertical screen (DP-1) gets a transparent 8 px one in its bottom-right corner and shows only its wallpaper;
+# typing while the pointer is on DP-1 still goes into it, unseen. Positions are in each output's own pixels
+# (placement_* = that output's size). Noctalia's Settings window writes this section to settings.toml, which wins
+# over this file: delete it there after moving things in the widget editor.
+[lockscreen_widgets]
+enabled = true
+widget_order = [
+    "lockscreen-widget-clock",
+    "lockscreen-widget-date",
+    "lockscreen-login-box@DP-3",
+    "lockscreen-login-box@DP-1",
+]
+
+[lockscreen_widgets.widget.lockscreen-widget-clock]
+type = "clock"
+output = "DP-3"
+cx = 1280.0
+cy = 660.0
+box_width = 880.0
+box_height = 200.0
+placement_width = 2560.0
+placement_height = 1440.0
+rotation = 0.0
+
+[lockscreen_widgets.widget.lockscreen-widget-clock.settings]
+clock_style = "digital"
+format = "{:%H:%M:%S}"
+show_seconds = true
+font_family = "Yoake Blocks"
+shadow = false
+center_text = true
+background_opacity = 0.0
+
+[lockscreen_widgets.widget.lockscreen-widget-date]
+type = "clock"
+output = "DP-3"
+cx = 1280.0
+cy = 790.0
+box_width = 320.0
+box_height = 40.0
+placement_width = 2560.0
+placement_height = 1440.0
+rotation = 0.0
+
+[lockscreen_widgets.widget.lockscreen-widget-date.settings]
+clock_style = "digital"
+format = "{:%F}"
+font_family = "JetBrainsMono Nerd Font"
+shadow = false
+center_text = true
+background_opacity = 0.0
+
+[lockscreen_widgets.widget."lockscreen-login-box@DP-3"]
+type = "login_box"
+output = "DP-3"
+cx = 1280.0
+cy = 1120.0
+box_width = 480.0
+box_height = 72.0
+placement_width = 2560.0
+placement_height = 1440.0
+rotation = 0.0
+
+[lockscreen_widgets.widget."lockscreen-login-box@DP-3".settings]
+layout = "compact"
+background_color = "surface_container"
+background_opacity = 0.6
+background_radius = 12.0
+input_radius = 8.0
+input_opacity = 1.0
+center_password_text = true
+show_caps_lock = true
+show_keyboard_layout = false
+show_login_button = false
+show_media = false
+show_media_controls = false
+show_password_reveal = false
+show_session_buttons = false
+show_unlock_hint = false
+show_weather = false
+
+[lockscreen_widgets.widget."lockscreen-login-box@DP-1"]
+type = "login_box"
+output = "DP-1"
+cx = 1436.0
+cy = 2556.0
+box_width = 8.0
+box_height = 8.0
+placement_width = 1440.0
+placement_height = 2560.0
+rotation = 0.0
+
+[lockscreen_widgets.widget."lockscreen-login-box@DP-1".settings]
+layout = "compact"
+background_color = "surface_container"
+background_opacity = 0.0
+background_radius = 12.0
+input_radius = 8.0
+input_opacity = 0.0
+center_password_text = true
+show_caps_lock = false
+show_keyboard_layout = false
+show_login_button = false
+show_media = false
+show_media_controls = false
+show_password_reveal = false
+show_session_buttons = false
+show_unlock_hint = false
+show_weather = false
