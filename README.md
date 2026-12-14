@@ -62,9 +62,16 @@ Start with a symbol to search one thing:
 | `@` | open windows; Enter focuses |
 | `>` | actions: lock, sleep, log out, restart, wallpaper, screenshot, … |
 | `/` | files in `~` (tsukiyo's plocate index) |
-| `!` | the web (Brave Search), or opens a URL |
+| `!` | the web (Brave Search unless you change the engine), or opens a URL |
 | `~` | [Tankobon](https://github.com/Izuulo/tankobon): `~` alone grows the card into yomichi's Tankobon face (Continue · Anime · Manga · Folders · Calendar, the show with its seasons and episodes or volumes; type to search or filter: `tv`, `completed`, `airing`, …); `~frieren`, `~mal …`, `~> …` search as rows; a plain search also lists up to 3 library matches (never the Top Hit) |
 | `?` | asks Lumen |
+| `,` | your shortcuts, all of them |
+
+**Shortcuts** are your own words for websites and commands, set in Settings → Plugins → Spotlight (gear icon):
+`gh` → `https://github.com/search?q=%s` makes `gh noctalia` search GitHub (the Top Hit) and `gh` alone open
+github.com; `dots` → `kitty --directory ~/yoake` runs it. `%s` is what you type after the shortcut, URL-encoded for a
+website and shell-quoted for a command. The same page sets the web search engine. Noctalia keeps them in its
+`settings.toml`, so they're yours, not this repo's.
 
 Noctalia's own launcher is still there for emoji (<kbd>Super</kbd>+<kbd>.</kbd>) and the desktop's keys
 (<kbd>Super</kbd>+<kbd>/</kbd>). Design: [`docs/specs/2026-12-13-spotlight-launcher-design.md`](docs/specs/2026-12-13-spotlight-launcher-design.md).

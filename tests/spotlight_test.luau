@@ -3,6 +3,7 @@
 -- Run: luau tests/spotlight_test.luau  (tests/run.sh runs it when luau is installed)
 local Rank = require("../config/noctalia/plugins/spotlight/rank")
 local Desktop = require("../config/noctalia/plugins/spotlight/desktop")
+local Shortcuts = require("../config/noctalia/plugins/spotlight/shortcuts")
 
 local failures = 0
 local function check(name, cond)
@@ -171,6 +172,38 @@ do
   check("equal names sort by id", same[1].id == "a-term" and same[2].id == "b-term")
   local bom = Desktop.parse("\239\187\191[Desktop Entry]\nType=Application\nName=Bom\n", "Hyprland")
   check("UTF-8 BOM does not drop the app", bom ~= nil and bom.name == "Bom")
+end
+
+-- shortcuts.luau: the user's website and command shortcuts
+do
+  local WEB = { gh = "https://github.com/search?q=%s", Home = "https://example.org/start" }
+  local CMDS = { dots = "kitty --directory ~/yoake", say = "notify-send %s" }
+  local enc = function(s) return (s:gsub(" ", "+")) end
+  local function only(term, prefixed) return Shortcuts.rows(term, WEB, CMDS, enc, prefixed) end
+
+  local a, b = Shortcuts.split("  gh  rust lang ")
+  check("split word and rest", a == "gh" and b == "rust lang")
+
+  local r = only("gh rust lang")
+  check("exact web shortcut with words", #r == 1 and r[1].kind == "web" and r[1].run == "https://github.com/search?q=rust+lang"
+        and r[1].score == 100 and r[1].title == "gh: rust lang")
+  r = only("GH")
+  check("shortcut alone opens the site, any case", #r == 1 and r[1].run == "https://github.com" and r[1].title == "Open gh")
+  r = only("home whatever")
+  check("URL without %s ignores the words", #r == 1 and r[1].run == "https://example.org/start")
+  r = only("dots")
+  check("command shortcut", #r == 1 and r[1].kind == "cmd" and r[1].run == "kitty --directory ~/yoake" and r[1].score == 100)
+  r = only("say it's done; rm -rf ~")
+  check("command words are shell-quoted", #r == 1 and r[1].run == "notify-send 'it'\\''s done; rm -rf ~'")
+  r = only("d")
+  check("half-typed name listed but never the Top Hit", #r == 1 and r[1].id ~= "" and r[1].score < Rank.TOP_MIN)
+  check("half-typed name with words isn't listed", #only("d x") == 0)
+  check("no match in plain search: nothing", #only("firefox") == 0)
+  check("no match under the prefix: a hint row", only("firefox", true)[1].id == "")
+  r = only("", true)
+  check("prefix alone lists all, web then commands", #r == 4 and r[1].title == "Open Home" and r[3].kind == "cmd")
+  check("no settings yet", Shortcuts.rows("", nil, nil, enc, true)[1].id == "")
+  check("ignores empty and odd entries", #Shortcuts.rows("", { x = "", [1] = "y" }, {}, enc, false) == 0)
 end
 
 if failures > 0 then error(failures .. " check(s) failed") end

@@ -1,7 +1,7 @@
 --!nonstrict
 -- Spotlight (yoake's launcher), drawn whole as a layer so it looks like tsukiyo's: the screen dimmed, the card 22% down.
 -- Just the search bar when it opens; typing grows it into sections (Top Hit first) and the preview of the selected row.
--- A symbol first searches one thing: = @ > / ! ~ ?. ↑ ↓ pick a row, Enter runs it, Ctrl+Enter runs its other action,
+-- A symbol first searches one thing: = @ > / ! ~ ? ,. ↑ ↓ pick a row, Enter runs it, Ctrl+Enter runs its other action,
 -- Escape or a click outside closes. Each kind of result is a module next to this one (apps.luau, windows.luau, ...);
 -- rank.luau turns their answers into sections.
 -- Open: `noctalia msg plugin yoake/spotlight:svc all open` (svc.luau).
@@ -11,6 +11,7 @@ local TkP = require("./tkpanel.luau")
 
 -- Display order of the sections.
 local SOURCES = {
+  require("./shortcuts.luau"),
   require("./apps.luau"),
   require("./windows.luau"),
   require("./actions.luau"),
