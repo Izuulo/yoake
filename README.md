@@ -105,7 +105,8 @@ yoake shares a home folder with tsukiyo, so Noctalia is set up not to write anyt
 - no theme templates (no generated GTK, Qt, kdeglobals, terminal or Hyprland colour files). kitty, skwd's picker
   and btop follow Noctalia's palette through yoake's own templates, rendered into `~/.local/state/yoake/`. btop
   (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Esc</kbd>) also gets its own config, `config/noctalia/btop/btop.conf`,
-  so tsukiyo's `~/.config/btop` stays as it is
+  so tsukiyo's `~/.config/btop` stays as it is. `config/noctalia/bin` is first on PATH under yoake, and its `btop`
+  wrapper applies both, so plain `btop` (a terminal, the app list) gets them too
 - no GNOME colour-scheme sync, no setup wizard, no plugin downloads or auto-updates
 - KDE's polkit agent and KWallet stay in charge. Noctalia's encrypted storage keeps its key in
   `~/.local/state/noctalia/storage.key` instead of the Secret Service.
@@ -202,7 +203,8 @@ The full list, with a comment on every key, is in [`config/hypr/desk/binds.lua`]
 yoake/
 ├── config/
 │   ├── noctalia/    config.toml (Noctalia's hand-written config), kitty.conf and btop/ (kitty and btop settings for
-│                    this desktop), templates/ (colour files rendered from Noctalia's palette)
+│                    this desktop), templates/ (colour files rendered from Noctalia's palette), bin/ (first on PATH:
+│                    the btop wrapper)
 │   └── hypr/        hyprland.lua + desk/*.lua (env, monitors, look, input, execs, rules, workspaces, binds),
 │                    local.lua (this machine's monitors, not committed)
 ├── docs/            plans and specs
