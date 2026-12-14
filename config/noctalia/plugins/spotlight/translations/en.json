@@ -1,0 +1,8 @@
+{
+  "web_shortcuts.label": "Website shortcuts",
+  "web_shortcuts.description": "Type the shortcut, then what to search: \"gh noctalia\". Put %s in the URL where the search goes; the shortcut alone opens the site.",
+  "command_shortcuts.label": "Command shortcuts",
+  "command_shortcuts.description": "Type the shortcut and press Enter to run the command. Put %s where the words after the shortcut go (shell-quoted).",
+  "search_engine.label": "Web search engine",
+  "search_engine.description": "Where ! and the Search the web row go. %s is the search."
+}

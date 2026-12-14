@@ -1,8 +1,18 @@
 --!nonstrict
--- ! Web: search the web (Brave Search), or open what was typed when it looks like a URL. Opens in the default browser.
+-- ! Web: search the web, or open what was typed when it looks like a URL. Opens in the default browser.
+-- The engine is the "Web search engine" setting (Settings -> Plugins -> Spotlight), Brave Search unless changed.
 local M = { id = "web", section = "Web", symbol = "!", hint = "Search the web, or enter a URL" }
 
-local ENGINE = "https://search.brave.com/search?q="
+local ENGINE = "https://search.brave.com/search?q=%s"
+
+-- the setting, or Brave if it's empty; an engine without %s gets the search on the end
+local function engine()
+  local e = noctalia.getConfig("search_engine")
+  if type(e) ~= "string" or noctalia.string.trim(e) == "" then e = ENGINE end
+  e = noctalia.string.trim(e)
+  if not e:find("%%s") then e ..= "%s" end
+  return e
+end
 
 -- "github.com", "https://x.y/z", "localhost:3000" -> a URL to open; anything with spaces or without a dot -> nil.
 local function toUrl(text)
@@ -21,10 +31,12 @@ function M.query(term, done)
   if url then
     table.insert(out, { id = url, title = "Open " .. term, subtitle = url, glyph = "external-link" })
   end
+  local e = engine()
+  local q = noctalia.string.urlEncode(term)
   table.insert(out, {
-    id = ENGINE .. noctalia.string.urlEncode(term),
+    id = e:gsub("%%s", function() return q end),
     title = "Search the web for “" .. term .. "”",
-    subtitle = "Brave Search",
+    subtitle = e:match("^%a[%w+.-]*://([^/?#]+)") or e,
     glyph = "world-search",
   })
   done(out)
