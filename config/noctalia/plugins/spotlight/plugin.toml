@@ -3,7 +3,7 @@ name = "Spotlight"
 version = "1.0.0"
 plugin_api = 60
 icon = "search"
-description = "yoake's launcher, looking like tsukiyo's Spotlight: a search bar 22% down a dimmed screen that grows into results and a preview. = @ > / ! ~ ? ,"
+description = "yoake's launcher, looking like tsukiyo's Spotlight: a search bar that unfolds out of the top bar and grows into results and a preview. = @ > / ! ~ ? ,"
 
 # Super / Super+Space: `noctalia msg plugin yoake/spotlight:svc all open` (svc.luau shows the layer and enters
 # Hyprland's "spotlight" submap, which sends Escape / ↑ / ↓ / Ctrl+Enter to the layer: layers get no keys of their own).
@@ -11,7 +11,8 @@ description = "yoake's launcher, looking like tsukiyo's Spotlight: a search bar 
 id = "svc"
 entry = "svc.luau"
 
-# The whole screen while open: the dim backdrop (click = close) and the Spotlight card 22% down, on the focused monitor.
+# The whole screen while open: the dim under the bar (click = close) and the Spotlight card hanging from the bar's edge,
+# on the focused monitor.
 [[layer]]
 id = "search"
 entry = "layer.luau"

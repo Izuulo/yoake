@@ -1,6 +1,6 @@
 --!nonstrict
--- Spotlight (yoake's launcher), drawn whole as a layer so it looks like tsukiyo's: the screen dimmed, the card 22% down.
--- Just the search bar when it opens; typing grows it into sections (Top Hit first) and the preview of the selected row.
+-- Spotlight (yoake's launcher), drawn whole as a layer: a card that unfolds out of the top bar's bottom edge, the way
+-- Noctalia's attached panels do, with the screen under the bar dimmed. Just the search bar when it opens; typing grows it into sections (Top Hit first) and the preview of the selected row.
 -- A symbol first searches one thing: = @ > / ! ~ ? ,. ↑ ↓ pick a row, Enter runs it, Ctrl+Enter runs its other action,
 -- Escape or a click outside closes. Each kind of result is a module next to this one (apps.luau, windows.luau, ...);
 -- rank.luau turns their answers into sections.
@@ -8,6 +8,7 @@
 local Rank = require("./rank.luau")
 local Face = require("./face.luau")
 local TkP = require("./tkpanel.luau")
+local Geom = require("./geom.luau")
 
 -- Display order of the sections.
 local SOURCES = {
@@ -28,8 +29,8 @@ for _, s in SOURCES do
   if s.symbol then SYMBOLS[s.symbol] = s.id end
 end
 
--- The look, from tsukiyo's Spotlight (Panel.qml, SearchBar.qml, ResultList.qml, ResultRow.qml, DefaultPreview.qml)
--- with its settings: textSize 0.94, panelOpacity 0.86, dim 0.3, position "upper" (the card's top 22% down).
+-- The look inside the card, from tsukiyo's Spotlight (Panel.qml, SearchBar.qml, ResultList.qml, ResultRow.qml,
+-- DefaultPreview.qml) with its settings: textSize 0.94, dim 0.3. The card itself is the bar's: see paint.
 local SCALE = 0.94
 local function px(n) return math.floor(n * SCALE + 0.5) end
 local FONT = "Adwaita Sans"   -- the old one's; Noctalia's own is sans-serif (Noto Sans)
@@ -41,6 +42,7 @@ local PREVIEW_W = 380
 local PREVIEW_MIN_H = 240
 local BODY_MAX_H = 440
 local LIST_MARGIN = 8   -- Noctalia's scroll pads its content 8 px top and bottom (tsukiyo's list had 6)
+local RADIUS = 18       -- the card's bottom corners, and the flares where it meets the bar
 
 local text = ""                              -- what's in the search field
 local parsed = { source = nil, term = "" }
@@ -90,12 +92,13 @@ local function wantMap(name, lock)
   pumpSubmap()
 end
 
--- Motion, as tsukiyo's Spotlight moved (SpotlightWindow.qml, Backdrop.qml, Panel.qml): the card fades in and grows from
--- 96% around its top edge (162 ms OutCubic, out in 108), the dim comes in over 81 ms (out in 72), and the card's width
--- and height follow the results and the preview (180 ms OutQuart). Each value is a tween run from onFrameTick, which
--- is only asked for while one is moving: a resting Spotlight costs no frames.
+-- Motion: the card unfolds down out of the bar as Noctalia's attached panels do (200 ms OutCubic; folds back up in
+-- 200 ms InOutQuad), its height growing from the bar's edge with the content fading in as it fills, and the dim coming
+-- in with it. The card's width and height follow the results and the preview (180 ms OutQuart, as tsukiyo's
+-- Spotlight). Each value is a tween run from onFrameTick, which is only asked for while one is moving: a resting
+-- Spotlight costs no frames.
 local function outCubic(t) return 1 - (1 - t) ^ 3 end
-local function outQuad(t) return 1 - (1 - t) ^ 2 end
+local function inOutQuad(t) return t < 0.5 and 2 * t * t or 1 - (-2 * t + 2) ^ 2 / 2 end
 local function outQuart(t) return 1 - (1 - t) ^ 4 end
 
 -- Noctalia's own animation settings ([shell.animation], Settings > Appearance): off makes every tween instant, the
@@ -120,8 +123,8 @@ local function retarget(a, to, ms, ease, now)
   a.ease = ease
 end
 
-local openP = tween(0)                       -- the card: opacity p, scale 0.96 + 0.04 p
-local dimP = tween(0)                        -- the backdrop's dim, times its 30%
+local openP = tween(0)                       -- how far the card has unfolded (its height times p), the dim and the
+                                             -- content's opacity
 local cardW = tween(LIST_W)
 local cardH = tween(BAR_H)
 local closing = false                        -- the close animation is running: the layer hides when it ends
@@ -144,27 +147,24 @@ local function iconPath(name, size)
   return icons[k] or nil
 end
 
--- The keyboard is given back at once; the card shrinks away and the layer hides when that ends (paint). Should frame
+-- The keyboard is given back at once; the card folds back into the bar and the layer hides when that ends (paint). Should frame
 -- ticks stop coming, a sleep a little longer than the animation (at least 0.4 s) hides it anyway; a hidden runtime's
 -- callbacks never fire, so it can't hide a newer one. A new open while this runs is svc's hide + show: a new runtime.
 local function close()
   if closing then return end
   closing = true
   wantMap("reset", true)
-  local wait = string.format("%.2f", math.max(0.4, 0.108 / SPEED + 0.3))
+  local wait = string.format("%.2f", math.max(0.4, 0.2 / SPEED + 0.3))
   noctalia.runAsync({ "sleep", wait }, function() noctalia.layer.hide("search") end)
-  local now = noctalia.nowMs()
-  retarget(openP, 0, 108, outCubic, now)
-  retarget(dimP, 0, 72, outQuad, now)
+  retarget(openP, 0, 200, inOutQuad, noctalia.nowMs())
   paint()
 end
 
--- The card's top: 22% of this monitor's height, in logical px (the layer's own units). noctalia.outputs() gives
--- height and pixelHeight (both after rotation: a portrait monitor here reads 1440x2560); every monitor here is scale 1,
--- so they agree and it can't be seen which one is logical. pixelHeight / scaleFactor is logical whatever height turns
--- out to be, so that comes first; height is the fallback. The layer's output not listed: the focused one (the layer
--- opens there), then the first; no height at all: 200.
-local function topGap()
+-- This monitor's width in logical px (the layer's own units). noctalia.outputs() gives width and pixelWidth (both after
+-- rotation: the portrait monitor here reads 1440 wide); pixelWidth / scaleFactor is logical whatever width turns out
+-- to be, so that comes first. The layer's output not listed: the focused one (the layer opens there), then the first;
+-- nothing at all: 1920.
+local function screenWidth()
   local outs = noctalia.outputs() or {}
   local function find(name)
     if name == nil or name == "" then return nil end
@@ -175,13 +175,19 @@ local function topGap()
   end
   local focused = noctalia.focusedOutputName and noctalia.focusedOutputName() or nil
   local out = find(layer.outputName()) or find(focused) or outs[1]
-  if out == nil then return 200 end
-  local h = (out.pixelHeight and out.scaleFactor and out.scaleFactor > 0) and out.pixelHeight / out.scaleFactor
-            or out.height
-  if h == nil or h <= 0 then return 200 end
-  return math.floor(h * 0.22 + 0.5)
+  if out == nil then return 1920 end
+  local w = (out.pixelWidth and out.scaleFactor and out.scaleFactor > 0) and out.pixelWidth / out.scaleFactor
+            or out.width
+  if w == nil or w <= 0 then return 1920 end
+  return math.floor(w + 0.5)
 end
-local TOP = topGap()   -- once: a layer runtime lives on one output, from show to hide
+-- Once: a layer runtime lives on one output, from show to hide.
+local SCREEN_W = screenWidth()
+local BAR_EDGE = Geom.barBottom(noctalia.getSetting)   -- the card hangs from here (geom.luau)
+-- The card is the bar's glass: its surface colour at the bar's opacity, blurred by the same compositor blur, so the two
+-- read as one piece. Not below 0.33: desk/rules.lua's blur skips pixels at 0.32 alpha or less (to keep the dim sharp).
+local GLASS = string.format("surface/%.2f",
+  math.max(0.33, math.min(1, tonumber(noctalia.getSetting("bar.default.background_opacity")) or 0.45)))
 
 local function failRow(s, err)
   return { id = "", title = s.section .. " couldn't answer", subtitle = tostring(err), glyph = "alert-triangle" }
@@ -511,26 +517,76 @@ render = function()
 end
 
 -- Draws the card at the tweens' current values: only the outer frame changes from frame to frame.
+-- The layer covers the monitor (over the bar), so it draws the dim itself, around the card and only under the bar's
+-- edge: dim | flare | card | flare | dim, with nothing under the card's glass but the screen (dim under it would make it
+-- darker than the bar). The card's top corners are square where it meets the bar and its bottom ones round; the flares
+-- beside its top corners curve it into the bar (Noctalia's concave corners). geom.luau cuts both kinds of corner out
+-- of plain rounded boxes, since a plugin box only has one radius. No outline: the bar has none (border_width 0), and one would
+-- draw a line across the join.
 paint = function()
   local now = noctalia.nowMs()
   local p = valueOf(openP, now)
-  local h = valueOf(cardH, now)
-  local s = 0.96 + 0.04 * p
+  local w = math.floor(valueOf(cardW, now) + 0.5)
+  local fullH = math.floor(valueOf(cardH, now) + 0.5)
+  local h = math.floor(fullH * p + 0.5)   -- unfolded so far
+  local rf = Geom.flareRadius(h, RADIUS)
   -- the dim: 0x4d (0.30). desk/rules.lua's ignore_alpha (0.32) must stay just above it, or the whole screen blurs
-  layer.render(ui.column({ fill = string.format("#000000%02x", math.floor(0x4d * valueOf(dimP, now) + 0.5)),
-                           flexGrow = 1, align = "center", onClick = close }, {
-    ui.box({ height = TOP }),
-    -- scale is around the centre; moving it up by h(1 - s)/2 keeps the top edge (the bar) where it is
-    ui.column({ key = "card", width = math.floor(valueOf(cardW, now) + 0.5), height = math.floor(h + 0.5),
-                radius = 18, fill = "surface/0.86", border = "outline/0.35", borderWidth = 1, clip = true,
-                align = "stretch", opacity = p, scale = s, translateY = -h * (1 - s) / 2,
-                onClick = function() end }, content),
+  local dim = string.format("#000000%02x", math.floor(0x4d * p + 0.5))
+  local cols = Geom.columns(SCREEN_W, w, RADIUS)
+  -- a corner cut (geom.luau): `inside` in the quarter circle, `outside` around it; the row lets the circle be wider
+  -- than the square (a column would squeeze its child to its own width)
+  local function cut(r, g, inside, outside)
+    return ui.column({ width = r, height = r, clip = true, onClick = function() end }, {
+      ui.row({ height = g.size }, {
+        ui.column({ width = g.size, height = g.size, radius = g.radius, fill = inside, border = outside,
+                    borderWidth = g.border, translateX = g.x, translateY = g.y }, {}),
+      }),
+    })
+  end
+  local function flare(side)
+    local kids = {}
+    if rf > 0 then
+      local top = { cut(rf, Geom.flare(rf, side), dim, GLASS) }
+      if rf < RADIUS then
+        table.insert(top, side == "left" and 1 or 2, ui.box({ width = RADIUS - rf, height = rf, fill = dim }))
+      end
+      table.insert(kids, ui.row({ height = rf }, top))
+    end
+    table.insert(kids, ui.box({ flexGrow = 1, fill = dim }))
+    return ui.column({ width = RADIUS, height = h, align = "stretch" }, kids)
+  end
+  -- the card: glass with square top corners (the bar's edge) and round bottom ones, cut the same way so the dim fills
+  -- in behind them; the content goes over it at its full height while the card unfolds (clipped, not squeezed)
+  local glass = {}
+  if h > rf then table.insert(glass, ui.box({ height = h - rf, fill = GLASS })) end
+  if rf > 0 then
+    table.insert(glass, ui.row({ height = rf, align = "stretch" }, {
+      cut(rf, Geom.bottomCorner(rf, "left"), GLASS, dim),
+      ui.box({ flexGrow = 1, fill = GLASS }),
+      cut(rf, Geom.bottomCorner(rf, "right"), GLASS, dim),
+    }))
+  end
+  local card = ui.column({ key = "card", width = w, height = h, clip = true, align = "stretch",
+                           onClick = function() end }, {
+    ui.column({ height = h, align = "stretch" }, glass),
+    ui.column({ height = fullH, align = "stretch", opacity = p, translateY = -h }, content),
+  })
+  layer.render(ui.column({ flexGrow = 1, align = "stretch", onClick = close }, {
+    ui.box({ height = BAR_EDGE }),   -- the bar: not dimmed
+    ui.row({ flexGrow = 1, align = "stretch" }, {
+      ui.box({ width = cols.left, fill = dim }),
+      ui.column({ width = cols.mid, align = "stretch" }, {
+        ui.row({ height = h, align = "stretch" }, { flare("left"), card, flare("right") }),
+        ui.box({ flexGrow = 1, fill = dim }),
+      }),
+      ui.box({ flexGrow = 1, fill = dim }),
+    }),
   }))
-  if closing and not moving(openP, now) and not moving(dimP, now) then
+  if closing and not moving(openP, now) then
     noctalia.layer.hide("search")
     return
   end
-  local anyMoving = moving(openP, now) or moving(dimP, now) or moving(cardW, now) or moving(cardH, now)
+  local anyMoving = moving(openP, now) or moving(cardW, now) or moving(cardH, now)
   if anyMoving ~= ticking then
     ticking = anyMoving
     layer.setNeedsFrameTick(anyMoving)
@@ -694,8 +750,8 @@ function onIpc(event, payload)
   end
 end
 
--- Every show starts a new runtime, so this runs on each open: an empty search, the sources told, just the bar, fading
--- and growing in.
+-- Every show starts a new runtime, so this runs on each open: an empty search, the sources told, just the bar,
+-- unfolding out of the top bar.
 -- The keyboard first: Noctalia doesn't give a shown layer the manifest's keyboard = "exclusive", so without this the
 -- search field shows a caret but every key goes to the focused window.
 pcall(noctalia.layer.configure, "search", { keyboard = "exclusive" })
@@ -705,9 +761,5 @@ for _, s in SOURCES do
     if not ok then answers[s.id] = { failRow(s, err) } end
   end
 end
-do
-  local now = noctalia.nowMs()
-  retarget(openP, 1, 162, outCubic, now)
-  retarget(dimP, 1, 81, outQuad, now)
-end
+retarget(openP, 1, 200, outCubic, noctalia.nowMs())
 render()

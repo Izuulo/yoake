@@ -15,10 +15,12 @@ hl.layer_rule({ match = { namespace = "linux-wallpaperengine" }, no_anim = true 
 hl.window_rule({ match = { class = "^dev\\.noctalia\\.Noctalia$" }, float = true })
 -- kigae's "Switching to ..." overlay: glass over the wallpaper
 hl.layer_rule({ match = { namespace = "kigae-switch" }, blur = true, animation = "fade" })
--- Spotlight (yoake/spotlight): glass under the card. One layer holds the 30% dim and the card; blur skips pixels at
--- 0.32 alpha or less, just above the dim, so the dimmed screen around the card stays sharp (as on tsukiyo), and the
--- card's glass comes in early in its fade instead of popping in halfway. No Hyprland animation: Spotlight fades and
--- grows itself (layer.luau), and Hyprland's slid the whole layer down from above on top of that.
+-- Spotlight (yoake/spotlight): glass under the card, the same Hyprland blur the bar gets (Noctalia asks for the bar's
+-- through ext-background-effect; a plugin layer can't, so it's this rule). One layer holds the 30% dim and the card
+-- (the bar's surface colour at the bar's opacity, 0.40); blur skips pixels at 0.32 alpha or less, just above the dim,
+-- so the dimmed screen stays sharp and the transparent strip over the bar adds nothing. Keep the bar's
+-- background_opacity above 0.32 or the card loses its blur. No Hyprland animation: Spotlight unfolds itself
+-- (layer.luau), and Hyprland's slid the whole layer down from above on top of that.
 hl.layer_rule({ match = { namespace = "^noctalia-plugin:yoake/spotlight:search$" }, blur = true, ignore_alpha = 0.32,
                 no_anim = true })
 
