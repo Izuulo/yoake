@@ -1,6 +1,6 @@
 --!nonstrict
--- Spotlight (yoake's launcher), drawn whole as a layer so it looks like tsukiyo's: the screen dimmed, the card 22% down.
--- Just the search bar when it opens; typing grows it into sections (Top Hit first) and the preview of the selected row.
+-- Spotlight (yoake's launcher), drawn whole as a layer: a card that unfolds out of the top bar's bottom edge, the way
+-- Noctalia's attached panels do, with the screen under the bar dimmed. Just the search bar when it opens; typing grows it into sections (Top Hit first) and the preview of the selected row.
 -- A symbol first searches one thing: = @ > / ! ~ ? ,. ↑ ↓ pick a row, Enter runs it, Ctrl+Enter runs its other action,
 -- Escape or a click outside closes. Each kind of result is a module next to this one (apps.luau, windows.luau, ...);
 -- rank.luau turns their answers into sections.
@@ -8,6 +8,7 @@
 local Rank = require("./rank.luau")
 local Face = require("./face.luau")
 local TkP = require("./tkpanel.luau")
+local Card = require("./card.luau")
 
 -- Display order of the sections.
 local SOURCES = {
@@ -28,8 +29,8 @@ for _, s in SOURCES do
   if s.symbol then SYMBOLS[s.symbol] = s.id end
 end
 
--- The look, from tsukiyo's Spotlight (Panel.qml, SearchBar.qml, ResultList.qml, ResultRow.qml, DefaultPreview.qml)
--- with its settings: textSize 0.94, panelOpacity 0.86, dim 0.3, position "upper" (the card's top 22% down).
+-- The look inside the card, from tsukiyo's Spotlight (Panel.qml, SearchBar.qml, ResultList.qml, ResultRow.qml,
+-- DefaultPreview.qml) with its settings: textSize 0.94, dim 0.3. The card itself is the bar's: see paint.
 local SCALE = 0.94
 local function px(n) return math.floor(n * SCALE + 0.5) end
 local FONT = "Adwaita Sans"   -- the old one's; Noctalia's own is sans-serif (Noto Sans)
@@ -90,40 +91,15 @@ local function wantMap(name, lock)
   pumpSubmap()
 end
 
--- Motion, as tsukiyo's Spotlight moved (SpotlightWindow.qml, Backdrop.qml, Panel.qml): the card fades in and grows from
--- 96% around its top edge (162 ms OutCubic, out in 108), the dim comes in over 81 ms (out in 72), and the card's width
--- and height follow the results and the preview (180 ms OutQuart). Each value is a tween run from onFrameTick, which
--- is only asked for while one is moving: a resting Spotlight costs no frames.
-local function outCubic(t) return 1 - (1 - t) ^ 3 end
-local function outQuad(t) return 1 - (1 - t) ^ 2 end
-local function outQuart(t) return 1 - (1 - t) ^ 4 end
+-- Motion and the card's shape are in card.luau. The tweens run from onFrameTick, which is only asked for while one is
+-- moving: a resting Spotlight costs no frames.
+local moving = Card.moving
+local retarget = Card.retarget
 
--- Noctalia's own animation settings ([shell.animation], Settings > Appearance): off makes every tween instant, the
--- speed divides the times.
-local ANIMATE = noctalia.getSetting("shell.animation.enabled") ~= false
-local SPEED = tonumber(noctalia.getSetting("shell.animation.speed")) or 1
-if SPEED <= 0 then SPEED = 1 end
-
-local function tween(v) return { from = v, to = v, t0 = 0, dur = 0, ease = outCubic } end
-local function valueOf(a, now)
-  if a.dur <= 0 or now >= a.t0 + a.dur then return a.to end
-  return a.from + (a.to - a.from) * a.ease((now - a.t0) / a.dur)
-end
-local function moving(a, now) return a.dur > 0 and now < a.t0 + a.dur end
--- Run a to `to` from wherever it is now (so a new target mid-way turns smoothly).
-local function retarget(a, to, ms, ease, now)
-  if to == a.to and (moving(a, now) or valueOf(a, now) == to) then return end
-  a.from = valueOf(a, now)
-  a.to = to
-  a.t0 = now
-  a.dur = ANIMATE and ms / SPEED or 0
-  a.ease = ease
-end
-
-local openP = tween(0)                       -- the card: opacity p, scale 0.96 + 0.04 p
-local dimP = tween(0)                        -- the backdrop's dim, times its 30%
-local cardW = tween(LIST_W)
-local cardH = tween(BAR_H)
+local openP = Card.tween(0)                  -- how far the card has unfolded (its height times p), the dim and the
+                                             -- content's opacity
+local cardW = Card.tween(LIST_W)
+local cardH = Card.tween(BAR_H)
 local closing = false                        -- the close animation is running: the layer hides when it ends
 local content = {}                           -- the card's children, built by render() for paint() to draw each frame
 local ticking = false                        -- frame ticks are on (only while a tween moves)
@@ -144,44 +120,25 @@ local function iconPath(name, size)
   return icons[k] or nil
 end
 
--- The keyboard is given back at once; the card shrinks away and the layer hides when that ends (paint). Should frame
+-- The keyboard is given back at once; the card folds back into the bar and the layer hides when that ends (paint). Should frame
 -- ticks stop coming, a sleep a little longer than the animation (at least 0.4 s) hides it anyway; a hidden runtime's
 -- callbacks never fire, so it can't hide a newer one. A new open while this runs is svc's hide + show: a new runtime.
+local function hideAll()
+  noctalia.layer.hide("search")
+end
+
 local function close()
   if closing then return end
   closing = true
   wantMap("reset", true)
-  local wait = string.format("%.2f", math.max(0.4, 0.108 / SPEED + 0.3))
-  noctalia.runAsync({ "sleep", wait }, function() noctalia.layer.hide("search") end)
-  local now = noctalia.nowMs()
-  retarget(openP, 0, 108, outCubic, now)
-  retarget(dimP, 0, 72, outQuad, now)
+  local wait = string.format("%.2f", math.max(0.4, 0.2 / Card.SPEED + 0.3))
+  noctalia.runAsync({ "sleep", wait }, function() hideAll() end)
+  retarget(openP, 0, 200, "inOutQuad", noctalia.nowMs())
   paint()
 end
 
--- The card's top: 22% of this monitor's height, in logical px (the layer's own units). noctalia.outputs() gives
--- height and pixelHeight (both after rotation: a portrait monitor here reads 1440x2560); every monitor here is scale 1,
--- so they agree and it can't be seen which one is logical. pixelHeight / scaleFactor is logical whatever height turns
--- out to be, so that comes first; height is the fallback. The layer's output not listed: the focused one (the layer
--- opens there), then the first; no height at all: 200.
-local function topGap()
-  local outs = noctalia.outputs() or {}
-  local function find(name)
-    if name == nil or name == "" then return nil end
-    for _, o in outs do
-      if o.name == name or o.connector == name then return o end
-    end
-    return nil
-  end
-  local focused = noctalia.focusedOutputName and noctalia.focusedOutputName() or nil
-  local out = find(layer.outputName()) or find(focused) or outs[1]
-  if out == nil then return 200 end
-  local h = (out.pixelHeight and out.scaleFactor and out.scaleFactor > 0) and out.pixelHeight / out.scaleFactor
-            or out.height
-  if h == nil or h <= 0 then return 200 end
-  return math.floor(h * 0.22 + 0.5)
-end
-local TOP = topGap()   -- once: a layer runtime lives on one output, from show to hide
+-- Once: a layer runtime lives on one output, from show to hide.
+local SCREEN_W = Card.screenWidth(layer.outputName())
 
 local function failRow(s, err)
   return { id = "", title = s.section .. " couldn't answer", subtitle = tostring(err), glyph = "alert-triangle" }
@@ -431,8 +388,8 @@ local function renderFace()
     Face.view(),
   }
   local now = noctalia.nowMs()
-  retarget(cardW, Face.W, 180, outQuart, now)
-  retarget(cardH, BAR_H + 1 + Face.H, 180, outQuart, now)
+  retarget(cardW, Face.W, 180, "outQuart", now)
+  retarget(cardH, BAR_H + 1 + Face.H, 180, "outQuart", now)
   paint()
   setSubmap()
 end
@@ -505,32 +462,22 @@ render = function()
   end
   content = cardList
   local now = noctalia.nowMs()
-  retarget(cardW, showPreview and LIST_W + PREVIEW_W or LIST_W, 180, outQuart, now)
-  retarget(cardH, targetH, 180, outQuart, now)
+  retarget(cardW, showPreview and LIST_W + PREVIEW_W or LIST_W, 180, "outQuart", now)
+  retarget(cardH, targetH, 180, "outQuart", now)
   paint()
 end
 
--- Draws the card at the tweens' current values: only the outer frame changes from frame to frame.
+-- Draws the card at the tweens' current values: only the outer frame changes from frame to frame. The layer covers the
+-- monitor (over the bar), so it draws the dim itself, under the bar's edge and around the card (card.luau).
 paint = function()
   local now = noctalia.nowMs()
-  local p = valueOf(openP, now)
-  local h = valueOf(cardH, now)
-  local s = 0.96 + 0.04 * p
-  -- the dim: 0x4d (0.30). desk/rules.lua's ignore_alpha (0.32) must stay just above it, or the whole screen blurs
-  layer.render(ui.column({ fill = string.format("#000000%02x", math.floor(0x4d * valueOf(dimP, now) + 0.5)),
-                           flexGrow = 1, align = "center", onClick = close }, {
-    ui.box({ height = TOP }),
-    -- scale is around the centre; moving it up by h(1 - s)/2 keeps the top edge (the bar) where it is
-    ui.column({ key = "card", width = math.floor(valueOf(cardW, now) + 0.5), height = math.floor(h + 0.5),
-                radius = 18, fill = "surface/0.86", border = "outline/0.35", borderWidth = 1, clip = true,
-                align = "stretch", opacity = p, scale = s, translateY = -h * (1 - s) / 2,
-                onClick = function() end }, content),
-  }))
-  if closing and not moving(openP, now) and not moving(dimP, now) then
-    noctalia.layer.hide("search")
+  layer.render(Card.frame({ open = openP, w = cardW, h = cardH, screenW = SCREEN_W, fill = Card.GLASS, dim = true,
+                            content = content, onClose = close }, now))
+  if closing and not moving(openP, now) then
+    hideAll()
     return
   end
-  local anyMoving = moving(openP, now) or moving(dimP, now) or moving(cardW, now) or moving(cardH, now)
+  local anyMoving = moving(openP, now) or moving(cardW, now) or moving(cardH, now)
   if anyMoving ~= ticking then
     ticking = anyMoving
     layer.setNeedsFrameTick(anyMoving)
@@ -694,8 +641,8 @@ function onIpc(event, payload)
   end
 end
 
--- Every show starts a new runtime, so this runs on each open: an empty search, the sources told, just the bar, fading
--- and growing in.
+-- Every show starts a new runtime, so this runs on each open: an empty search, the sources told, just the bar,
+-- unfolding out of the top bar.
 -- The keyboard first: Noctalia doesn't give a shown layer the manifest's keyboard = "exclusive", so without this the
 -- search field shows a caret but every key goes to the focused window.
 pcall(noctalia.layer.configure, "search", { keyboard = "exclusive" })
@@ -705,9 +652,5 @@ for _, s in SOURCES do
     if not ok then answers[s.id] = { failRow(s, err) } end
   end
 end
-do
-  local now = noctalia.nowMs()
-  retarget(openP, 1, 162, outCubic, now)
-  retarget(dimP, 1, 81, outQuad, now)
-end
+retarget(openP, 1, 200, "outCubic", noctalia.nowMs())
 render()

@@ -43,6 +43,8 @@ if command -v luau >/dev/null; then
     out=$(luau "$R/tests/spotlight_test.luau" 2>&1) || bad "tests/spotlight_test.luau: $out"
     # the Tankobon face's logic (tkpanel.luau), on yomichi's fixtures (tests/tankobon_fixtures.luau)
     out=$(luau "$R/tests/tankobon_face_test.luau" 2>&1) || bad "tests/tankobon_face_test.luau: $out"
+    # yoake/glass's bar shape (the blur layer under the bar)
+    out=$(luau "$R/tests/glass_test.luau" 2>&1) || bad "tests/glass_test.luau: $out"
 else
     echo "skip: luau not installed"
 fi

@@ -1,0 +1,23 @@
+id = "yoake/glass"
+name = "Bar glass"
+version = "1.0.0"
+plugin_api = 60
+icon = "blur"
+description = "The top bar's blur, on its own surface under the bar, so the bar, its panels and Spotlight blur the same windows with no seam where they meet."
+
+# Shows the layer on start.
+[[service]]
+id = "svc"
+entry = "svc.luau"
+
+# The bar's shape, almost fully transparent, with Hyprland's blur behind it (desk/rules.lua: drawn before the panels,
+# Spotlight and the bar). Every monitor, no keys, clicks go through.
+[[layer]]
+id = "bar"
+entry = "bar.luau"
+layer = "top"
+anchors = ["top", "left", "right"]
+exclusive_zone = -1
+keyboard = "none"
+click_through = true
+output = "all"

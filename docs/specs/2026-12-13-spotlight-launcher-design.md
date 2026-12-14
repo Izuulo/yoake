@@ -17,13 +17,38 @@ Noctalia's keys list).
 ## How it looks
 
 - **Layer:** `[[layer]]` `search` (`layer.luau`), `layer = "overlay"`, anchored on all four edges, `exclusive_zone = -1`
-  (over the bar too), `keyboard = "exclusive"`, `output = "focused"`. The whole screen is dimmed (30% black; a click
-  on it closes), and the card sits 22% of the monitor's height down, centred, 680 px wide. A Hyprland layer rule
-  (`config/hypr/desk/rules.lua`) blurs what's under the card and fades the layer in. The card is `surface/0.86` with a
-  1 px outline and radius 18.
+  (over the bar too), `keyboard = "exclusive"`, `output = "focused"`.
+- **Grows out of the bar** (2026-12-13, was a floating card 22% down): the card hangs from the top bar's bottom edge
+  (`bar.default.margin_edge` + `thickness`, 34 px here; the bar's surface is taller because its shadow hangs below it),
+  centred on the monitor under the clock, 680 px wide. Its top corners are square where it meets the bar, with
+  concave flares of radius 18 curving it into the bar as Noctalia's attached panels have; its bottom corners are
+  round (18). A plugin box has one radius and no concave corners, so `geom.luau` cuts both kinds of corner out of a
+  plain rounded box (a circle with a thick border, clipped to a square). The card is the bar's glass: `surface` at
+  `bar.default.background_opacity` (0.40 now), blurred by the same Hyprland blur (rules.lua), no outline (the bar has
+  none, and one would draw a line across the join). The screen under the bar is dimmed (30% black; a click on it
+  closes), drawn around the card so nothing darkens its glass; the bar isn't dimmed.
+- **Reads like the bar, no seam, windows showing through:** Hyprland blurs each surface on its own from what is
+  already on screen, so a glass surface drawn after another blurs that one's tint (a dark band along the join: over
+  white, bar 161 and card top 124). So the blur happens first and the tints after it (rules.lua `order`):
+  `yoake/glass` (config/noctalia/plugins/glass) draws the bar's exact shape at alpha 1/255 with Hyprland's blur, under
+  everything; Spotlight's `search` layer (on `top`, order 1) and Noctalia's panels blur next and see the bar's area
+  blurred but untinted; the bar comes last with its own blur off (`compositor_blur = false`) and only its tint.
+  The bar's drop shadow is off (drawn after Spotlight, it fell across the card: 135 against 154) and panels meet the
+  bar edge to edge (`panel_overlap = 0`; a 1 px overlap got both tints). Over white the bar runs 158, 154 into the
+  card's 153, 153 with no step, and windows behind the card show through blurred. (xray also hid the band, but it
+  blurs only the wallpaper, so it was dropped.) With no top bar (disabled, auto-hidden or on another edge) the card
+  hangs from the top of the screen.
+- **Motion:** opening, the card's height grows down from the bar's edge with the content fading in as it fills (the
+  content keeps its size and is clipped, not squeezed), and the flares grow with it; closing folds it back up into the
+  bar. 200 ms OutCubic in and 200 ms InOutQuad out, Noctalia's own attached-panel timings. Width and height follow the
+  results and the preview over 180 ms OutQuart. `shell.animation.enabled = false` makes all of it instant, and
+  `shell.animation.speed` divides the times.
+- **Plugin panel instead?** Rechecked for this change: since plugin API 13/42 a `[[panel]]` can capture keys (`onKey`)
+  and follow its content's height, but its width is still fixed, and the preview and the Tankobon face resize the
+  card's width. So it stays a layer.
 - **Preview pane:** with a row selected the card widens by 380 px for a preview of it (its icon at 96 px and its
   title). The empty bar has none.
-- **Opening:** just the search bar, nothing under it. No pinned apps.
+- **Opening:** just the search bar, unfolding out of the top bar, nothing under it. No pinned apps.
 - **Search bar:** a magnifier glyph (`ui.glyph`), then `ui.input` with `fontSize = 22`, `frameVisible = false`,
   `focus = true`, placeholder `Spotlight Search`. The text is fresh on every open.
 - **Prefix hint:** when the text is only a prefix (`!`, `=`, …), one dim row under the bar says what it does, e.g.
@@ -66,6 +91,8 @@ config/noctalia/plugins/spotlight/
   plugin.toml         -- plugin_api 60 (Noctalia 5.7.0 rejects 61); the [[service]] svc and the [[layer]] search
   svc.luau            -- `open`: shows the layer, enters the spotlight submap
   layer.luau          -- the dim, card, bar, sections, rows, preview, IPC keys; owns query state
+  card.luau           -- the card's shape, tweens and glass colour
+  geom.luau           -- where the card hangs (the bar's edge), the columns, and the corner cuts (flares, round corners)
   rank.luau           -- prefix parsing, merging sources into sections, Top Hit
   desktop.luau  desktop-keys.awk   -- the .desktop parser, and the awk that pre-filters its input
   apps.luau  calc.luau  windows.luau  actions.luau  web.luau  files.luau  tankobon.luau  lumen.luau   -- the sources
@@ -132,7 +159,9 @@ Activated commands are plain `noctalia.runAsync` calls and outlive the layer's r
   run.sh prints `skip: luau not installed`, like it does for luac): checks
   `rank.parse` for every prefix and for plain text, `rank.merge` (5 per section, Top Hit selection and removal, empty
   sections dropped, prefix mode has no Top Hit), and the apps `.desktop` parser on fixture text (NoDisplay, Hidden,
-  OnlyShowIn, earlier directory wins).
+  OnlyShowIn, earlier directory wins), and `geom.luau`: the bar's edge from the settings (and 0 with no top bar),
+  the flares growing with the card, whole-px centred columns, and that each corner cut's circle has its hole of radius
+  r on the right corner and covers its square.
 - By hand: Super and Super+Space open it as just the bar; typing `fire` shows Top Hit + Applications; each prefix
   answers and its Enter does the right thing; ↑ ↓ wrap; hover and click; Escape closes; a second open starts empty;
   `~` alone opens Tankobon's face.

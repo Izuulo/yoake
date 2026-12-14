@@ -4,13 +4,18 @@
 ---- Noctalia ----
 -- Its surfaces animate themselves; Hyprland's layer slide would play on top
 hl.layer_rule({ match = { namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$" }, no_anim = true })
--- One blur source for the bar and its panels (no seam where a panel meets the bar). Hyprland blurs each surface on
--- its own from what is already on screen, and the panel is drawn after the bar on the same Top layer, so without
--- xray its blur pulled the bar's tint down into a dark band at the panel's top edge (measured over white: bar 161,
--- panel top 131 fading back over ~27px; the band grew with blur size: ~10px at size 2, ~50px at 12). With xray both
--- read the same cached wallpaper blur and the colours match exactly (161/161). The cost: this glass shows the
--- wallpaper, not the windows under a panel. Noctalia's shadows were ruled out (toggling them changed nothing).
-hl.layer_rule({ match = { namespace = "^noctalia-(bar-.+|panel|attached-panel)$" }, xray = true })
+-- One blur for the bar, its panels and Spotlight, with the windows in it and no seam where they meet. Hyprland blurs
+-- each surface on its own from what is already on screen, so a glass surface drawn after another blurs that one's
+-- tint: a panel drawn after the bar got a dark band along its top edge (over white: bar 161, panel top 131, the band
+-- as wide as the blur). So the blur comes first, untinted, and the tints after it:
+--   order 2: yoake/glass's bar layer, the bar's exact shape at alpha 1/255, blurred (rule below)
+--   order 1: Noctalia's panels and Spotlight: their blur sees the bar's area blurred but untinted
+--   order 0: the bar itself, compositor_blur off (config.toml), its tint over the glass layer's blur
+-- (A higher order is drawn earlier, under the others on the same layer.) xray would also hide the band, but it blurs
+-- only the wallpaper: windows don't show through the glass.
+hl.layer_rule({ match = { namespace = "^noctalia-plugin:yoake/glass:bar$" }, blur = true, ignore_alpha = 0.002,
+                no_anim = true, order = 2 })
+hl.layer_rule({ match = { namespace = "^noctalia-(panel|attached-panel)$" }, order = 1 })
 -- The wallpaper layers too (tsukiyo's fix for the same "jump"): Hyprland's layer slide moved the whole wallpaper during
 -- a change. wallfx's outline animates itself; a closing video player / scene renderer slid out over the transition
 -- (a ghost of the old picture); and Noctalia's own wallpaper must never slide in.
@@ -22,12 +27,15 @@ hl.layer_rule({ match = { namespace = "linux-wallpaperengine" }, no_anim = true 
 hl.window_rule({ match = { class = "^dev\\.noctalia\\.Noctalia$" }, float = true })
 -- kigae's "Switching to ..." overlay: glass over the wallpaper
 hl.layer_rule({ match = { namespace = "kigae-switch" }, blur = true, animation = "fade" })
--- Spotlight (yoake/spotlight): glass under the card. One layer holds the 30% dim and the card; blur skips pixels at
--- 0.32 alpha or less, just above the dim, so the dimmed screen around the card stays sharp (as on tsukiyo), and the
--- card's glass comes in early in its fade instead of popping in halfway. No Hyprland animation: Spotlight fades and
--- grows itself (layer.luau), and Hyprland's slid the whole layer down from above on top of that.
+-- Spotlight (yoake/spotlight): glass under the card (Noctalia asks for the bar's and panels' blur through
+-- ext-background-effect; a plugin layer can't, so it's this rule). On the top layer at order 1 like the panels (see
+-- above), so its blur sees the bar's area untinted. One layer holds the 30% dim and the card (the bar's surface colour at
+-- the bar's opacity, 0.40); blur skips pixels at 0.32 alpha or less, just above the dim, so the dimmed screen stays
+-- sharp and the transparent strip over the bar adds nothing. Keep the bar's background_opacity above 0.32 or the card
+-- loses its blur. No Hyprland animation: Spotlight unfolds itself (layer.luau), and Hyprland's slid the whole layer
+-- down from above on top of that.
 hl.layer_rule({ match = { namespace = "^noctalia-plugin:yoake/spotlight:search$" }, blur = true, ignore_alpha = 0.32,
-                no_anim = true })
+                no_anim = true, order = 1 })
 
 ---- Look ----
 -- Glass on every window except fullscreen ones; kitty draws its own, and media stays solid

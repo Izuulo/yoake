@@ -15,6 +15,15 @@ position = "top"
 # about two-thirds as much of the background as the bar, so over bright wallpapers there is a faint step where they
 # meet (none at opacity 1).
 background_opacity = 0.45
+# No blur of its own: yoake/glass draws the bar's blur on a surface under it, before the panels and Spotlight, so their
+# blur never sees the bar's tint (desk/rules.lua explains the order). With the bar's own blur on, a panel or Spotlight
+# meeting the bar showed a dark band along the join.
+compositor_blur = false
+# No drop shadow: the bar is drawn after Spotlight (see above), so its shadow fell across the top of Spotlight's card
+# (Noctalia cuts it out only under its own attached panels): over white the card's top edge read 135 against 154.
+shadow = false
+# Panels meet the bar edge to edge: drawn before the bar now, a 1 px overlap got both tints, a dark line along the join.
+panel_overlap = 0
 start = ["workspaces", "active_window"]
 center = ["clock"]
 # yoake/claude:rings = Claude Code's 5 hour + weekly limits (plugins/claude); click for the details
@@ -64,7 +73,7 @@ key_file = "~/.local/state/noctalia/storage.key"
 # spotlight is the launcher, tankobon its ~ panel, keys the /keys list in Noctalia's launcher, claude the bar's rings.
 [plugins]
 auto_update = "none"
-enabled = ["yoake/wallfx", "yoake/spotlight", "yoake/tankobon", "yoake/keys", "yoake/claude"]
+enabled = ["yoake/wallfx", "yoake/glass", "yoake/spotlight", "yoake/tankobon", "yoake/keys", "yoake/claude"]
 
 [[plugins.source]]
 name = "yoake"
