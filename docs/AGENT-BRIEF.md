@@ -36,7 +36,7 @@ Read this whole file before you start, then `~/yoake/README.md`, `config/noctali
      `kigae check yoake`, `kigae plan yoake`, kigae's safe check, then delete the `~/noctalia-desk` link and switch
      back with `kigae switch yoake`. Until then `kigae switch noctalia` is how you get here.
   2. Ask me whether to rename the default branch `master` -> `main`.
-- **Item 4 built 2026-12-13:** Claude usage rings, `plugins/claude` (`yoake/claude:rings` before media; spec in `docs/specs/`). **Next feature:** item 5. **Decided 2026-12-13:** make yoake native to Noctalia, not a copy of tsukiyo:
+- **Item 4 built 2026-12-13:** Claude usage rings, `plugins/claude` (`yoake/claude:rings` before media; spec in `docs/specs/`). **Item 5 dropped 2026-12-13** (see item 5 below). **Next feature:** item 6, but ask first whether it's wanted at all (§6). **Decided 2026-12-13:** make yoake native to Noctalia, not a copy of tsukiyo:
   when Noctalia has a setting for something, use it. Colours come from Noctalia's built-in wallpaper scheme. The
   bar stays on DP-1 (the vertical monitor), so ignore "no bar on DP-1" below.
 - **Watch out:** `~/tsukiyo` has someone's uncommitted picker work (46 files: smart folders, full-res previews, ...).
@@ -190,9 +190,13 @@ include at it).
    Plugin API docs: https://docs.noctalia.dev/noctalia/plugins/development/.
 4. **Claude usage rings** in the bar (5h + weekly): a plugin or script-backed widget. Reuse the data source from
    tsukiyo's `claudeLimits` bar entry (find it under `~/tsukiyo/shell/`).
-5. **Colours from the wallpaper:** decide with me how to turn on Noctalia's wallpaper palette and templates **without
-   writing into tsukiyo's files** (see §4). Then add the apps tsukiyo themes that Noctalia's templates don't cover.
-6. **Linked workspaces + page indicator, Alt+Tab pages, Super+Tab Mission Control:** only after 1–5. Find out first
+5. **Colours from the wallpaper: dropped 2026-12-13, not worth it.** Noctalia uses its wallpaper scheme
+   (`m3-monochrome`), and kitty and skwd's full picker follow it through yoake-owned templates. Other apps (btop,
+   cava, GTK, Luciole, Tankobon, Brave, …) are not themed from yoake. Their colour files are shared with tsukiyo and
+   would need hooks in tsukiyo, Luciole and Tankobon. Known and accepted: skwd-daemon (shared by both desktops) runs
+   `matugen -c ~/.config/matugen/config.toml` on every wallpaper apply, so under yoake it still rewrites tsukiyo's
+   shared colour files from the current wallpaper. Don't pick this up again unless I ask.
+6. **Linked workspaces + page indicator, Alt+Tab pages, Super+Tab Mission Control:** only after 1–4. Find out first
    what Noctalia's window switcher and workspace widget can do, then propose. Don't start a big port unasked.
 7. **Lock screen + greeter:** login box only on the main monitor (DP-3), weather/media like tsukiyo. Noctalia has
    `greeter-sync` and its own greeter. **My real login is tsukiyo's greetd greeter. Don't replace it.**
