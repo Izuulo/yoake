@@ -4,6 +4,13 @@
 ---- Noctalia ----
 -- Its surfaces animate themselves; Hyprland's layer slide would play on top
 hl.layer_rule({ match = { namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$" }, no_anim = true })
+-- One blur source for the bar and its panels (no seam where a panel meets the bar). Hyprland blurs each surface on
+-- its own from what is already on screen, and the panel is drawn after the bar on the same Top layer, so without
+-- xray its blur pulled the bar's tint down into a dark band at the panel's top edge (measured over white: bar 161,
+-- panel top 131 fading back over ~27px; the band grew with blur size: ~10px at size 2, ~50px at 12). With xray both
+-- read the same cached wallpaper blur and the colours match exactly (161/161). The cost: this glass shows the
+-- wallpaper, not the windows under a panel. Noctalia's shadows were ruled out (toggling them changed nothing).
+hl.layer_rule({ match = { namespace = "^noctalia-(bar-.+|panel|attached-panel)$" }, xray = true })
 -- The wallpaper layers too (tsukiyo's fix for the same "jump"): Hyprland's layer slide moved the whole wallpaper during
 -- a change. wallfx's outline animates itself; a closing video player / scene renderer slid out over the transition
 -- (a ghost of the old picture); and Noctalia's own wallpaper must never slide in.
