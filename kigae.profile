@@ -11,4 +11,3 @@ check=out=$(noctalia config validate config/noctalia/config.toml 2>&1); rc=$?; e
 # <path under your home>   <source>
 .config/noctalia   config/noctalia
 .config/hypr       config/hypr
-.local/share/fonts/yoake   fonts
