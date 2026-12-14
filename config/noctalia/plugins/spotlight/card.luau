@@ -118,6 +118,41 @@ function M.frame(o, now)
       cut(rf, Geom.bottomCorner(rf, "right"), fill, dim),
     }))
   end
+  -- The strip the bar sits in (BAR_EDGE tall): dim everywhere but the bar's own shape (Geom.barShape: its body, round
+  -- bottom corners and flared top corners), so the screen beside the bar dims like the rest and the bar stays clear.
+  local function barStrip()
+    local b = Geom.barShape(noctalia.getSetting, o.screenW)
+    if b == nil or b.w <= 0 then return ui.box({ height = M.BAR_EDGE, fill = dim }) end
+    local r = b.r
+    local function side(which)
+      if r <= 0 then return ui.box({ width = 0, height = b.h }) end
+      if not b.flare then return ui.box({ width = r, height = b.h, fill = dim }) end
+      -- the flare: bar in the square except the quarter circle around its outer bottom corner, dim below it
+      return ui.column({ width = r, height = b.h, align = "stretch" }, {
+        cut(r, Geom.cut(r, which == "left" and 0 or r, r), dim, "#00000000"),
+        ui.box({ flexGrow = 1, fill = dim }),
+      })
+    end
+    local body = {}
+    if b.h > r then table.insert(body, ui.box({ height = b.h - r })) end
+    if r > 0 then
+      table.insert(body, ui.row({ height = r, align = "stretch" }, {
+        cut(r, Geom.cut(r, r, 0), "#00000000", dim),
+        ui.box({ flexGrow = 1 }),
+        cut(r, Geom.cut(r, 0, 0), "#00000000", dim),
+      }))
+    end
+    local kids = {}
+    if b.y > 0 then table.insert(kids, ui.box({ height = b.y, fill = dim })) end
+    table.insert(kids, ui.row({ height = b.h, align = "stretch" }, {
+      ui.box({ width = math.max(0, b.x - r), fill = dim }),
+      side("left"),
+      ui.column({ width = b.w, align = "stretch" }, body),
+      side("right"),
+      ui.box({ flexGrow = 1, fill = dim }),
+    }))
+    return ui.column({ height = M.BAR_EDGE, align = "stretch" }, kids)
+  end
   local cardKids = { ui.column({ height = h, align = "stretch" }, glass) }
   if o.content then
     table.insert(cardKids, ui.column({ height = fullH, align = "stretch", opacity = p, translateY = -h }, o.content))
@@ -125,7 +160,7 @@ function M.frame(o, now)
   local card = ui.column({ key = "card", width = w, height = h, clip = true, align = "stretch", onClick = swallow },
                          cardKids)
   return ui.column({ flexGrow = 1, align = "stretch", onClick = o.onClose }, {
-    ui.box({ height = M.BAR_EDGE }),   -- the bar: not dimmed
+    barStrip(),   -- the bar's strip: dimmed beside the bar, never on it
     ui.row({ flexGrow = 1, align = "stretch" }, {
       ui.box({ width = cols.left, fill = dim }),
       ui.column({ width = cols.mid, align = "stretch" }, {

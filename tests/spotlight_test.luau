@@ -219,6 +219,18 @@ do
     ["bar.default.enabled"] = false })) == 0)
   check("auto-hidden bar: the screen's top", Geom.barBottom(getter({ ["bar.default.position"] = "top",
     ["bar.default.auto_hide"] = true })) == 0)
+  -- the bar's shape, which Spotlight dims around (the screen beside the bar dims too)
+  local live = getter({ ["bar.default.position"] = "top", ["bar.default.thickness"] = 34, ["bar.default.margin_ends"] = 100,
+    ["bar.default.margin_edge"] = 0, ["bar.default.radius"] = 11, ["bar.default.concave_edge_corners"] = true })
+  local b = Geom.barShape(live, 2560)
+  check("bar shape: body", b ~= nil and b.x == 100 and b.y == 0 and b.w == 2360 and b.h == 34 and b.r == 11)
+  check("bar shape: flared top corners", b ~= nil and b.flare == true)
+  check("bar shape: vertical monitor", Geom.barShape(live, 1440).w == 1240)
+  check("bar shape: no top bar", Geom.barShape(getter({ ["bar.default.position"] = "bottom" }), 1920) == nil)
+  check("bar shape: no flare below a gap", Geom.barShape(getter({ ["bar.default.position"] = "top",
+    ["bar.default.margin_edge"] = 6, ["bar.default.margin_ends"] = 100, ["bar.default.radius"] = 11 }), 1920).flare == false)
+  check("bar shape: radius at most half the bar", Geom.barShape(getter({ ["bar.default.position"] = "top",
+    ["bar.default.thickness"] = 20, ["bar.default.radius"] = 30 }), 1920).r == 10)
 
   check("flare grows with the card", Geom.flareRadius(0, 18) == 0 and Geom.flareRadius(7.4, 18) == 7
     and Geom.flareRadius(300, 18) == 18)

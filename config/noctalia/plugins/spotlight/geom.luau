@@ -16,6 +16,23 @@ function M.barBottom(get)
   return math.max(0, math.floor(edge + thickness + 0.5))
 end
 
+-- The top bar's shape, as Noctalia draws it (and yoake/glass's shape.luau blurs it): a body `margin_ends` in from each
+-- side and `margin_edge` down, `thickness` tall, bottom corners rounded and, with concave_edge_corners on a bar touching
+-- the screen edge, top corners flared out into it (both `radius`, at most half the thickness). Spotlight dims around
+-- it, so the screen beside the bar dims with the rest. nil: no top bar (same cases as barBottom).
+function M.barShape(get, screenW)
+  if M.barBottom(get) == 0 then return nil end
+  local function setting(key) return get("bar.default." .. key) end
+  local thickness = tonumber(setting("thickness")) or 34
+  local ends = tonumber(setting("margin_ends")) or 0
+  local edge = tonumber(setting("margin_edge")) or 0
+  local r = math.max(0, math.min(tonumber(setting("radius")) or 0, math.floor(thickness / 2)))
+  return {
+    x = ends, y = edge, w = math.max(0, screenW - 2 * ends), h = thickness, r = r,
+    flare = setting("concave_edge_corners") ~= false and edge == 0 and ends >= r,
+  }
+end
+
 -- The flares' radius while the card unfolds: the full radius once the card is that tall, until then its height, so a
 -- card a few px tall doesn't hang 18 px flares beside it.
 function M.flareRadius(visibleH, radius)
