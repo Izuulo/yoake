@@ -50,8 +50,8 @@ screen, window switcher, screenshots and session menu. Nothing from Caelestia or
 
 ### Spotlight as the launcher
 <kbd>Super</kbd> or <kbd>Super</kbd>+<kbd>Space</kbd> opens tsukiyo's Spotlight look, rebuilt as a Noctalia plugin
-([`config/noctalia/plugins/spotlight`](config/noctalia/plugins/spotlight)): just a search bar 22% down a dimmed screen,
-which grows into results as you type (Top Hit, then apps, windows and actions). <kbd>↑</kbd> <kbd>↓</kbd> pick,
+([`config/noctalia/plugins/spotlight`](config/noctalia/plugins/spotlight)): just a search bar that unfolds out of the
+top bar's bottom edge (like Noctalia's own attached panels, in the bar's glass) and grows into results as you type (Top Hit, then apps, windows and actions). <kbd>↑</kbd> <kbd>↓</kbd> pick,
 <kbd>Enter</kbd> runs, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs a row's other action (on a Tankobon show: its face),
 <kbd>Esc</kbd> or a click outside closes.
 Start with a symbol to search one thing:
