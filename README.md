@@ -88,16 +88,15 @@ The same keys as tsukiyo (Caelestia's actions mapped to `noctalia msg …`), the
 and the same see-through windows with a 2px border. Colours are fixed for now: tsukiyo's monochrome scheme.
 
 ### A quiet lock screen
-<kbd>Super</kbd>+<kbd>L</kbd> locks to a terminal-style block clock (`HH:MM:SS`) with the date under it on the main
-screen, and a slim password field that only warns about Caps Lock. The vertical screen keeps its wallpaper and the same
-field near its bottom. The digits are a tiny font of their own, `Yoake Blocks`
-([`tools/make-blocks-font.py`](tools/make-blocks-font.py) builds [`fonts/YoakeBlocks.ttf`](fonts/YoakeBlocks.ttf)),
-linked to `~/.local/share/fonts/yoake`. The layout is in `config.toml` under `[lockscreen_widgets]`.
+<kbd>Super</kbd>+<kbd>L</kbd> locks to the wallpaper, sharp and a little darker, with a bold monospace clock and the
+date under it on the main screen and a slim password field low down that only warns about Caps Lock. The vertical
+screen shows just its wallpaper (Noctalia insists on a login box there too, so it is a small transparent one in the
+corner). The layout is in `config.toml` under `[lockscreen]` and `[lockscreen_widgets]`.
 
 > [!NOTE]
 > Noctalia keeps its own copy of the lock layout in `settings.toml`, and that copy wins. After changing the layout in
 > `config.toml`, delete the `[lockscreen_widgets…]` tables from `~/.local/state/noctalia/settings.toml` and run
-> `noctalia msg config-reload`. A new font needs a Noctalia restart (<kbd>Ctrl</kbd>+<kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd>).
+> `noctalia msg config-reload`.
 
 ### Stays out of the other desktop's way
 yoake shares a home folder with tsukiyo, so Noctalia is set up not to write anything tsukiyo uses
@@ -202,7 +201,6 @@ yoake/
 │   ├── noctalia/    config.toml (Noctalia's hand-written config) and kitty.conf (kitty settings for this desktop)
 │   └── hypr/        hyprland.lua + desk/*.lua (env, monitors, look, input, execs, rules, workspaces, binds),
 │                    local.lua (this machine's monitors, not committed)
-├── fonts/           Yoake Blocks, the lock screen clock's digits (tools/make-blocks-font.py builds it)
 ├── docs/            plans and specs
 ├── tests/run.sh     config validates, Lua compiles, profile links exist, no personal details
 ├── kigae.profile    what kigae links when you switch to yoake
