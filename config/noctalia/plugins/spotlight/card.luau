@@ -1,7 +1,7 @@
 --!nonstrict
 -- Spotlight's card as a shape, shared by its two layers: `search` (layer.luau: the dim, the card's glass and its
--- content) and `glass` (glass.luau: the same shape again, nearly clear, underneath). Each layer gets Hyprland's blur
--- (desk/rules.lua), so what shows through the card is blurred twice: one pass alone looked weaker than the bar's.
+-- content) and `glass` (glass.luau: the same shape again underneath, a dark tint). Each layer gets Hyprland's blur
+-- (desk/rules.lua), so what shows through the card is blurred twice and darkened, and the card reads like the bar.
 -- Both layers draw from the same tweens on the same clock, so they move as one: layer.luau publishes the tweens
 -- (noctalia.state "shape") whenever a target changes, and glass.luau runs them itself frame by frame.
 local Geom = require("./geom.luau")
@@ -69,9 +69,11 @@ M.BAR_EDGE = Geom.barBottom(noctalia.getSetting)   -- the card hangs from here (
 -- desk/rules.lua's blur on `search` skips pixels at 0.32 alpha or less (to keep the dim sharp).
 M.GLASS = string.format("surface/%.2f",
   math.max(0.33, math.min(1, tonumber(noctalia.getSetting("bar.default.background_opacity")) or 0.45)))
--- The `glass` layer's fill: as clear as can be while still over its blur rule's ignore_alpha (0.01), so it adds the
--- blur and next to no colour.
-M.CLEAR = "surface/0.02"
+-- The `glass` layer's fill, under the card: black at 94%. The bar only ever has the wallpaper's dark top strip behind
+-- it, so it reads near black; the card sits over lit windows and, with the bar's glass alone, read as milky grey. Over
+-- this tint it measures like the bar (11-15 grey against the bar's 12 over the same desktop), with a faint blur of
+-- what's behind still showing.
+M.UNDER = "shadow/0.94"
 
 -- The whole layer at time `now`: the bar's strip left alone, then dim | flare | card | flare | dim. The card's top
 -- corners are square where it meets the bar and its bottom ones round; the flares beside its top corners curve it into

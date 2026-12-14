@@ -23,8 +23,8 @@ exclusive_zone = -1
 keyboard = "exclusive"
 output = "focused"
 
-# Under the card: the same card shape again, nearly clear, with its own compositor blur, so what shows through the card
-# is blurred twice (glass.luau). On the top layer, under the search layer; no keys, clicks go through.
+# Under the card: the same card shape again as a dark tint, with its own compositor blur, so the card reads like the bar
+# over lit windows (glass.luau). On the top layer, under the search layer; no keys, clicks go through.
 [[layer]]
 id = "glass"
 entry = "glass.luau"
