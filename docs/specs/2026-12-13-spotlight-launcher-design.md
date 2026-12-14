@@ -27,14 +27,17 @@ Noctalia's keys list).
   `bar.default.background_opacity` (0.40 now), blurred by the same Hyprland blur (rules.lua), no outline (the bar has
   none, and one would draw a line across the join). The screen under the bar is dimmed (30% black; a click on it
   closes), drawn around the card so nothing darkens its glass; the bar isn't dimmed.
-- **Reads like the bar, no seam:** the layer's blur rule has `xray = true`, like the bar's and Noctalia's panels'
-  (rules.lua). Hyprland blurs each surface on its own from what is already on screen, and Spotlight is drawn after
-  the bar, so without xray the card's blur pulled the bar's tint into a dark band along the join (measured over
-  white: bar 161, card top 124). With xray both read the same cached wallpaper blur, and under the same tint they
-  match exactly (161/161 over white; 97,125 against 97,125 on DP-1's wallpaper). The cost, as for the panels: the card
-  shows the wallpaper, not the windows behind it. This replaced an earlier second `glass` layer (a dark tint under
-  the card), which made the card darker than the bar. With no top bar (disabled, auto-hidden or on another edge)
-  the card hangs from the top of the screen.
+- **Reads like the bar, no seam, windows showing through:** Hyprland blurs each surface on its own from what is
+  already on screen, so a glass surface drawn after another blurs that one's tint (a dark band along the join: over
+  white, bar 161 and card top 124). So the blur happens first and the tints after it (rules.lua `order`):
+  `yoake/glass` (config/noctalia/plugins/glass) draws the bar's exact shape at alpha 1/255 with Hyprland's blur, under
+  everything; Spotlight's `search` layer (on `top`, order 1) and Noctalia's panels blur next and see the bar's area
+  blurred but untinted; the bar comes last with its own blur off (`compositor_blur = false`) and only its tint.
+  The bar's drop shadow is off (drawn after Spotlight, it fell across the card: 135 against 154) and panels meet the
+  bar edge to edge (`panel_overlap = 0`; a 1 px overlap got both tints). Over white the bar runs 158, 154 into the
+  card's 153, 153 with no step, and windows behind the card show through blurred. (xray also hid the band, but it
+  blurs only the wallpaper, so it was dropped.) With no top bar (disabled, auto-hidden or on another edge) the card
+  hangs from the top of the screen.
 - **Motion:** opening, the card's height grows down from the bar's edge with the content fading in as it fills (the
   content keeps its size and is clipped, not squeezed), and the flares grow with it; closing folds it back up into the
   bar. 200 ms OutCubic in and 200 ms InOutQuad out, Noctalia's own attached-panel timings. Width and height follow the
