@@ -73,7 +73,7 @@ hl.config({
             border_locked_inactive = inactive,
         },
         groupbar = {
-            font_family       = "JetBrains Mono NF",
+            font_family       = "FiraCode Nerd Font",
             font_size         = 15,
             gradients         = true,
             gradient_rounding = 5,
