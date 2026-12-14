@@ -94,6 +94,14 @@ post_hook = "pkill -USR1 -x kitty || true"
 input_path = "templates/skwd-colors.json"
 output_path = "$XDG_STATE_HOME/yoake/skwd-colors.json"
 
+# btop in Noctalia's colours: Noctalia's own btop template would rewrite the shared ~/.config/btop/btop.conf, so
+# this renders yoake's template into a themes folder only this profile owns. binds.lua starts btop with yoake's own
+# config (noctalia/btop/btop.conf) and --themes-dir on that folder. USR2 makes a running btop reload its theme.
+[theme.templates.user.yoake_btop]
+input_path = "templates/btop.theme"
+output_path = "$XDG_STATE_HOME/yoake/btop/noctalia.theme"
+post_hook = "pkill -USR2 -x btop || true"
+
 # Lock screen: the wallpaper sharp and a little darker, a bold monospace clock (HH:MM) in the upper third of the main
 # screen (DP-3) with the date small and dim under it, and a slim password field low in the middle that only warns
 # about Caps Lock. Noctalia puts a login box on every screen the lock shows on (leaving DP-1 out of [lockscreen]

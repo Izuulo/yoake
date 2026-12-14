@@ -86,7 +86,7 @@ bind("SUPER + ALT + A", exec("kitty --class termfx -e termfx"))   -- terminal an
 bind("SUPER + W", exec(browser))   -- browser
 bind("SUPER + C", exec(editor))   -- editor
 bind("SUPER + E", exec(files))   -- files
-bind("CTRL + SHIFT + Escape", exec("kitty --class sysmon -e btop"))   -- system monitor (btop)
+bind("CTRL + SHIFT + Escape", exec("kitty --class sysmon -e btop -c ~/.config/noctalia/btop/btop.conf --themes-dir ~/.local/state/yoake/btop"))   -- system monitor (btop, yoake's own config and theme)
 bind("CTRL + ALT + V", exec("pwvucontrol"))   -- audio mixer
 
 -- ## Windows
