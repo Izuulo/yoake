@@ -23,6 +23,10 @@ hl.layer_rule({ match = { namespace = "kigae-switch" }, blur = true, animation =
 -- (layer.luau), and Hyprland's slid the whole layer down from above on top of that.
 hl.layer_rule({ match = { namespace = "^noctalia-plugin:yoake/spotlight:search$" }, blur = true, ignore_alpha = 0.32,
                 no_anim = true })
+-- Spotlight's glass layer (glass.luau): the card's shape again under it at 2% alpha, blurred too, so the card blurs
+-- what's already blurred (one pass looked weaker than the bar). ignore_alpha 0.01: blur the card's shape only.
+hl.layer_rule({ match = { namespace = "^noctalia-plugin:yoake/spotlight:glass$" }, blur = true, ignore_alpha = 0.01,
+                no_anim = true })
 
 ---- Look ----
 -- Glass on every window except fullscreen ones; kitty draws its own, and media stays solid

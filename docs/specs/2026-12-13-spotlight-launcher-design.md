@@ -26,7 +26,13 @@ Noctalia's keys list).
   plain rounded box (a circle with a thick border, clipped to a square). The card is the bar's glass: `surface` at
   `bar.default.background_opacity` (0.40 now), blurred by the same Hyprland blur (rules.lua), no outline (the bar has
   none, and one would draw a line across the join). The screen under the bar is dimmed (30% black; a click on it
-  closes), drawn around the card so nothing darkens its glass; the bar isn't dimmed. With no top bar (disabled,
+  closes), drawn around the card so nothing darkens its glass; the bar isn't dimmed.
+- **Blurred twice:** one blur pass under the card looked weaker than the bar's (a plugin layer can't get Noctalia's own
+  blur, and a Hyprland layer rule can't change the blur's strength). So a second layer, `glass` (`glass.luau`, on the
+  `top` layer under `search`), draws the same card shape at 2% alpha with its own blur rule (`ignore_alpha = 0.01`),
+  and the search layer's blur works on what that one already blurred. Both draw from the same tweens on the same
+  clock: layer.luau publishes them (`noctalia.state` "shape") whenever a target changes and glass.luau runs them
+  itself, so the two move as one. svc.luau shows both; the close hides both. With no top bar (disabled,
   auto-hidden or on another edge) the card hangs from the top of the screen.
 - **Motion:** opening, the card's height grows down from the bar's edge with the content fading in as it fills (the
   content keeps its size and is clipped, not squeezed), and the flares grow with it; closing folds it back up into the
@@ -79,8 +85,10 @@ Noctalia's keys list).
 ```
 config/noctalia/plugins/spotlight/
   plugin.toml         -- plugin_api 60 (Noctalia 5.7.0 rejects 61); the [[service]] svc and the [[layer]] search
-  svc.luau            -- `open`: shows the layer, enters the spotlight submap
+  svc.luau            -- `open`: shows the layers, enters the spotlight submap
   layer.luau          -- the dim, card, bar, sections, rows, preview, IPC keys; owns query state
+  card.luau           -- the card's shape, tweens and glass colour, shared by the search and glass layers
+  glass.luau          -- the glass layer: the card's shape again under it, for a second blur pass
   geom.luau           -- where the card hangs (the bar's edge), the columns, and the corner cuts (flares, round corners)
   rank.luau           -- prefix parsing, merging sources into sections, Top Hit
   desktop.luau  desktop-keys.awk   -- the .desktop parser, and the awk that pre-filters its input
