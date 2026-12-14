@@ -198,7 +198,8 @@ include at it).
    shared colour files from the current wallpaper. Don't pick this up again unless I ask.
 6. **Linked workspaces + page indicator, Alt+Tab pages, Super+Tab Mission Control:** only after 1–4. Find out first
    what Noctalia's window switcher and workspace widget can do, then propose. Don't start a big port unasked.
-7. **Lock screen + greeter:** login box only on the main monitor (DP-3), weather/media like tsukiyo. Noctalia has
+7. **Lock screen built 2026-12-13** (block clock + date on DP-3, slim password fields, wallpaper on both; README "A quiet lock screen"). Greeter still as below.
+   **Lock screen + greeter (original ask):** login box only on the main monitor (DP-3), weather/media like tsukiyo. Noctalia has
    `greeter-sync` and its own greeter. **My real login is tsukiyo's greetd greeter. Don't replace it.**
 
 ## 4. Hard rules
