@@ -84,7 +84,7 @@ Noctalia's keys list).
 
 ```
 config/noctalia/plugins/spotlight/
-  plugin.toml         -- plugin_api 60 (Noctalia 5.7.0 rejects 61); the [[service]] svc and the [[layer]] search
+  plugin.toml         -- plugin_api 60 (Noctalia 5.7.0 rejects 61); the [[service]] svc and the [[layer]]s search and glass
   svc.luau            -- `open`: shows the layers, enters the spotlight submap
   layer.luau          -- the dim, card, bar, sections, rows, preview, IPC keys; owns query state
   card.luau           -- the card's shape, tweens and glass colour, shared by the search and glass layers
