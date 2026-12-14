@@ -16,7 +16,8 @@ entry = "svc.luau"
 [[layer]]
 id = "search"
 entry = "layer.luau"
-layer = "overlay"
+# top, not overlay: drawn before the bar (desk/rules.lua order), so the card's blur never sees the bar's tint
+layer = "top"
 anchors = ["top", "bottom", "left", "right"]
 # over the bar too: with the bar's exclusive zone the layer started under it and the card sat 34 px too low
 exclusive_zone = -1
