@@ -695,6 +695,9 @@ end
 
 -- Every show starts a new runtime, so this runs on each open: an empty search, the sources told, just the bar, fading
 -- and growing in.
+-- The keyboard first: Noctalia doesn't give a shown layer the manifest's keyboard = "exclusive", so without this the
+-- search field shows a caret but every key goes to the focused window.
+pcall(noctalia.layer.configure, "search", { keyboard = "exclusive" })
 for _, s in SOURCES do
   if s.open then
     local ok, err = pcall(s.open)
