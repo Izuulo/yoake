@@ -23,18 +23,6 @@ exclusive_zone = -1
 keyboard = "exclusive"
 output = "focused"
 
-# Under the card: the same card shape again as a dark tint, with its own compositor blur, so the card reads like the bar
-# over lit windows (glass.luau). On the top layer, under the search layer; no keys, clicks go through.
-[[layer]]
-id = "glass"
-entry = "glass.luau"
-layer = "top"
-anchors = ["top", "bottom", "left", "right"]
-exclusive_zone = -1
-keyboard = "none"
-click_through = true
-output = "focused"
-
 # Settings -> Plugins -> Spotlight. Shortcuts: the first word typed, then what follows it ("gh noctalia").
 # A URL or command may hold %s: what's typed after the shortcut goes there (URL-encoded for a website,
 # shell-quoted for a command). Without %s the words after it are ignored.

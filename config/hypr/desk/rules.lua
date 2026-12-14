@@ -22,18 +22,16 @@ hl.layer_rule({ match = { namespace = "linux-wallpaperengine" }, no_anim = true 
 hl.window_rule({ match = { class = "^dev\\.noctalia\\.Noctalia$" }, float = true })
 -- kigae's "Switching to ..." overlay: glass over the wallpaper
 hl.layer_rule({ match = { namespace = "kigae-switch" }, blur = true, animation = "fade" })
--- Spotlight (yoake/spotlight): glass under the card, the same Hyprland blur the bar gets (Noctalia asks for the bar's
--- through ext-background-effect; a plugin layer can't, so it's this rule). One layer holds the 30% dim and the card
--- (the bar's surface colour at the bar's opacity, 0.40); blur skips pixels at 0.32 alpha or less, just above the dim,
--- so the dimmed screen stays sharp and the transparent strip over the bar adds nothing. Keep the bar's
--- background_opacity above 0.32 or the card loses its blur. No Hyprland animation: Spotlight unfolds itself
--- (layer.luau), and Hyprland's slid the whole layer down from above on top of that.
-hl.layer_rule({ match = { namespace = "^noctalia-plugin:yoake/spotlight:search$" }, blur = true, ignore_alpha = 0.32,
-                no_anim = true })
--- Spotlight's glass layer (glass.luau): the card's shape again under it as a dark tint, blurred too, so the card reads
--- like the bar (dark glass) over lit windows. ignore_alpha 0.01: blur the card's shape only.
-hl.layer_rule({ match = { namespace = "^noctalia-plugin:yoake/spotlight:glass$" }, blur = true, ignore_alpha = 0.01,
-                no_anim = true })
+-- Spotlight (yoake/spotlight): glass under the card, the bar's own blur (Noctalia asks for the bar's through
+-- ext-background-effect; a plugin layer can't, so it's this rule). xray as on the bar and panels above: the card reads
+-- the same cached wallpaper blur as the bar, and Spotlight is drawn after the bar, so without it the card's blur would
+-- pull the bar's tint into a band along the join. One layer holds the 30% dim and the card (the bar's surface colour at
+-- the bar's opacity, 0.40); blur skips pixels at 0.32 alpha or less, just above the dim, so the dimmed screen stays
+-- sharp and the transparent strip over the bar adds nothing. Keep the bar's background_opacity above 0.32 or the card
+-- loses its blur. No Hyprland animation: Spotlight unfolds itself (layer.luau), and Hyprland's slid the whole layer
+-- down from above on top of that.
+hl.layer_rule({ match = { namespace = "^noctalia-plugin:yoake/spotlight:search$" }, blur = true, xray = true,
+                ignore_alpha = 0.32, no_anim = true })
 
 ---- Look ----
 -- Glass on every window except fullscreen ones; kitty draws its own, and media stays solid

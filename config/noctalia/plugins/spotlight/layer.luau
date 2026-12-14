@@ -91,15 +91,10 @@ local function wantMap(name, lock)
   pumpSubmap()
 end
 
--- Motion and the card's shape are in card.luau, shared with the `glass` layer under this one (glass.luau), which draws
--- the same card again so what's behind it is blurred twice. The tweens run from onFrameTick, which is only asked for
--- while one is moving: a resting Spotlight costs no frames. Whenever a target changes they're published (noctalia.state
--- "shape") for the glass layer to run too.
+-- Motion and the card's shape are in card.luau. The tweens run from onFrameTick, which is only asked for while one is
+-- moving: a resting Spotlight costs no frames.
 local moving = Card.moving
-local shapeDirty = true
-local function retarget(a, to, ms, ease, now)
-  if Card.retarget(a, to, ms, ease, now) then shapeDirty = true end
-end
+local retarget = Card.retarget
 
 local openP = Card.tween(0)                  -- how far the card has unfolded (its height times p), the dim and the
                                              -- content's opacity
@@ -128,9 +123,7 @@ end
 -- The keyboard is given back at once; the card folds back into the bar and the layer hides when that ends (paint). Should frame
 -- ticks stop coming, a sleep a little longer than the animation (at least 0.4 s) hides it anyway; a hidden runtime's
 -- callbacks never fire, so it can't hide a newer one. A new open while this runs is svc's hide + show: a new runtime.
--- Both layers go when the card has folded away.
 local function hideAll()
-  noctalia.layer.hide("glass")
   noctalia.layer.hide("search")
 end
 
@@ -478,10 +471,6 @@ end
 -- monitor (over the bar), so it draws the dim itself, under the bar's edge and around the card (card.luau).
 paint = function()
   local now = noctalia.nowMs()
-  if shapeDirty then
-    shapeDirty = false
-    noctalia.state.set("shape", { open = openP, w = cardW, h = cardH })
-  end
   layer.render(Card.frame({ open = openP, w = cardW, h = cardH, screenW = SCREEN_W, fill = Card.GLASS, dim = true,
                             content = content, onClose = close }, now))
   if closing and not moving(openP, now) then
