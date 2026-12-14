@@ -1,0 +1,55 @@
+--!nonstrict
+-- Where Spotlight's card sits and how its flares are cut, as plain numbers (no Noctalia calls), so tests/spotlight_test.luau
+-- can check them. layer.luau draws from these.
+local M = {}
+
+-- The card's top: the top bar's bottom edge, in logical px from the top of the monitor. `get` reads a Noctalia setting
+-- (noctalia.getSetting). The bar's surface is taller than the bar (its shadow hangs below it), so the edge comes from
+-- the settings, not from the surface: margin_edge (its distance from the screen edge) plus thickness. No top bar
+-- (disabled, auto-hidden or on another edge): 0, the card hangs from the top of the screen.
+function M.barBottom(get)
+  local function setting(key) return get("bar.default." .. key) end
+  if setting("enabled") == false or setting("position") ~= "top" then return 0 end
+  if setting("auto_hide") == true or setting("smart_auto_hide") == true then return 0 end
+  local thickness = tonumber(setting("thickness")) or 34   -- Noctalia's default (Style::barThicknessDefault)
+  local edge = tonumber(setting("margin_edge")) or 0
+  return math.max(0, math.floor(edge + thickness + 0.5))
+end
+
+-- The flares' radius while the card unfolds: the full radius once the card is that tall, until then its height, so a
+-- card a few px tall doesn't hang 18 px flares beside it.
+function M.flareRadius(visibleH, radius)
+  return math.max(0, math.min(radius, math.floor(visibleH + 0.5)))
+end
+
+-- The layer's columns: dim | flare | card | flare | dim. All whole px (a half px between two dim boxes shows as a
+-- line), with the left one taking the odd px. The middle column is the card plus a flare's room each side.
+function M.columns(screenW, cardW, radius)
+  local mid = math.floor(cardW + 0.5) + 2 * radius
+  local left = math.max(0, math.floor((screenW - mid) / 2))
+  return { left = left, mid = mid, right = math.max(0, screenW - mid - left) }
+end
+
+-- A corner cut: a square r x r holding a quarter circle of radius r around one of its corners (cx, cy: 0 or r) in one
+-- colour and the rest of the square in another. Drawn with Noctalia's plain rounded box, since a plugin box has one
+-- radius and no concave corners: a circle 4r across with an r-wide border, its fill the quarter circle's colour and
+-- its border the rest's. The border's inner edge is a circle of radius r (the box's radius minus the border width),
+-- and the whole square is within r * sqrt(2) < 2r of the centre, so clipped to the square it is exactly the cut.
+-- Returns the circle's size, radius and border width and its offset from the square's top-left.
+function M.cut(r, cx, cy)
+  return { size = 4 * r, radius = 2 * r, border = r, x = cx - 2 * r, y = cy - 2 * r }
+end
+
+-- A flare beside the card's top corner (side "left" or "right"): glass in the square except the quarter circle around
+-- its outer bottom corner, which is dimmed like the screen. That curves the card's side into the bar.
+function M.flare(r, side)
+  return M.cut(r, side == "left" and 0 or r, r)
+end
+
+-- The card's rounded bottom corner (side "left" or "right"): glass in the quarter circle around the square's inner top
+-- corner, dimmed outside it.
+function M.bottomCorner(r, side)
+  return M.cut(r, side == "left" and r or 0, 0)
+end
+
+return M

@@ -4,6 +4,7 @@
 local Rank = require("../config/noctalia/plugins/spotlight/rank")
 local Desktop = require("../config/noctalia/plugins/spotlight/desktop")
 local Shortcuts = require("../config/noctalia/plugins/spotlight/shortcuts")
+local Geom = require("../config/noctalia/plugins/spotlight/geom")
 
 local failures = 0
 local function check(name, cond)
@@ -204,6 +205,46 @@ do
   check("prefix alone lists all, web then commands", #r == 4 and r[1].title == "Open Home" and r[3].kind == "cmd")
   check("no settings yet", Shortcuts.rows("", nil, nil, enc, true)[1].id == "")
   check("ignores empty and odd entries", #Shortcuts.rows("", { x = "", [1] = "y" }, {}, enc, false) == 0)
+end
+
+-- geom.luau: the card hangs from the bar's bottom edge, and its flares
+do
+  local function getter(t) return function(key) return t[key] end end
+  check("bar edge from thickness and margin", Geom.barBottom(getter({ ["bar.default.position"] = "top",
+    ["bar.default.thickness"] = 34, ["bar.default.margin_edge"] = 6 })) == 40)
+  check("bar edge: Noctalia's default thickness", Geom.barBottom(getter({ ["bar.default.position"] = "top" })) == 34)
+  check("no top bar: the screen's top", Geom.barBottom(getter({ ["bar.default.position"] = "bottom",
+    ["bar.default.thickness"] = 34 })) == 0)
+  check("disabled bar: the screen's top", Geom.barBottom(getter({ ["bar.default.position"] = "top",
+    ["bar.default.enabled"] = false })) == 0)
+  check("auto-hidden bar: the screen's top", Geom.barBottom(getter({ ["bar.default.position"] = "top",
+    ["bar.default.auto_hide"] = true })) == 0)
+
+  check("flare grows with the card", Geom.flareRadius(0, 18) == 0 and Geom.flareRadius(7.4, 18) == 7
+    and Geom.flareRadius(300, 18) == 18)
+
+  local c = Geom.columns(2560, 680, 18)
+  check("columns fill the screen, centred", c.mid == 716 and c.left == 922 and c.left + c.mid + c.right == 2560)
+  c = Geom.columns(1440, 1060.6, 18)
+  check("columns are whole px, odd px on the left", c.mid == 1097 and c.left == 171 and c.right == 172)
+  check("a card wider than the screen", Geom.columns(800, 1100, 18).left == 0)
+
+  -- the flare's circle: the hole (border's inner edge, radius - border) has radius r and its centre on the square's
+  -- outer bottom corner; the square's far corner is inside the outer edge
+  for _, side in { "left", "right" } do
+    local r = 18
+    local f = Geom.flare(r, side)
+    local cx, cy = f.x + f.size / 2, f.y + f.size / 2
+    check(side .. " flare hole radius", f.radius - f.border == r and f.size == 2 * f.radius)
+    check(side .. " flare hole centre", cy == r and cx == (side == "left" and 0 or r))
+    local fx = side == "left" and r or 0
+    check(side .. " flare covers the square", math.sqrt((fx - cx) ^ 2 + (0 - cy) ^ 2) < f.radius)
+    -- the card's bottom corner: the glass quarter circle around the square's inner top corner
+    local b = Geom.bottomCorner(r, side)
+    local bx, by = b.x + b.size / 2, b.y + b.size / 2
+    check(side .. " bottom corner centre", by == 0 and bx == (side == "left" and r or 0))
+    check(side .. " bottom corner radius", b.radius - b.border == r)
+  end
 end
 
 if failures > 0 then error(failures .. " check(s) failed") end
