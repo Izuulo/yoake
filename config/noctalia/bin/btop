@@ -1,0 +1,4 @@
+#!/bin/sh
+# yoake's btop: hypr/desk/env.lua puts this folder first on PATH for this Hyprland only, so plain `btop` (a terminal,
+# the app list, Ctrl+Shift+Esc) gets yoake's config and Noctalia-coloured theme. tsukiyo's ~/.config/btop is untouched.
+exec /usr/bin/btop -c "$HOME/.config/noctalia/btop/btop.conf" --themes-dir "${XDG_STATE_HOME:-$HOME/.local/state}/yoake/btop" "$@"

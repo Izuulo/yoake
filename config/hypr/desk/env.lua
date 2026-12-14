@@ -17,5 +17,12 @@ hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 
 hl.env("_JAVA_AWT_WM_NONREPARENTING", "1")
 
+-- yoake's own commands come first (noctalia/bin: btop with yoake's config and theme), for this Hyprland only
+local yoake_bin = os.getenv("HOME") .. "/.config/noctalia/bin"
+local path = os.getenv("PATH") or "/usr/local/bin:/usr/bin"
+if not (":" .. path .. ":"):find(":" .. yoake_bin .. ":", 1, true) then   -- a config reload doesn't add it twice
+    hl.env("PATH", yoake_bin .. ":" .. path)
+end
+
 -- kitty's shared kitty.conf includes ${CAELESTIA_KITTY}: this desktop's snippet (new kitties tile, see the file)
 hl.env("CAELESTIA_KITTY", os.getenv("HOME") .. "/.config/noctalia/kitty.conf")

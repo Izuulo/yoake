@@ -95,8 +95,9 @@ input_path = "templates/skwd-colors.json"
 output_path = "$XDG_STATE_HOME/yoake/skwd-colors.json"
 
 # btop in Noctalia's colours: Noctalia's own btop template would rewrite the shared ~/.config/btop/btop.conf, so
-# this renders yoake's template into a themes folder only this profile owns. binds.lua starts btop with yoake's own
-# config (noctalia/btop/btop.conf) and --themes-dir on that folder. USR2 makes a running btop reload its theme.
+# this renders yoake's template into a themes folder only this profile owns. noctalia/bin/btop (first on PATH here)
+# runs btop with yoake's own config (noctalia/btop/btop.conf) and --themes-dir on that folder. USR2 makes a running
+# btop reload its theme.
 [theme.templates.user.yoake_btop]
 input_path = "templates/btop.theme"
 output_path = "$XDG_STATE_HOME/yoake/btop/noctalia.theme"
