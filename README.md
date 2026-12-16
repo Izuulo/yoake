@@ -54,6 +54,8 @@ screen, window switcher, screenshots and session menu. Nothing from Caelestia or
 top bar's bottom edge (like Noctalia's own attached panels, in the bar's glass) and grows into results as you type (Top Hit, then apps, windows and actions). <kbd>↑</kbd> <kbd>↓</kbd> pick,
 <kbd>Enter</kbd> runs, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs a row's other action (on a Tankobon show: its face),
 <kbd>Esc</kbd> or a click outside closes.
+Over a fullscreen window (a video, a game) Super works too, like KDE's: the window drops to maximised so the bar and
+Spotlight show, and goes back to fullscreen when Spotlight closes (unless you opened or picked another window beside it).
 Start with a symbol to search one thing:
 
 | Type | Searches |
