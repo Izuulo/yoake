@@ -7,6 +7,7 @@
 #include "core/ui_phase.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
+#include "notification/notifications.h"
 #include "render/codecs/thumbnail_service.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
@@ -19,11 +20,13 @@
 #include "shell/wallpaper/panel/wallpaper_tile.h"
 #include "shell/wallpaper/wallpaper_paths.h"
 #include "shell/wayland/layer_shell.h"
+#include "system/process.h"
 #include "theme/builtin_palettes.h"
 #include "theme/community_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/theme_service.h"
 #include "ui/builders.h"
+#include "ui/controls/context_menu_popup.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "util/file_utils.h"
@@ -32,6 +35,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <random>
@@ -55,6 +60,23 @@ namespace {
   }
 
   constexpr Logger kLog("wp-panel");
+
+  // Single-quote a path for /bin/sh: the trash command is a shell string with the path appended.
+  std::string shellQuote(std::string_view value) {
+    std::string out = "'";
+    for (const char c : value) {
+      if (c == '\'') {
+        out += "'\\''";
+      } else {
+        out += c;
+      }
+    }
+    out += '\'';
+    return out;
+  }
+
+  constexpr std::int32_t kEntryMenuOpenFolder = 1;
+  constexpr std::int32_t kEntryMenuTrash = 2;
   constexpr auto kFilterDebounceInterval = std::chrono::milliseconds(120);
   constexpr float kMinTileWidth = 180.0F;
   constexpr float kMonitorSelectMinWidth = 136.0F;
@@ -236,6 +258,7 @@ class WallpaperGridAdapter : public VirtualGridAdapter {
 public:
   using ActivateCallback = std::function<void(const WallpaperEntry&)>;
   using StarCallback = std::function<void(const WallpaperEntry&)>;
+  using SecondaryCallback = std::function<void(std::size_t index, float anchorX, float anchorY)>;
 
   explicit WallpaperGridAdapter(float scale) : m_scale(scale) {}
 
@@ -253,6 +276,7 @@ public:
   }
   void setOnActivate(ActivateCallback callback) { m_onActivate = std::move(callback); }
   void setOnStarToggle(StarCallback callback) { m_onStarToggle = std::move(callback); }
+  void setOnSecondaryActivate(SecondaryCallback callback) { m_onSecondaryActivate = std::move(callback); }
   void setShowNames(bool showNames) {
     if (m_showNames == showNames) {
       return;
@@ -374,6 +398,13 @@ public:
     m_onActivate((*m_entries)[index]);
   }
 
+  void onSecondaryActivate(std::size_t index, float anchorX, float anchorY) override {
+    if (!m_onSecondaryActivate || m_entries == nullptr || index >= m_entries->size()) {
+      return;
+    }
+    m_onSecondaryActivate(index, anchorX, anchorY);
+  }
+
 private:
   float m_scale;
   const std::vector<WallpaperEntry>* m_entries = nullptr;
@@ -386,6 +417,7 @@ private:
   std::vector<WallpaperTile*> m_pool;
   ActivateCallback m_onActivate;
   StarCallback m_onStarToggle;
+  SecondaryCallback m_onSecondaryActivate;
 };
 
 WallpaperPanel::WallpaperPanel(
@@ -539,6 +571,22 @@ void WallpaperPanel::create() {
                 PanelManager::instance().refresh();
               },
           .configure = [scale](Select& select) { select.setMinWidth(kMonitorSelectMinWidth * scale); },
+      })
+  );
+
+  toolbar->addChild(
+      ui::button({
+          .out = &m_openFolderButton,
+          .glyph = "folder-open",
+          .glyphSize = Style::fontSizeBody * scale,
+          .variant = ButtonVariant::Default,
+          .tooltip = i18n::tr("wallpaper.panel.open-folder"),
+          .minWidth = Style::controlHeightSm * scale,
+          .minHeight = Style::controlHeightSm * scale,
+          .padding = Style::spaceXs * scale,
+          .styleRadius = Style::radiusMd,
+          .styleRadiusScale = scale,
+          .onClick = [this] { openFolder(activeDirectoryForSelection()); },
       })
   );
 
@@ -792,6 +840,9 @@ void WallpaperPanel::create() {
       toggleFavoriteForPath(entry.absPath.string());
     }
   });
+  m_adapter->setOnSecondaryActivate([this](std::size_t index, float anchorX, float anchorY) {
+    openEntryMenu(index, anchorX, anchorY);
+  });
 
   root->addChild(
       ui::virtualGridView({
@@ -994,6 +1045,8 @@ void WallpaperPanel::syncFillModeControl() {
 }
 
 void WallpaperPanel::onClose() {
+  closeEntryMenu();
+  m_pendingSelectionIndex.reset();
   m_filterDebounceTimer.stop();
   m_pendingFilterQuery.clear();
   m_filterQuery.clear();
@@ -1021,6 +1074,7 @@ void WallpaperPanel::onClose() {
   m_flattenLabel = nullptr;
   m_sortButton = nullptr;
   m_refreshButton = nullptr;
+  m_openFolderButton = nullptr;
   m_colorButton = nullptr;
   m_closeButton = nullptr;
   m_themeModeSegmented = nullptr;
@@ -1508,6 +1562,13 @@ void WallpaperPanel::onScanComplete() {
 
   applyFilter();
   rebindGrid();
+  if (!m_scanPending && m_pendingSelectionIndex.has_value()) {
+    const std::size_t wanted = *m_pendingSelectionIndex;
+    m_pendingSelectionIndex.reset();
+    if (!m_visibleEntries.empty()) {
+      selectVisibleIndex(std::min(wanted, m_visibleEntries.size() - 1));
+    }
+  }
   syncBrowseChrome();
   syncLoadingState();
   m_dirty = true;
@@ -1614,6 +1675,147 @@ void WallpaperPanel::toggleFavoriteForPath(const std::string& path) {
   PanelManager::instance().refresh();
 }
 
+void WallpaperPanel::openFolder(const std::filesystem::path& dir) {
+  if (dir.empty()) {
+    return;
+  }
+  if (!process::runAsync({"xdg-open", dir.c_str()})) {
+    kLog.warn("failed to open wallpaper folder {}", dir.string());
+    return;
+  }
+  PanelManager::instance().close();
+}
+
+void WallpaperPanel::trashEntry(const WallpaperEntry& entry) {
+  if (entry.isDir || m_config == nullptr) {
+    return;
+  }
+
+  // Copy first: the refresh below replaces m_visibleEntries, which `entry` may point into.
+  const std::string path = entry.absPath.string();
+  const std::string name = entry.absPath.filename().string();
+  // NOCTALIA_WALLPAPER_TRASH_COMMAND (a shell command, given the path as its last word) replaces `gio trash`, for
+  // wallpaper folders whose entries stand for other files. On failure its stderr becomes the notification's text.
+  const char* custom = std::getenv("NOCTALIA_WALLPAPER_TRASH_COMMAND");
+  const std::string base = custom != nullptr && *custom != '\0' ? std::string(custom) : std::string("gio trash");
+  const std::string command = base + " " + shellQuote(path);
+
+  process::RunOptions options;
+  options.timeout = std::chrono::seconds(15);
+  options.maxOutputBytes = 4096;
+  const process::RunResult result = process::runSync(command, options);
+  if (!result) {
+    const std::string reason = std::string(StringUtils::trimView(result.err));
+    kLog.warn("trash command failed (exit {}): {}", result.exitCode, reason);
+    notify::error(
+        "Noctalia", i18n::tr("wallpaper.panel.trash-failed", "name", name),
+        result.timedOut ? std::string("timed out") : reason
+    );
+    return;
+  }
+  kLog.info("moved wallpaper to trash: {}", path);
+
+  if (m_config->isWallpaperFavorite(path)) {
+    m_config->removeWallpaperFavorite(path);
+  }
+  if (hasVisibleSelection()) {
+    m_pendingSelectionIndex = m_selectedVisibleIndex;
+  }
+  if (m_scanner != nullptr) {
+    m_scanner->invalidate();
+  }
+  refreshVisibleEntries();
+  resetSelection();
+  rebindGrid();
+  syncBrowseChrome();
+  m_dirty = true;
+  PanelManager::instance().refresh();
+}
+
+void WallpaperPanel::closeEntryMenu() {
+  if (m_entryMenu != nullptr && m_entryMenu->isOpen()) {
+    m_entryMenu->close();
+  }
+}
+
+void WallpaperPanel::openEntryMenu(std::size_t index, float anchorX, float anchorY) {
+  if (index >= m_visibleEntries.size()) {
+    return;
+  }
+  const WallpaperEntry entry = m_visibleEntries[index];
+
+  WaylandConnection* wl = PanelManager::instance().wayland();
+  RenderContext* rc = PanelManager::instance().renderContext();
+  if (wl == nullptr || rc == nullptr) {
+    return;
+  }
+  const auto parentCtx = PanelManager::instance().fallbackPopupParentContext();
+  if (!parentCtx.has_value()) {
+    return;
+  }
+  if (m_entryMenu == nullptr) {
+    m_entryMenu = std::make_unique<ContextMenuPopup>(*wl, *rc);
+  }
+
+  std::vector<ContextMenuControlEntry> entries;
+  entries.push_back(ContextMenuControlEntry{
+      .id = kEntryMenuOpenFolder,
+      .label = i18n::tr("wallpaper.panel.context-menu.open-folder"),
+  });
+  if (!entry.isDir) {
+    entries.push_back(ContextMenuControlEntry{
+        .id = kEntryMenuTrash,
+        .label = i18n::tr("wallpaper.panel.context-menu.trash"),
+    });
+  }
+
+  const float scale = contentScale();
+  if (m_config != nullptr) {
+    m_entryMenu->setShadowConfig(m_config->config().shell.shadow);
+  }
+  PanelManager::instance().beginAttachedPopup(parentCtx->surface);
+  PanelManager::instance().setActivePopup(m_entryMenu.get());
+
+  m_entryMenu->setOnDismissed([parentSurface = parentCtx->surface] {
+    PanelManager::instance().clearActivePopup();
+    PanelManager::instance().endAttachedPopup(parentSurface);
+  });
+
+  m_entryMenu->setOnActivate([this, entry](const ContextMenuControlEntry& item) {
+    if (item.id == kEntryMenuOpenFolder) {
+      // A folder tile opens itself; a wallpaper opens the folder it sits in.
+      openFolder(entry.isDir ? entry.absPath : entry.absPath.parent_path());
+    } else if (item.id == kEntryMenuTrash) {
+      trashEntry(entry);
+    }
+  });
+
+  const float inset = std::round(std::max(4.0F, Style::spaceXs * scale));
+  const auto ax = static_cast<std::int32_t>(std::round(anchorX - inset));
+  const auto ay = static_cast<std::int32_t>(std::round(anchorY - inset));
+  const auto side = static_cast<std::int32_t>(std::round(inset * 2.0F));
+
+  m_entryMenu->open(
+      ContextMenuPopupRequest{
+          .entries = std::move(entries),
+          .minMenuWidth = 220.0F * scale,
+          .maxMenuWidth = Style::menuAutoMaxWidth * scale,
+          .maxVisible = 12,
+          .anchor =
+              PopupAnchorRect{
+                  .x = ax,
+                  .y = ay,
+                  .width = std::max(1, side),
+                  .height = std::max(1, side),
+              },
+          .parent = PopupSurfaceParent{
+              .attach = parentCtx->attach,
+              .output = parentCtx->output,
+          },
+      }
+  );
+}
+
 void WallpaperPanel::applyWallpaperPath(const std::string& path) {
   if (m_config == nullptr || m_selectedMonitorIndex >= m_monitorChoices.size()) {
     return;
@@ -1718,6 +1920,14 @@ bool WallpaperPanel::handleKeyEvent(std::uint32_t sym, std::uint32_t modifiers) 
 
   if (KeybindMatcher::matches(KeybindAction::Validate, sym, modifiers)) {
     activateSelectedEntry();
+    return true;
+  }
+
+  if (KeybindMatcher::matches(KeybindAction::Delete, sym, modifiers)) {
+    if (hasVisibleSelection() && !m_visibleEntries[m_selectedVisibleIndex].isDir) {
+      const WallpaperEntry entry = m_visibleEntries[m_selectedVisibleIndex];
+      trashEntry(entry);
+    }
     return true;
   }
 

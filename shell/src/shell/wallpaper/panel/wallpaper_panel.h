@@ -20,6 +20,7 @@
 
 class Button;
 class ConfigService;
+class ContextMenuPopup;
 class Flex;
 class Input;
 class Label;
@@ -88,6 +89,10 @@ private:
   void applyThemeMode(ThemeMode mode);
   void applyPaletteFromControls();
   void toggleFavoriteForPath(const std::string& path);
+  void openFolder(const std::filesystem::path& dir);
+  void trashEntry(const WallpaperEntry& entry);
+  void openEntryMenu(std::size_t index, float anchorX, float anchorY);
+  void closeEntryMenu();
   void syncThemeControls();
   void syncFillModeControl();
   void rebuildPalettePicker(const WallpaperFavorite* theme);
@@ -145,12 +150,14 @@ private:
   Label* m_flattenLabel = nullptr;
   Button* m_sortButton = nullptr;
   Button* m_refreshButton = nullptr;
+  Button* m_openFolderButton = nullptr;
   Button* m_colorButton = nullptr;
   Button* m_closeButton = nullptr;
   VirtualGridView* m_grid = nullptr;
   Flex* m_loadingBox = nullptr;
   Spinner* m_spinner = nullptr;
   std::unique_ptr<WallpaperGridAdapter> m_adapter;
+  std::unique_ptr<ContextMenuPopup> m_entryMenu;
 
   std::vector<MonitorChoice> m_monitorChoices;
   std::size_t m_selectedMonitorIndex = 0;
@@ -182,6 +189,8 @@ private:
   std::vector<PaletteSource> m_paletteSourceOrder;
   static constexpr std::size_t kNoVisibleSelection = std::numeric_limits<std::size_t>::max();
   std::size_t m_selectedVisibleIndex = kNoVisibleSelection;
+  // After a trash, the rescan lands later: reselect around the removed tile then.
+  std::optional<std::size_t> m_pendingSelectionIndex;
   float m_lastWidth = 0.0F;
   float m_lastHeight = 0.0F;
   bool m_dirty = false;
