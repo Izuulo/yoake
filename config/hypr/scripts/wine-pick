@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""wine-pick: choose a file in the desktop's file chooser (Luciole, through the portal) and put it into the Wine/Proton
+"Open" dialog that has focus. Made for Where Winds Meet's Upload Image, which opens Wine's old comdlg32 dialog.
+
+Press the key while the game's Open dialog is focused. The path goes in as Z:\\... (Wine's name for /): the script
+copies it, focuses the dialog again and sends Ctrl+V, Return. Nothing in the game or its prefix changes.
+If the focused window isn't a Proton game (class steam_app_*), the path is only copied.
+"""
+import json, subprocess, sys, time
+from urllib.parse import unquote, urlparse
+
+import dbus
+from dbus.mainloop.glib import DBusGMainLoop
+from gi.repository import GLib
+
+
+def hypr(*args):
+    return subprocess.run(["hyprctl", *args], capture_output=True, text=True).stdout
+
+
+def dispatch(lua):
+    hypr("dispatch", lua)
+
+
+def pick():
+    DBusGMainLoop(set_as_default=True)
+    bus = dbus.SessionBus()
+    portal = bus.get_object("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop")
+    chooser = dbus.Interface(portal, "org.freedesktop.portal.FileChooser")
+    token = f"winepick{int(time.time() * 1000)}"
+    sender = bus.get_unique_name()[1:].replace(".", "_")
+    handle = f"/org/freedesktop/portal/desktop/request/{sender}/{token}"
+    loop, result = GLib.MainLoop(), {}
+
+    def on_response(code, results):
+        if code == 0 and results.get("uris"):
+            result["path"] = unquote(urlparse(str(results["uris"][0])).path)
+        loop.quit()
+
+    bus.add_signal_receiver(on_response, "Response", "org.freedesktop.portal.Request", path=handle)
+    images = dbus.Struct(("Images", [dbus.Struct((dbus.UInt32(0), p)) for p in
+                                     ("*.png", "*.jpg", "*.jpeg", "*.bmp", "*.PNG", "*.JPG", "*.JPEG")]))
+    pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or GLib.get_home_dir()
+    chooser.OpenFile("", "Open File", {
+        "handle_token": token,
+        "modal": True,
+        "filters": dbus.Array([images], signature="(sa(us))"),
+        "current_filter": images,
+        "current_folder": dbus.ByteArray(pictures.encode() + b"\0"),
+    })
+    loop.run()
+    return result.get("path")
+
+
+def main():
+    win = json.loads(hypr("activewindow", "-j") or "{}")
+    path = pick()
+    if not path:
+        return
+    winpath = "Z:" + path.replace("/", "\\")
+    subprocess.run(["wl-copy", "--", winpath])
+    if not str(win.get("class", "")).startswith("steam_app_"):
+        subprocess.run(["notify-send", "wine-pick", f"Copied {winpath}"])
+        return
+    target = f'address:{win["address"]}'
+    dispatch(f'hl.dsp.focus({{ window = "{target}" }})')
+    time.sleep(0.3)
+    dispatch(f'hl.dsp.send_shortcut({{ mods = "CTRL", key = "V", window = "{target}" }})')
+    time.sleep(0.15)
+    dispatch(f'hl.dsp.send_shortcut({{ mods = "", key = "Return", window = "{target}" }})')
+
+
+if __name__ == "__main__":
+    sys.exit(main())
