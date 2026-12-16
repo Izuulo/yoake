@@ -52,6 +52,7 @@
 #include "render/animation/motion_service.h"
 #include "render/backend/render_backend.h"
 #include "render/core/texture_manager.h"
+#include "scripting/luau_ext.h"
 #include "scripting/plugin_ipc.h"
 #include "scripting/plugin_runtime_context.h"
 #include "scripting/script_runtime.h"
@@ -744,6 +745,7 @@ void Application::initStyleThemeAndWayland() {
   // Let a plugin toggle one of its own panels.
   m_scriptApi.setTogglePanelHook([this](const std::string& panelId) { m_panelManager.togglePanel(panelId); });
 
+  scripting::ext::setFileWatcher(&m_fileWatcher); // yoake: noctalia.ext.watchFile
   m_scriptApi.setIdleWatchHook([this](
                                    std::uint64_t hostId, int watchId, std::uint32_t timeoutMs, bool ignoreInhibitors,
                                    scripting::ScriptApiContext::IdleWatchDelivery delivery

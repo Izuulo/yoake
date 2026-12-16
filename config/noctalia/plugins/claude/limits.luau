@@ -6,16 +6,37 @@
 
 local M = {}
 
--- Luau can't list a directory, so the shell picks the newest file.
-local READ = 'f=$(ls -t "${XDG_STATE_HOME:-$HOME/.local/state}"/ari/sessions/*/usage.json 2>/dev/null | head -n1);'
-  .. ' [ -n "$f" ] && cat "$f"'
+local function sessionsDir()
+  local state = noctalia.getenv("XDG_STATE_HOME")
+  if state == nil or state == "" then state = noctalia.expandPath("~/.local/state") end
+  return state .. "/ari/sessions"
+end
+
+-- The newest sessions/*/usage.json, or nil.
+local function newestFile()
+  local dir = sessionsDir()
+  local names = noctalia.listDir(dir)
+  if not names then return nil end
+  local best, bestTime = nil, -1
+  for _, name in names do
+    local path = dir .. "/" .. name .. "/usage.json"
+    local info = noctalia.fileInfo(path)
+    if info and not info.isDir and info.mtime > bestTime then
+      best, bestTime = path, info.mtime
+    end
+  end
+  return best
+end
 
 M.NO_DATA = "No Claude Code session has reported yet."
 
 -- The last good reading: { fiveUsed, fiveResets, weekUsed, weekResets } (0..1, unix seconds, 0 = unknown), or nil.
 -- A file that doesn't parse keeps it; a file with no rate limits (or no file) clears it.
 local current = nil
-local seq = 0
+
+-- yoake's Noctalia can watch the newest file (noctalia.ext), so a change shows at once instead of at the next read.
+local watched = nil    -- { path, id }
+local onChange = nil   -- the callback of the latest M.read
 
 -- Turn usage.json's text into a reading. Returns reading, or nil + "none" (no limits in it) / "bad" (not JSON).
 function M.parse(text)
@@ -34,20 +55,27 @@ function M.parse(text)
   }
 end
 
--- Read the newest usage.json and call cb(reading or nil). Only the latest read's answer counts.
+local function follow(path)
+  if not noctalia.ext or (watched and watched.path == path) then return end
+  if watched then noctalia.ext.unwatch(watched.id) end
+  watched = nil
+  if path then
+    watched = { path = path, id = noctalia.ext.watchFile(path, function() M.read(onChange) end) }
+  end
+end
+
+-- Read the newest usage.json and call cb(reading or nil); with a watch, cb also runs whenever that file changes.
 function M.read(cb)
-  seq += 1
-  local mine = seq
-  noctalia.runAsync(READ, function(result)
-    if mine ~= seq then return end
-    local reading, why = M.parse(result and result.stdout)
-    if reading then
-      current = reading
-    elseif why == "none" then
-      current = nil
-    end
-    cb(current)
-  end)
+  onChange = cb
+  local path = newestFile()
+  follow(path)
+  local reading, why = M.parse(path and noctalia.readFile(path) or nil)
+  if reading then
+    current = reading
+  elseif why == "none" then
+    current = nil
+  end
+  if cb then cb(current) end
 end
 
 function M.current()
