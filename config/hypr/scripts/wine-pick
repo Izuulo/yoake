@@ -48,6 +48,19 @@ def pick():
         "current_filter": images,
         "current_folder": dbus.ByteArray(pictures.encode() + b"\0"),
     })
+    # A fullscreen game keeps focus (and its pointer lock) when the chooser opens over it, so the chooser can't be
+    # clicked: focus it once it's mapped.
+    tries = [40]   # 40 x 100 ms
+
+    def focus_chooser():
+        for c in json.loads(hypr("clients", "-j") or "[]"):
+            if "chooser" in str(c.get("class", "")) and c.get("title") == "Open File":
+                dispatch(f'hl.dsp.focus({{ window = "address:{c["address"]}" }})')
+                return False
+        tries[0] -= 1
+        return tries[0] > 0
+
+    GLib.timeout_add(100, focus_chooser)
     loop.run()
     return result.get("path")
 
