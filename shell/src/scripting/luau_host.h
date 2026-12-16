@@ -30,6 +30,7 @@ namespace compositors {
   struct CompositorEventPayload;
 } // namespace compositors
 namespace scripting {
+  class LuauExtState;
   class ScriptApiContext;
   struct PluginBindingContext;
   struct ScriptNightLightState;
@@ -375,4 +376,22 @@ private:
   bool m_budgetActive = false;
   bool m_lastCallTimedOut = false;
   bool m_muteErrors = false;
+
+  // yoake: noctalia.ext. These are defined in scripting/luau_ext.cpp.
+public:
+  // Runs on the worker thread against this host's VM. Returns nullopt when nothing was left to call (a cancelled
+  // timer), else whether the Luau call succeeded.
+  using ExtCall = std::function<std::optional<bool>(LuauHost& host, std::chrono::milliseconds budget)>;
+  using ExtEventHandler = std::function<void(std::uint64_t hostId, ExtCall call)>;
+  void setExtEventHandler(ExtEventHandler handler) { m_extEventHandler = std::move(handler); }
+  // Posts a call back into this host from any thread. The poster outlives the host safely: the runtime drops calls
+  // meant for a host it has replaced.
+  std::function<void(ExtCall)> extPoster() const;
+  scripting::LuauExtState& ext();
+  // Calls the function held by registry ref `ref` with the `nargs` values on top of the stack.
+  bool callExtRef(int ref, int nargs, std::chrono::milliseconds budget);
+
+private:
+  std::unique_ptr<scripting::LuauExtState> m_ext;
+  ExtEventHandler m_extEventHandler;
 };

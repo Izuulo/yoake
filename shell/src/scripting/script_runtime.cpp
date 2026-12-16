@@ -10,6 +10,7 @@
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_state_store.h"
 #include "scripting/script_api_context.h"
+#include "scripting/script_runtime_ext.h"
 #include "scripting/script_worker_pool.h"
 #include "scripting/ui_prelude.h"
 #include "shell/wayland/clipboard_service.h"
@@ -907,6 +908,10 @@ namespace scripting {
         return collectResult(event, "http stream close callback", ok);
       }
 
+      if (event.kind == ScriptEventKind::Ext) { // yoake: noctalia.ext
+        return processExtEvent(*this, *host, event);
+      }
+
       if (event.kind == ScriptEventKind::SettingsChanged) {
         // Swap the live snapshot first, so getConfig() returns the new values
         // both inside onConfigChanged and on the next update().
@@ -991,6 +996,7 @@ namespace scripting {
           }
         });
       });
+      host->setExtEventHandler(extEventHandler(weak)); // yoake: noctalia.ext
       host->setAsyncCommandResultHandler([weak](std::uint64_t hostId, int callbackRef, process::RunResult result) {
         if (auto state = weak.lock()) {
           state->enqueueAsyncResult(hostId, callbackRef, std::move(result));

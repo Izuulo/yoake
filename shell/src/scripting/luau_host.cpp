@@ -14,6 +14,7 @@
 #include "notification/notifications.h"
 #include "render/core/color.h"
 #include "render/text/font_registry.h"
+#include "scripting/luau_ext.h"
 #include "scripting/plugin_bindings.h"
 #include "scripting/plugin_id.h"
 #include "scripting/plugin_source_paths.h"
@@ -2622,6 +2623,7 @@ namespace {
     lua_createtable(L, 0, 0);
     luaL_register(L, nullptr, kNoctaliaCompositorLib);
     lua_setfield(L, -2, "compositor");
+    scripting::registerExtLib(L); // yoake: noctalia.ext
     lua_pop(L, 1);
   }
 } // namespace
