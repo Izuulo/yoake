@@ -64,3 +64,21 @@ end of the class. New source files go in `meson.build` next to the file they ext
 - Files: `src/shell/lockscreen/lockscreen_widgets_controller.cpp`.
 - Check: delete `[lockscreen_widgets]` from `~/.local/state/noctalia/settings.toml`, restart the shell: it stays gone.
   Change a `cy` under `[lockscreen_widgets.widget.*]` in `config.toml`: the next lock shows it.
+
+### Plugin API: `noctalia.ext` (2026-12-16)
+
+- An extra table on `noctalia` for plugin APIs upstream doesn't have. Plugins feature-detect it
+  (`if noctalia.ext then … else <stock workaround> end`), so they still run under a packaged Noctalia. Whatever a
+  plugin asks for through it is dropped with its host (reload, layer hide, disable).
+- `ext.after(ms, fn) -> id`, `ext.cancel(id) -> bool`: a one-shot timer on the main loop's `TimerManager`, its callback
+  run on the plugin's own thread (64 pending per entry). Replaces the `sleep` processes Spotlight used for delays.
+- How calls get back to a plugin: a generic `Ext` script event carrying a closure run against the host on its worker
+  thread (`LuauHost::ExtCall`); every `ext` API uses it.
+- Files (yoake's own): `src/scripting/luau_ext.{h,cpp}` (the bindings, per-host state, LuauHost's ext methods),
+  `src/scripting/script_runtime_ext.h` (queueing and running `Ext` events), `tests/plugin_ext_test.cpp`.
+- Hooks in upstream's files: `luau_host.h` (a forward declaration, a declaration block at the end of the class),
+  `luau_host.cpp` (an include, the `registerExtLib` call in `registerNoctaliaLib`), `script_runtime_types.h` (a
+  forward declaration, `ScriptEventKind::Ext`, the `extCall` field), `script_runtime.cpp` (an include, one line in
+  `processLoad`, the `Ext` branch in `processEvent`), `meson.build` (the source and the test).
+- Check: `meson test -C shell/build-test plugin_ext` (`tools/shell-build --test`). Open and close Spotlight with
+  `watch -n0.2 pgrep -x sleep` running: no `sleep` appears.

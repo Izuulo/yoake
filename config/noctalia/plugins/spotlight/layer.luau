@@ -121,18 +121,26 @@ local function iconPath(name, size)
 end
 
 -- The keyboard is given back at once; the card folds back into the bar and the layer hides when that ends (paint). Should frame
--- ticks stop coming, a sleep a little longer than the animation (at least 0.4 s) hides it anyway; a hidden runtime's
+-- ticks stop coming, a timer a little longer than the animation (at least 0.4 s) hides it anyway; a hidden runtime's
 -- callbacks never fire, so it can't hide a newer one. A new open while this runs is svc's hide + show: a new runtime.
 local function hideAll()
   noctalia.layer.hide("search")
+end
+
+-- After `secs`: a timer in yoake's Noctalia (noctalia.ext), a sleep process in a stock one.
+local function after(secs, fn)
+  if noctalia.ext then
+    noctalia.ext.after(secs * 1000, fn)
+  else
+    noctalia.runAsync({ "sleep", string.format("%.2f", secs) }, fn)
+  end
 end
 
 local function close()
   if closing then return end
   closing = true
   wantMap("reset", true)
-  local wait = string.format("%.2f", math.max(0.4, 0.2 / Card.SPEED + 0.3))
-  noctalia.runAsync({ "sleep", wait }, function() hideAll() end)
+  after(math.max(0.4, 0.2 / Card.SPEED + 0.3), hideAll)
   retarget(openP, 0, 200, "inOutQuad", noctalia.nowMs())
   paint()
 end
@@ -205,7 +213,7 @@ local function tkDetail(r)
   local k = dk .. ":" .. TkP.num(r.itemId)
   if tkDetails[k] == nil and detailWait ~= k then
     detailWait = k
-    noctalia.runAsync({ "sleep", "0.09" }, function()
+    after(0.09, function()
       if detailWait ~= k or tkDetails[k] ~= nil then return end
       detailWait = nil
       local cur = flat[sel]

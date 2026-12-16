@@ -132,9 +132,11 @@ local function later(name, secs, fn)
   local token = S.seq
   local mine = S
   S.jobs[name] = token
-  noctalia.runAsync({ "sleep", tostring(secs) }, function()
+  local function run()
     if S == mine and S.jobs[name] == token then fn() end
-  end)
+  end
+  -- yoake's Noctalia has timers (noctalia.ext); a stock one gets a sleep process
+  if noctalia.ext then noctalia.ext.after(secs * 1000, run) else noctalia.runAsync({ "sleep", tostring(secs) }, run) end
 end
 
 local function now() return os.time() end

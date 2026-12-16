@@ -19,6 +19,7 @@
 namespace compositors {
   struct CompositorEventPayload;
 } // namespace compositors
+class LuauHost;
 
 namespace scripting {
 
@@ -308,6 +309,7 @@ namespace scripting {
     HttpStreamClosed,
     SettingsChanged,
     Stop,
+    Ext, // yoake: noctalia.ext (luau_ext.h)
   };
 
   enum class ScriptExitReason : std::uint8_t {
@@ -390,6 +392,8 @@ namespace scripting {
     std::optional<ScriptSettings> newSettings;
     ScriptSnapshot snapshot;
     std::chrono::milliseconds budget{12};
+    // yoake: the Ext payload, a LuauHost::ExtCall.
+    std::function<std::optional<bool>(LuauHost&, std::chrono::milliseconds)> extCall;
   };
 
   struct ScriptResult {
