@@ -26,6 +26,18 @@ offered upstream as a PR; once upstream has it, drop it from here.
   (`wallpaper.panel.open-folder`, `.trash-failed`, `.context-menu.*`).
 - Check: Alt+X, right-click a picture → both entries; the toolbar folder button opens a file manager.
 
+### Wallpaper picker: badges and reveal targets from a command (2026-12-16)
+
+- `$NOCTALIA_WALLPAPER_INFO_COMMAND`, when set, runs once per folder scan (on the scan thread, 5 s timeout) with the
+  folder appended. Each output line is `path<TAB>glyph<TAB>reveal path`: the tile for `path` gets a small badge
+  with that Tabler glyph in its top-left corner, and **Open containing folder** shows `reveal path` selected in the
+  file manager (`FileManager1.ShowItems`) instead of the wallpaper's own folder. yoake sets it to `wallsync info`
+  (videos: `movie` + the video file; Workshop items: `brand-steam` + the item's `project.json`).
+- The trash command now uses `StringUtils::shellQuote` instead of a local copy.
+- Files: `src/shell/wallpaper/panel/wallpaper_scanner.{h,cpp}`, `wallpaper_tile.{h,cpp}`, `wallpaper_panel.cpp`.
+- Check: Alt+X, open Videos/ and Workshop/: each tile has a badge; right-click a video → Open containing folder opens
+  `~/videowalls` with the video selected.
+
 ### Lock screen widgets: no automatic copy in settings.toml (2026-12-16)
 
 - The lock-screen widget layout is only written to the overrides file (`settings.toml`) when someone changes it in the
