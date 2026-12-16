@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """wine-pick: choose a file in the desktop's file chooser (Luciole, through the portal) and put it into the Wine/Proton
-"Open" dialog that has focus. Made for Where Winds Meet's Upload Image, which opens Wine's old comdlg32 dialog.
+"Open" dialog of the focused game. Made for Where Winds Meet's Upload Image, which opens Wine's old comdlg32 dialog.
 
-Press the key while the game's Open dialog is focused. The path goes in as Z:\\... (Wine's name for /): the script
-copies it, focuses the dialog again and types Ctrl+V, Return with ydotool. Nothing in the game or its prefix changes.
-If the focused window isn't a Proton game (class steam_app_*), the path is only copied.
+Press the key while the game's Open dialog is up. The path goes in as Z:\\... (Wine's name for /): the script copies
+it, clicks into the dialog's File name box and types Ctrl+V, Return with ydotool. Nothing in the game or its prefix
+changes. If the focused window isn't a Proton game (class steam_app_*) with a dialog open, the path is only copied.
 """
 import json, subprocess, sys, time
 from urllib.parse import unquote, urlparse
@@ -65,26 +65,45 @@ def pick():
     return result.get("path")
 
 
+# Where the File name box sits in Wine's Open dialog, from the dialog's top-left corner (Wine draws it at a fixed
+# size, 420x239 at 96 dpi).
+NAME_BOX = (197, 189)
+
+
+def wine_dialog(cls):
+    """The game's Open dialog: its non-fullscreen window of the same class."""
+    for c in json.loads(hypr("clients", "-j") or "[]"):
+        if c.get("class") == cls and not c.get("fullscreen") and c.get("floating"):
+            return c
+    return None
+
+
 def main():
     win = json.loads(hypr("activewindow", "-j") or "{}")
+    cls = str(win.get("class", ""))
     path = pick()
     if not path:
         return
     winpath = "Z:" + path.replace("/", "\\")
     subprocess.run(["wl-copy", "--", winpath])
-    if not str(win.get("class", "")).startswith("steam_app_"):
-        subprocess.run(["notify-send", "wine-pick", f"Copied {winpath}"])
+    dialog = wine_dialog(cls) if cls.startswith("steam_app_") else None
+    if not dialog:
+        subprocess.run(["notify-send", "wine-pick", f"Copied {winpath}: paste it into the File name box"])
         return
-    # Keys go through ydotool's virtual keyboard: Hyprland's send_shortcut drops the modifiers on XWayland windows
-    # (Wine's), so Ctrl+V arrived as a plain "v".
+    # The game reads the keyboard itself, so focusing the dialog through Hyprland isn't enough: keys still reach the
+    # game. A real click into the File name box gives it Wine's own focus. Clicks and keys go through ydotool's virtual
+    # devices (Hyprland's send_shortcut drops the modifiers on XWayland windows).
     started = subprocess.run(["systemctl", "--user", "is-active", "-q", "ydotool"]).returncode != 0
     if started:
         subprocess.run(["systemctl", "--user", "start", "ydotool"])
-        time.sleep(1.5)   # a new virtual keyboard drops the first keys until the compositor has picked it up
-    dispatch(f'hl.dsp.focus({{ window = "address:{win["address"]}" }})')
-    time.sleep(0.3)
-    subprocess.run(["ydotool", "key", "29:1", "47:1", "47:0", "29:0"])   # Ctrl+V
+        time.sleep(1.5)   # a new virtual device drops the first events until the compositor has picked it up
+    x, y = dialog["at"][0] + NAME_BOX[0], dialog["at"][1] + NAME_BOX[1]
+    dispatch(f'hl.dsp.cursor.move({{ x = {x}, y = {y} }})')
     time.sleep(0.2)
+    subprocess.run(["ydotool", "click", "0xC0"])                          # left click
+    time.sleep(0.4)
+    subprocess.run(["ydotool", "key", "29:1", "47:1", "47:0", "29:0"])   # Ctrl+V
+    time.sleep(0.3)
     subprocess.run(["ydotool", "key", "28:1", "28:0"])                   # Return
     if started:
         subprocess.run(["systemctl", "--user", "stop", "ydotool"])
