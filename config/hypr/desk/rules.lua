@@ -42,6 +42,8 @@ hl.layer_rule({ match = { namespace = "^noctalia-plugin:yoake/spotlight:search$"
 hl.window_rule({ match = { fullscreen = false }, opacity = "0.92 override" })
 hl.window_rule({ match = { class = "kitty" }, opacity = "1.0 override" })
 hl.window_rule({ match = { class = "^tankobon$" }, opacity = "1.0 override" })
+-- Sober (Roblox): the launcher and the games it runs are all its own window
+hl.window_rule({ match = { class = "^org\\.vinegarhq\\.Sober$" }, opacity = "1.0 override" })
 hl.window_rule({ match = { title = "Picture(-| )in(-| )[Pp]icture" }, opacity = "1.0 override" })
 local brave_media_sites = { "YouTube", "Twitch", "Netflix", "Crunchyroll", "Disney\\+", "Prime Video", "MyAnimeList(\\.net)?",
                             "AniList", "pixiv", "Pinterest", "Reddit", "Imgur[^-]*" }
