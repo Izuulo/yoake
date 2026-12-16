@@ -1846,7 +1846,7 @@ void WallpaperPanel::openFolder(const std::filesystem::path& dir) {
 }
 
 void WallpaperPanel::trashEntry(const WallpaperEntry& entry) {
-  if (entry.isDir || m_config == nullptr || m_trashBusy) {
+  if (entry.isDir || m_config == nullptr) {
     return;
   }
 
