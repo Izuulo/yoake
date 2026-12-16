@@ -836,13 +836,15 @@ local function chapterCell(L, k, colW)
   local label = c.label .. (c.title ~= "" and ("  " .. c.title) or "")
   local right = { T(c.note, 11, "on_surface_variant", { opacity = c.done and 0.7 or 1 }) }
   if c.done then table.insert(right, ui.label({ text = "✓", fontSize = px(13), fontWeight = "bold", color = GREEN })) end
-  -- the chapter you're in: Tankobon's underline under its name (the label's width is estimated: Noctalia can't measure)
+  -- the chapter you're in: Tankobon's underline under its name (measured in yoake's Noctalia, estimated in a stock one)
   local name = T(label, 13, c.done and "on_surface_variant" or "on_surface",
                  { fontWeight = c.state == "in_progress" and "semibold" or "normal", opacity = c.done and 0.7 or (c.missing and 0.45 or 1),
                    maxWidth = colW - 16 - 70 })
   local nameCol = name
   if c.state == "in_progress" then
-    local est = math.min(colW - 16 - 70, math.floor(#label * px(13) * 0.55))
+    local w = noctalia.ext and noctalia.ext.measureText(label, { fontSize = px(13), fontWeight = "semibold", fontFamily = FONT })
+              or #label * px(13) * 0.55
+    local est = math.min(colW - 16 - 70, math.floor(w + 0.5))
     nameCol = Col({ gap = 1, align = "start" }, { name, ui.box({ width = est, height = 2, radius = 1, fill = "on_surface" }) })
   end
   return Row(hoverable(key, {
