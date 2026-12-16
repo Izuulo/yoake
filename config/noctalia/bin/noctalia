@@ -6,6 +6,9 @@
 # The wallpaper picker's "Move to trash" runs wallsync (hypr/scripts/wallsync trash): a picture goes itself, a video
 # still takes its video with it, and Workshop items are refused. The packaged build ignores this variable.
 export NOCTALIA_WALLPAPER_TRASH_COMMAND="$HOME/.config/hypr/scripts/wallsync trash"
+# Its tiles for videos and Workshop items get a badge, and their Open containing folder shows the video or the
+# Workshop item (wallsync info: the library's index says what each still stands for).
+export NOCTALIA_WALLPAPER_INFO_COMMAND="$HOME/.config/hypr/scripts/wallsync info"
 
 fork="$HOME/.local/opt/noctalia-yoake/bin/noctalia"
 [ -x "$fork" ] && exec "$fork" "$@"
