@@ -594,7 +594,7 @@ namespace ui {
       static const std::unordered_set<std::string> kImage = {"width",   "height",      "flexGrow", "opacity",
                                                              "visible", "path",        "radius",   "fit",
                                                              "border",  "borderWidth", "colorize", "onClick",
-                                                             "onHover", "tooltip"};
+                                                             "onHover", "tooltip",     "onLoad"}; // yoake: onLoad
       static const std::unordered_set<std::string> kPixelStream = {
           "width",        "height",        "flexGrow",      "opacity",       "visible",     "path",
           "radius",       "fit",           "onPointerMove", "onPointerDown", "onPointerUp", "onPointerCancel",
@@ -2029,13 +2029,22 @@ namespace ui {
         const std::string resolved = m_resolver ? m_resolver(*path) : *path;
         if (resolved != slot.imagePath) {
           slot.imagePath = resolved;
-          image->setAsyncReadyCallback([image, resolved] {
+          // yoake: onLoad(ok) once the picture is shown ("true") or failed ("false").
+          const std::string* onLoadProp = callbackProp(desired, "onLoad");
+          auto onLoad = [this, image, name = onLoadProp != nullptr ? *onLoadProp : std::string()] {
+            if (!name.empty() && m_sink && image->loadState() != ImageLoadState::Loading) {
+              m_sink(ControlCallback{name, image->loadState() == ImageLoadState::Ready ? "true" : "false"});
+            }
+          };
+          image->setAsyncReadyCallback([image, resolved, onLoad] {
             if (image->loadState() == ImageLoadState::Failed) {
               kLog.warn("ui tree: image failed to load '{}'", resolved);
             }
+            onLoad(); // yoake
           });
           const int targetSize = static_cast<int>(std::round(std::max({1.0F, imageWidth, imageHeight})));
           image->setSourceFile(renderer, resolved, {.targetSize = targetSize, .mipmap = true});
+          onLoad(); // yoake: settled at once (already decoded, or missing)
         }
       }
       const bool* colorize = boolProp(desired, "colorize");

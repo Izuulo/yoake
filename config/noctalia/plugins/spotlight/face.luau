@@ -59,6 +59,7 @@ local function fresh()
     jobs = {},                  -- job name -> the key it last asked for (older answers are dropped)
     seq = 0,
     lastClick = nil,            -- { key, at }: two clicks on one thing in 0.4 s = a double-click
+    thumbShown = {},            -- episode frame path -> true once it's on screen (yoake's Noctalia: image onLoad)
   }
 end
 
@@ -788,13 +789,25 @@ local function episodeRow(e, i)
   local selected = S.col == "show" and S.ti == i
   local key = "ep:" .. e.key
   local fill = selected and "primary/0.22" or (S.hover == key and "on_surface/0.05" or nil)
-  -- the episode's number shows until its frame does (Noctalia can't tell when an image has loaded: only without one)
+  -- the episode's number shows until its frame does: yoake's Noctalia says when an image is on screen (onLoad); a stock
+  -- one can't, so there the number only shows without a frame
+  local numbered = e.thumb == "" or (noctalia.ext ~= nil and not S.thumbShown[e.thumb])
   local thumbLayers = {
     { 72, Col({ width = 128, height = 72, radius = 6, fill = "on_surface/0.07", align = "center", justify = "center" },
-              e.thumb == "" and { T((e.label:gsub("^Episode ", "")), 18, "on_surface_variant/0.6", { fontWeight = "bold" }) } or {}) },
+              numbered and { T((e.label:gsub("^Episode ", "")), 18, "on_surface_variant/0.6", { fontWeight = "bold" }) } or {}) },
   }
   if e.thumb ~= "" then
-    table.insert(thumbLayers, { 72, ui.image({ path = e.thumb, width = 128, height = 72, radius = 6, fit = "cover" }) })
+    local thumb = e.thumb
+    local img = { key = "thumb:" .. e.key, path = thumb, width = 128, height = 72, radius = 6, fit = "cover" }
+    if noctalia.ext then
+      img.onLoad = function(ok)
+        if S and (ok == true or ok == "true") and not S.thumbShown[thumb] then
+          S.thumbShown[thumb] = true
+          env.render()
+        end
+      end
+    end
+    table.insert(thumbLayers, { 72, ui.image(img) })
   end
   if e.current then
     table.insert(thumbLayers, { 72, Col({ justify = "end", align = "start" }, {
