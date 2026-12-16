@@ -185,6 +185,23 @@ WallpaperTile::WallpaperTile(float cellWidth, float cellHeight, float contentSca
       })
   );
 
+  // Top-left, opposite the star: what the entry stands for (see WallpaperEntry::badgeGlyph).
+  m_thumbHost->addChild(
+      ui::button({
+          .out = &m_infoBadge,
+          .glyph = "photo",
+          .glyphSize = Style::fontSizeCaption * m_contentScale,
+          .variant = ButtonVariant::Default,
+          .minWidth = badgeSize,
+          .minHeight = badgeSize,
+          .padding = Style::spaceXs * m_contentScale * 0.5F,
+          .styleRadius = Style::radiusSm,
+          .styleRadiusScale = m_contentScale,
+          .visible = false,
+          .participatesInLayout = false,
+      })
+  );
+
   m_layout->addChild(
       ui::label({
           .out = &m_label,
@@ -243,6 +260,14 @@ void WallpaperTile::layoutThumbOverlays() {
     const float cornerBox = starButtonSize(m_contentScale);
     m_modeBadge->setPosition(std::round((cornerBox - btnW) * 0.5F), std::round(h - btnH - (cornerBox - btnH) * 0.5F));
     m_modeBadge->setSize(btnW, btnH);
+  }
+
+  if (m_infoBadge != nullptr) {
+    const float btnW = m_infoBadge->width() > 0.0F ? m_infoBadge->width() : modeBadgeSize(m_contentScale);
+    const float btnH = m_infoBadge->height() > 0.0F ? m_infoBadge->height() : btnW;
+    const float cornerBox = starButtonSize(m_contentScale);
+    m_infoBadge->setPosition(std::round((cornerBox - btnW) * 0.5F), std::round((cornerBox - btnH) * 0.5F));
+    m_infoBadge->setSize(btnW, btnH);
   }
 
   if (m_folderGlyph != nullptr) {
@@ -312,12 +337,27 @@ void WallpaperTile::doLayout(Renderer& renderer) {
   if (m_modeBadge != nullptr) {
     m_modeBadge->layout(renderer);
   }
+  if (m_infoBadge != nullptr) {
+    m_infoBadge->layout(renderer);
+  }
+}
+
+void WallpaperTile::applyInfoBadge() {
+  if (m_infoBadge == nullptr) {
+    return;
+  }
+  const bool show = m_hasEntry && !m_entry.isDir && !m_entry.badgeGlyph.empty();
+  if (show) {
+    m_infoBadge->setGlyph(m_entry.badgeGlyph);
+  }
+  m_infoBadge->setVisible(show);
 }
 
 void WallpaperTile::setEntry(const WallpaperEntry& entry, Renderer& renderer) {
   const std::string pathString = entry.isDir ? std::string{} : entry.absPath.string();
   const bool sameEntry =
-      m_hasEntry && m_entry.absPath == entry.absPath && m_entry.name == entry.name && m_entry.isDir == entry.isDir;
+      m_hasEntry && m_entry.absPath == entry.absPath && m_entry.name == entry.name && m_entry.isDir == entry.isDir
+      && m_entry.badgeGlyph == entry.badgeGlyph && m_entry.revealPath == entry.revealPath;
   if (sameEntry) {
     setVisible(true);
     refreshThumbnail(renderer);
@@ -334,6 +374,7 @@ void WallpaperTile::setEntry(const WallpaperEntry& entry, Renderer& renderer) {
   setVisible(true);
 
   m_label->setText(entry.name);
+  applyInfoBadge();
 
   if (m_starGlyph != nullptr) {
     m_starGlyph->setVisible(!entry.isDir);

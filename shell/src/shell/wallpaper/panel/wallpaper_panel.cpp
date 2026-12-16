@@ -7,6 +7,7 @@
 #include "core/ui_phase.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "i18n/i18n.h"
+#include "net/url_open.h"
 #include "notification/notifications.h"
 #include "render/codecs/thumbnail_service.h"
 #include "render/core/renderer.h"
@@ -60,20 +61,6 @@ namespace {
   }
 
   constexpr Logger kLog("wp-panel");
-
-  // Single-quote a path for /bin/sh: the trash command is a shell string with the path appended.
-  std::string shellQuote(std::string_view value) {
-    std::string out = "'";
-    for (const char c : value) {
-      if (c == '\'') {
-        out += "'\\''";
-      } else {
-        out += c;
-      }
-    }
-    out += '\'';
-    return out;
-  }
 
   constexpr std::int32_t kEntryMenuOpenFolder = 1;
   constexpr std::int32_t kEntryMenuTrash = 2;
@@ -1698,7 +1685,7 @@ void WallpaperPanel::trashEntry(const WallpaperEntry& entry) {
   // wallpaper folders whose entries stand for other files. On failure its stderr becomes the notification's text.
   const char* custom = std::getenv("NOCTALIA_WALLPAPER_TRASH_COMMAND");
   const std::string base = custom != nullptr && *custom != '\0' ? std::string(custom) : std::string("gio trash");
-  const std::string command = base + " " + shellQuote(path);
+  const std::string command = base + " " + StringUtils::shellQuote(path);
 
   process::RunOptions options;
   options.timeout = std::chrono::seconds(15);
@@ -1783,8 +1770,12 @@ void WallpaperPanel::openEntryMenu(std::size_t index, float anchorX, float ancho
 
   m_entryMenu->setOnActivate([this, entry](const ContextMenuControlEntry& item) {
     if (item.id == kEntryMenuOpenFolder) {
-      // A folder tile opens itself; a wallpaper opens the folder it sits in.
-      openFolder(entry.isDir ? entry.absPath : entry.absPath.parent_path());
+      // A folder tile opens itself; a wallpaper opens the folder it sits in, or shows the file it stands for.
+      if (!entry.isDir && !entry.revealPath.empty() && net::revealFile(entry.revealPath)) {
+        PanelManager::instance().close();
+      } else {
+        openFolder(entry.isDir ? entry.absPath : entry.absPath.parent_path());
+      }
     } else if (item.id == kEntryMenuTrash) {
       trashEntry(entry);
     }

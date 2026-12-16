@@ -73,6 +73,7 @@ private:
   void animateThumbScale(float targetScale);
   void cancelThumbScaleAnimation();
   void layoutThumbOverlays();
+  void applyInfoBadge();
   void doLayout(Renderer& renderer) override;
   void releaseThumbnail();
   // Thumbnail long-edge in physical pixels for this tile's current display size.
@@ -89,6 +90,7 @@ private:
   Image* m_thumb = nullptr;
   Glyph* m_starGlyph = nullptr;
   Button* m_modeBadge = nullptr;
+  Button* m_infoBadge = nullptr;
   Glyph* m_folderGlyph = nullptr;
   Glyph* m_loadingGlyph = nullptr;
   Label* m_label = nullptr;

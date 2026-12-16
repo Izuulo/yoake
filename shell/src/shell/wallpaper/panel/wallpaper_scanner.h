@@ -22,6 +22,10 @@ struct WallpaperEntry {
   // Cached on the scan worker so date sorting never stats per comparison.
   std::filesystem::file_time_type mtime;
   bool hasMtime = false;
+  // From $NOCTALIA_WALLPAPER_INFO_COMMAND, when set: a glyph drawn as a badge on the tile, and the file
+  // "Open containing folder" shows instead of this one (for entries that stand for another file).
+  std::string badgeGlyph;
+  std::filesystem::path revealPath;
 };
 
 struct WallpaperScanResult {

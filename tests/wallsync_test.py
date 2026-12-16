@@ -182,6 +182,18 @@ class Library(unittest.TestCase):
         self.assertEqual(os.readlink(os.path.join(self.ws.LIB, "Workshop", "Clip · 9.jpg")),
                          os.path.join(self.shop, "9", "preview.jpg"))
 
+    def test_info_badges_videos_and_workshop_items_and_reveals_their_files(self):
+        index = self.ws.build_library(self.fx)
+        lib = self.ws.LIB
+        got = sorted(self.ws.info_lines(lib, index))
+        self.assertEqual(got, [
+            f"{os.path.join(lib, 'Videos', 'clip.png')}\tmovie\t{os.path.join(self.vids, 'clip.mp4')}",
+            f"{os.path.join(lib, 'Workshop', 'A B scene · 7.jpg')}\tbrand-steam\t{os.path.join(self.shop, '7', 'project.json')}",
+            f"{os.path.join(lib, 'Workshop', 'Clip · 9.jpg')}\tbrand-steam\t{os.path.join(self.shop, '9', 'project.json')}",
+        ])
+        self.assertEqual(len(list(self.ws.info_lines(os.path.join(lib, "Videos"), index))), 1)
+        self.assertEqual(list(self.ws.info_lines(os.path.join(lib, "Pictures"), index)), [])
+
     def test_trash_a_picture_is_the_file_in_its_real_folder(self):
         index = self.ws.build_library(self.fx)
         open(os.path.join(self.pics, "p.png"), "wb").close()
