@@ -83,12 +83,18 @@ end of the class. New source files go in `meson.build` next to the file they ext
   panel or layer label draws it (the shell font and `accessibility.font_scale` unless given), synchronously: each
   script worker thread has its own measuring-only `CairoTextRenderer`. The Tankobon face sizes the current chapter's
   underline with it.
+- `onLoad` on the `image` node: `onLoad(ok)` once the picture is on screen (`"true"`) or failed (`"false"`), each
+  time its path changes; called at once when it was already decoded. Not under `ext`: plugins pass it only when
+  `noctalia.ext` exists (a stock reconciler warns about the unknown prop). The Tankobon face shows an episode's number
+  until its frame is up.
 - How calls get back to a plugin: a generic `Ext` script event carrying a closure run against the host on its worker
   thread (`LuauHost::ExtCall`); every `ext` API uses it.
 - Files (yoake's own), in `src/scripting/`: `luau_ext.{h,cpp}` (the table, timers, per-host pending callbacks,
   LuauHost's ext methods), `luau_ext_apps.cpp` (apps), `luau_ext_watch.cpp` (file watches), `luau_ext_text.cpp`
   (measuring), `script_runtime_ext.h` (queueing and running `Ext` events); `tests/plugin_ext_test.cpp`.
-- Hooks in upstream's files: `luau_host.h` (a forward declaration, a declaration block at the end of the class),
+- Hooks in upstream's files: `ui_tree_reconciler.cpp` (`onLoad` in the image's known props; in the image branch
+  the `onLoad` lambda, a call in the async-ready callback and one after `setSourceFile`), `luau_host.h` (a forward
+  declaration, a declaration block at the end of the class),
   `luau_host.cpp` (an include, the `registerExtLib` call in `registerNoctaliaLib`), `script_runtime_types.h` (a
   forward declaration, `ScriptEventKind::Ext`, the `extCall` field), `script_runtime.cpp` (an include, one line in
   `processLoad`, the `Ext` branch in `processEvent`), `application_services.cpp` (an include, the
@@ -96,4 +102,5 @@ end of the class. New source files go in `meson.build` next to the file they ext
 - Check: `meson test -C shell/build-test plugin_ext` (`tools/shell-build --test`). Open and close Spotlight with
   `watch -n0.2 pgrep -x sleep` running: no `sleep` appears. Spotlight lists apps; install or remove a `.desktop` file
   in `~/.local/share/applications` and the next open shows the change. Hover the Claude rings while a Claude Code
-  session works: the tooltip follows each new reply.
+  session works: the tooltip follows each new reply. In the Tankobon face, an anime's episode numbers give way to
+  their frames as they load.
