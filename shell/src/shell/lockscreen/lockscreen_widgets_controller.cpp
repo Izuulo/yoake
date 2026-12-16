@@ -147,15 +147,12 @@ void LockscreenWidgetsController::onOutputChange() {
   if (!m_initialized || m_lockScreen == nullptr) {
     return;
   }
-  bool placementChanged = m_placementMapper.remapForOutputChange(m_wayland->outputs(), m_snapshot.widgets);
-  normalizeSnapshot();
-  placementChanged |= m_placementMapper.remapForOutputChange(m_wayland->outputs(), m_snapshot.widgets);
-  if (placementChanged) {
-    saveSnapshotToConfig();
-  }
   if (isEditing()) {
     m_editor->onOutputChange();
-  } else if (m_host != nullptr) {
+    return;
+  }
+  loadSnapshotFromConfig();
+  if (m_host != nullptr) {
     m_host->onOutputChange(*m_lockScreen);
   }
 }
@@ -245,12 +242,15 @@ void LockscreenWidgetsController::exitEdit() {
     return;
   }
 
+  const LockscreenWidgetsSnapshot before = m_snapshot;
   m_snapshot = fromDesktopWidgetsEditorSnapshot(m_editor->snapshot());
   normalizeSnapshot();
   m_placementMapper.rebaseForCurrentOutputs(m_wayland->outputs(), m_snapshot.widgets);
   applyVisibility();
   (void)m_editor->close();
-  saveSnapshotToConfig();
+  if (m_snapshot != before) {
+    saveSnapshotToConfig();
+  }
   if (m_desktopWidgets != nullptr) {
     m_desktopWidgets->unsuppressDisplay();
   }
@@ -326,13 +326,13 @@ void LockscreenWidgetsController::loadSnapshotFromConfig() {
   m_snapshot = m_config->config().lockscreenWidgets;
   // The login box clamps its position while normalizing. Rebase persisted coordinates first so
   // that clamp operates in the current output's logical coordinate space.
-  bool placementChanged = m_placementMapper.remapForOutputChange(m_wayland->outputs(), m_snapshot.widgets);
-  const std::size_t widgetCountBefore = m_snapshot.widgets.size();
+  // Remapping and normalizing are redone from the config on every load and output change, so they
+  // are not written back: saving them would copy the whole section into the overrides file, where
+  // it shadows later edits to the config file. An output that briefly reports another size (a
+  // rotated monitor before its logical size arrives) used to trigger exactly that.
+  (void)m_placementMapper.remapForOutputChange(m_wayland->outputs(), m_snapshot.widgets);
   normalizeSnapshot();
-  placementChanged |= m_placementMapper.remapForOutputChange(m_wayland->outputs(), m_snapshot.widgets);
-  if (placementChanged || m_snapshot.widgets.size() > widgetCountBefore) {
-    saveSnapshotToConfig();
-  }
+  (void)m_placementMapper.remapForOutputChange(m_wayland->outputs(), m_snapshot.widgets);
 }
 
 void LockscreenWidgetsController::saveSnapshotToConfig() {

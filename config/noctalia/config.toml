@@ -116,8 +116,9 @@ post_hook = "pkill -USR2 -x btop || true"
 # screen (DP-3) with the date small and dim under it, and a slim password field low in the middle that only warns
 # about Caps Lock. Noctalia puts a login box on every screen the lock shows on (leaving DP-1 out of [lockscreen]
 # monitors turns it black), so the vertical screen (DP-1) gets a transparent one, as small as Noctalia allows, in its
-# bottom-right corner. Positions are in each output's own pixels (placement_* = that output's size). Noctalia keeps a
-# copy of this section in settings.toml, which wins over this file: delete it there after changing the layout here.
+# bottom-right corner. Positions are in each output's own pixels (placement_* = that output's size). Moving a widget
+# in the lock-screen editor saves the whole layout to settings.toml, which then wins over this file (yoake's shell no
+# longer writes it on its own).
 [lockscreen]
 blur_intensity = 0.0
 tint_color = "#000000"
