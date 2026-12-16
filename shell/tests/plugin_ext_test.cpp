@@ -1,6 +1,8 @@
 // yoake: noctalia.ext (src/scripting/luau_ext.h).
 #include "core/deferred_call.h"
+#include "core/files/file_watcher.h"
 #include "core/timer_manager.h"
+#include "scripting/luau_ext.h"
 #include "scripting/plugin_state_store.h"
 #include "scripting/script_api_context.h"
 #include "scripting/script_runtime.h"
@@ -18,6 +20,8 @@
 
 namespace {
 
+  FileWatcher gWatcher;
+
   bool hasState(std::string_view pluginId, std::string_view key) {
     return scripting::PluginStateStore::instance().get(std::string(pluginId), std::string(key)).has_value();
   }
@@ -30,6 +34,7 @@ namespace {
         callback();
       }
       TimerManager::instance().tick();
+      gWatcher.dispatch();
       if (predicate()) {
         return true;
       }
@@ -58,6 +63,7 @@ int main() {
   setenv("XDG_DATA_DIRS", (root / "none").c_str(), 1);
 
   scripting::ScriptApiContext api;
+  scripting::ext::setFileWatcher(&gWatcher);
 
   {
     scripting::ScriptRuntime runtime("test/ext:timers", {}, api, {});
@@ -140,6 +146,49 @@ int main() {
     TEST_CHECK(
         store.get("test/extapps", "second") == R"("ext-alpha=Alpha/ext-alpha/one,two ext-beta=Beta/ext-beta/one,two")"
     );
+  }
+
+  {
+    // ext.watchFile fires once per burst of writes, also for a file replaced by a rename; unwatch stops it.
+    const auto dir = root / "watch";
+    std::filesystem::create_directories(dir);
+    setenv("EXT_WATCH_DIR", dir.c_str(), 1);
+    scripting::ScriptRuntime runtime("test/extwatch:watch", {}, api, {});
+    runtime.start(
+        "=watch",
+        "local dir = noctalia.getenv('EXT_WATCH_DIR')\n"
+        "local n = 0\n"
+        "local id\n"
+        "id = noctalia.ext.watchFile(dir .. '/data.json', function()\n"
+        "  n += 1\n"
+        "  noctalia.state.set('seen', n .. ':' .. (noctalia.readFile(dir .. '/data.json') or ''))\n"
+        "end)\n"
+        "function stop() noctalia.state.set('unwatched', noctalia.ext.unwatch(id)) end\n"
+        "noctalia.state.set('ready', true)\n",
+        {}
+    );
+    auto& store = scripting::PluginStateStore::instance();
+    TEST_CHECK(pumpUntil([] { return hasState("test/extwatch", "ready"); }, std::chrono::seconds(2)));
+    pumpFor(std::chrono::milliseconds(20)); // the watch is set up on the main loop
+    {
+      std::ofstream out(dir / "data.json");
+      out << "one";
+      out.flush();
+      out << "two";
+    }
+    TEST_CHECK(pumpUntil([&store] { return store.get("test/extwatch", "seen") == R"("1:onetwo")"; }, std::chrono::seconds(2)));
+    pumpFor(std::chrono::milliseconds(250));
+    TEST_CHECK(store.get("test/extwatch", "seen") == R"("1:onetwo")");
+    std::ofstream(dir / "data.json.tmp") << "three";
+    std::filesystem::rename(dir / "data.json.tmp", dir / "data.json");
+    TEST_CHECK(pumpUntil([&store] { return store.get("test/extwatch", "seen") == R"("2:three")"; }, std::chrono::seconds(2)));
+    TEST_CHECK(runtime.enqueueCall("stop", {}));
+    TEST_CHECK(pumpUntil([] { return hasState("test/extwatch", "unwatched"); }, std::chrono::seconds(2)));
+    TEST_CHECK(store.get("test/extwatch", "unwatched") == "true");
+    pumpFor(std::chrono::milliseconds(20));
+    std::ofstream(dir / "data.json") << "four";
+    pumpFor(std::chrono::milliseconds(300));
+    TEST_CHECK(store.get("test/extwatch", "seen") == R"("2:three")");
   }
 
   std::filesystem::remove_all(root);

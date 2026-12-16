@@ -9,6 +9,9 @@
 //                               changed. Each: { id, name, genericName, comment, icon, exec, path, terminal,
 //                               categories = {..}, keywords = {..} }
 //   ext.launchApp(id) -> bool   launch a desktop app the way Noctalia's launcher does; false for an unknown id
+//   ext.watchFile(path, fn) -> id   fn() after the file changes, is replaced or appears (100 ms after the writes
+//                               settle); ~ and plugin-relative paths as for readFile. The folder must exist.
+//   ext.unwatch(id) -> bool     stop an ext.watchFile
 //
 // Everything a host asks for here is dropped with the host (reload, hide, disable).
 
@@ -20,6 +23,7 @@
 #include <optional>
 #include <unordered_map>
 
+class FileWatcher;
 struct lua_State;
 
 namespace scripting {
@@ -31,9 +35,19 @@ namespace scripting {
   class LuauExtState {
   public:
     static constexpr std::size_t kMaxPending = 64;
+    static constexpr std::size_t kMaxWatches = 16;
 
+    explicit LuauExtState(std::uint64_t hostId) : hostId(hostId) {}
+    ~LuauExtState(); // drops the host's file watches on the main loop
+    LuauExtState(const LuauExtState&) = delete;
+    LuauExtState& operator=(const LuauExtState&) = delete;
+
+    std::uint64_t hostId;
     // One-shot callbacks waiting for their answer (timers, async results): id -> registry ref.
     std::unordered_map<std::uint64_t, int> pending;
+    // ext.watchFile callbacks: id -> registry ref.
+    std::unordered_map<std::uint64_t, int> watches;
+    bool releaseWatchesOnExit = false;
     std::uint64_t nextId = 1;
   };
 
@@ -58,6 +72,12 @@ namespace scripting {
 
     // Feature files add their functions to the `ext` table on top of the stack.
     void registerApps(lua_State* L);
+    void registerWatch(lua_State* L);
+
+    // The shell's FileWatcher, for ext.watchFile (main thread; set once by the application).
+    void setFileWatcher(FileWatcher* watcher);
+    // From any thread: drop every file watch of host `hostId`.
+    void releaseWatches(std::uint64_t hostId);
 
   } // namespace ext
 

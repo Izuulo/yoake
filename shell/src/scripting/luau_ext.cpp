@@ -112,10 +112,17 @@ namespace scripting {
 
   } // namespace
 
+  LuauExtState::~LuauExtState() {
+    if (releaseWatchesOnExit) {
+      ext::releaseWatches(hostId);
+    }
+  }
+
   void registerExtLib(lua_State* L) {
     lua_createtable(L, 0, 0);
     luaL_register(L, nullptr, kExtLib);
     ext::registerApps(L);
+    ext::registerWatch(L);
     lua_setfield(L, -2, "ext");
   }
 
@@ -133,7 +140,7 @@ std::function<void(LuauHost::ExtCall)> LuauHost::extPoster() const {
 
 scripting::LuauExtState& LuauHost::ext() {
   if (!m_ext) {
-    m_ext = std::make_unique<scripting::LuauExtState>();
+    m_ext = std::make_unique<scripting::LuauExtState>(m_hostId);
   }
   return *m_ext;
 }
