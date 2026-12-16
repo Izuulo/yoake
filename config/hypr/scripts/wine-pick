@@ -3,7 +3,7 @@
 "Open" dialog that has focus. Made for Where Winds Meet's Upload Image, which opens Wine's old comdlg32 dialog.
 
 Press the key while the game's Open dialog is focused. The path goes in as Z:\\... (Wine's name for /): the script
-copies it, focuses the dialog again and sends Ctrl+V, Return. Nothing in the game or its prefix changes.
+copies it, focuses the dialog again and types Ctrl+V, Return with ydotool. Nothing in the game or its prefix changes.
 If the focused window isn't a Proton game (class steam_app_*), the path is only copied.
 """
 import json, subprocess, sys, time
@@ -62,12 +62,19 @@ def main():
     if not str(win.get("class", "")).startswith("steam_app_"):
         subprocess.run(["notify-send", "wine-pick", f"Copied {winpath}"])
         return
-    target = f'address:{win["address"]}'
-    dispatch(f'hl.dsp.focus({{ window = "{target}" }})')
+    # Keys go through ydotool's virtual keyboard: Hyprland's send_shortcut drops the modifiers on XWayland windows
+    # (Wine's), so Ctrl+V arrived as a plain "v".
+    started = subprocess.run(["systemctl", "--user", "is-active", "-q", "ydotool"]).returncode != 0
+    if started:
+        subprocess.run(["systemctl", "--user", "start", "ydotool"])
+        time.sleep(1.5)   # a new virtual keyboard drops the first keys until the compositor has picked it up
+    dispatch(f'hl.dsp.focus({{ window = "address:{win["address"]}" }})')
     time.sleep(0.3)
-    dispatch(f'hl.dsp.send_shortcut({{ mods = "CTRL", key = "V", window = "{target}" }})')
-    time.sleep(0.15)
-    dispatch(f'hl.dsp.send_shortcut({{ mods = "", key = "Return", window = "{target}" }})')
+    subprocess.run(["ydotool", "key", "29:1", "47:1", "47:0", "29:0"])   # Ctrl+V
+    time.sleep(0.2)
+    subprocess.run(["ydotool", "key", "28:1", "28:0"])                   # Return
+    if started:
+        subprocess.run(["systemctl", "--user", "stop", "ydotool"])
 
 
 if __name__ == "__main__":
