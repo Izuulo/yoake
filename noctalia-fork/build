@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Build yoake's patched Noctalia: the installed package's release tag, plus noctalia-fork/patches, into
+# ~/.local/opt/noctalia-yoake. config/noctalia/bin/noctalia runs it while it matches the installed package, and the
+# packaged /usr/bin/noctalia otherwise, so run this again after pacman upgrades noctalia (then restart the shell).
+#
+#   noctalia-fork/build            build and install
+#   NOCTALIA_SRC=dir               a clone of noctalia-dev/noctalia-shell (default ~/src/noctalia; cloned if missing)
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+src=${NOCTALIA_SRC:-$HOME/src/noctalia}
+prefix=$HOME/.local/opt/noctalia-yoake
+
+pkg=$(cd /var/lib/pacman/local && echo noctalia-[0-9]*)            # e.g. noctalia-5.8.0-1.1
+[ -d "/var/lib/pacman/local/$pkg" ] || { echo "noctalia isn't installed from pacman" >&2; exit 1; }
+ver=${pkg#noctalia-}; ver=${ver%-*}                                    # 5.8.0
+tag=v$ver
+
+[ -d "$src/.git" ] || git clone https://github.com/noctalia-dev/noctalia-shell "$src"
+git -C "$src" diff --quiet && git -C "$src" diff --cached --quiet \
+    || { echo "$src has uncommitted changes; not touching it" >&2; exit 1; }
+git -C "$src" fetch -q --tags origin
+branch=yoake/$tag
+git -C "$src" checkout -q -B "$branch" "$tag"
+git -C "$src" -c user.name=yoake -c user.email=yoake@localhost am -q "$here"/patches/*.patch
+
+cd "$src"
+if [ -f build-yoake/build.ninja ]; then
+    meson setup build-yoake --reconfigure >/dev/null
+else
+    meson setup build-yoake --buildtype=release -Dcpp_std=c++23 -Dtests=disabled --prefix "$prefix" >/dev/null
+fi
+meson compile -C build-yoake noctalia noctalia-pam-helper
+meson install -C build-yoake >/dev/null
+echo "$pkg" > "$prefix/.package"
+echo "installed $("$prefix/bin/noctalia" --version) (branch $branch) to $prefix; restart the shell to use it"

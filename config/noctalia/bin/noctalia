@@ -1,0 +1,17 @@
+#!/bin/sh
+# yoake's noctalia: hypr/desk/env.lua puts this folder first on PATH for this Hyprland only, so the shell and every
+# `noctalia msg` here run yoake's patched build when it's installed (~/.local/opt/noctalia-yoake, built from the
+# installed package's release plus noctalia-fork/patches by noctalia-fork/build: the picker's right-click menu,
+# Delete key and open-folder button), and the packaged /usr/bin/noctalia otherwise: when it isn't built, or was built
+# for another package version (after a pacman upgrade, until noctalia-fork/build runs again). tsukiyo never sees this
+# folder.
+#
+# The picker's "Move to trash" runs wallsync (hypr/scripts/wallsync trash): a picture goes itself, a video still takes
+# its video with it, and Workshop items are refused. The packaged build ignores this variable.
+export NOCTALIA_WALLPAPER_TRASH_COMMAND="$HOME/.config/hypr/scripts/wallsync trash"
+
+fork="$HOME/.local/opt/noctalia-yoake"
+if [ -x "$fork/bin/noctalia" ] && read -r built 2>/dev/null < "$fork/.package" && [ -d "/var/lib/pacman/local/$built" ]; then
+    exec "$fork/bin/noctalia" "$@"
+fi
+exec /usr/bin/noctalia "$@"
