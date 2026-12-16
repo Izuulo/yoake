@@ -25,3 +25,14 @@ offered upstream as a PR; once upstream has it, drop it from here.
 - Files: `src/shell/wallpaper/panel/wallpaper_panel.{h,cpp}`, `assets/translations/en.json`
   (`wallpaper.panel.open-folder`, `.trash-failed`, `.context-menu.*`).
 - Check: Alt+X, right-click a picture → both entries; the toolbar folder button opens a file manager.
+
+### Lock screen widgets: no automatic copy in settings.toml (2026-12-16)
+
+- The lock-screen widget layout is only written to the overrides file (`settings.toml`) when someone changes it in the
+  editor. Upstream also wrote it whenever widget positions were rescaled for an output's size, which happens on every
+  start for a rotated monitor (before its logical size arrives it reports the unrotated one); that copy then shadowed
+  every later edit to `config.toml`. Positions are now re-derived from the config on each load and output change, and
+  closing the editor without changes saves nothing.
+- Files: `src/shell/lockscreen/lockscreen_widgets_controller.cpp`.
+- Check: delete `[lockscreen_widgets]` from `~/.local/state/noctalia/settings.toml`, restart the shell: it stays gone.
+  Change a `cy` under `[lockscreen_widgets.widget.*]` in `config.toml`: the next lock shows it.
