@@ -4,8 +4,10 @@
 # and the packaged /usr/bin/noctalia until that's built. tsukiyo never sees this folder.
 #
 # The wallpaper picker's "Move to trash" runs wallsync (hypr/scripts/wallsync trash): a picture goes itself, a video
-# still takes its video with it, and Workshop items are refused. The packaged build ignores this variable.
+# still takes its video with it, and a Workshop item is unsubscribed on Steam and its folder trashed. Its confirm card
+# says which (wallsync trash --describe). The packaged build ignores these variables.
 export NOCTALIA_WALLPAPER_TRASH_COMMAND="$HOME/.config/hypr/scripts/wallsync trash"
+export NOCTALIA_WALLPAPER_TRASH_DESCRIBE_COMMAND="$HOME/.config/hypr/scripts/wallsync trash --describe"
 # Its tiles for videos and Workshop items get a badge, and their Open containing folder shows the video or the
 # Workshop item (wallsync info: the library's index says what each still stands for).
 export NOCTALIA_WALLPAPER_INFO_COMMAND="$HOME/.config/hypr/scripts/wallsync info"
