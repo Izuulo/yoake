@@ -114,9 +114,9 @@ post_hook = "pkill -USR2 -x btop || true"
 
 # Lock screen: the wallpaper sharp and a little darker, a bold monospace clock (HH:MM) in the upper third of the main
 # screen (DP-3) with the date small and dim under it, and a slim password field low in the middle that only warns
-# about Caps Lock. Noctalia puts a login box on every screen the lock shows on (leaving DP-1 out of [lockscreen]
-# monitors turns it black), so the vertical screen (DP-1) gets a transparent one, as small as Noctalia allows, in its
-# bottom-right corner. Positions are in each output's own pixels (placement_* = that output's size). Moving a widget
+# about Caps Lock. The vertical screen (DP-1) shows just the wallpaper: its login box is turned off (enabled = false;
+# leaving DP-1 out of [lockscreen] monitors would turn it black instead, and with no entry Noctalia adds a default
+# box). Positions are in each output's own pixels (placement_* = that output's size). Moving a widget
 # in the lock-screen editor saves the whole layout to settings.toml, which then wins over this file (yoake's shell no
 # longer writes it on its own).
 [lockscreen]
@@ -206,28 +206,4 @@ show_weather = false
 [lockscreen_widgets.widget."lockscreen-login-box@DP-1"]
 type = "login_box"
 output = "DP-1"
-cx = 1436.0
-cy = 2556.0
-box_width = 8.0
-box_height = 8.0
-placement_width = 1440.0
-placement_height = 2560.0
-rotation = 0.0
-
-[lockscreen_widgets.widget."lockscreen-login-box@DP-1".settings]
-layout = "compact"
-background_color = "surface_container"
-background_opacity = 0.0
-background_radius = 12.0
-input_radius = 8.0
-input_opacity = 0.0
-center_password_text = true
-show_caps_lock = false
-show_keyboard_layout = false
-show_login_button = false
-show_media = false
-show_media_controls = false
-show_password_reveal = false
-show_session_buttons = false
-show_unlock_hint = false
-show_weather = false
+enabled = false
