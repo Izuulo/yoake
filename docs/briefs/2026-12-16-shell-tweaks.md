@@ -72,3 +72,32 @@ add it to `shell/YOAKE.md`, and remove the workaround it replaces.
 `tools/shell-build`, restart the shell (the command in `CLAUDE.md`; not while I'm typing), check it by hand,
 `tests/run.sh`, then a PR, merged right away. Don't drive panels with simulated keys while I might be typing: they
 take the keyboard.
+
+## Outcome (2026-12-16)
+
+- **3. Lock screen: no login box on DP-1** — no shell change needed. Noctalia already has it: each output's login box
+  is a widget with `enabled`, and a disabled one leaves just the wallpaper and widgets (`LockSurface::isLoginBoxEnabled`).
+  `config.toml` sets `enabled = false` on DP-1's (PR #42).
+- **4. settings.toml overriding config.toml** — the copy came from `LockscreenWidgetsController`: it saved the whole
+  layout whenever it rescaled positions for an output's size. DP-1 is rotated, and until its xdg-output size arrives
+  Noctalia sees the unrotated 2560×1440, so every start rescaled and saved. Fixed in the shell: derived positions are
+  never written back, only editor changes are (PR #41, `shell/YOAKE.md`).
+- **5. Video and Workshop tiles** — `NOCTALIA_WALLPAPER_INFO_COMMAND` (shell) + `wallsync info` (PR #43).
+- **1. Bar blur without yoake/glass — skipped: Hyprland is the limit.** Hyprland blurs each surface on its own from
+  what is already drawn, so any glass surface drawn after the bar blurs the bar's tint (the band), and any bar drawn
+  after a panel blurs the panel's tint (the same band on the bar's side). The only cure is the order yoake/glass sets
+  up: one untinted blur first, then every tint. A client can't choose that order: layer-shell has four layers and no
+  stacking inside one, so it takes Hyprland `order` rules whatever draws the blur. A native version would be the glass
+  layer moved into `bar.cpp` (a second surface per bar that follows its geometry, layer and auto-hide), still needing
+  the same rules: a large change to upstream's busiest file, re-merged every few days, for what ~140 lines of Luau do
+  now. Its one real gain would be the bar's exact shape (shape.luau re-derives it from the settings) and following the
+  bar's layer on its own (one less IPC in item 2). Worth it only if the shape starts to drift.
+  The shadow cut-out has the same problem: Spotlight's layer covers the whole screen (its dim), so "cut the shadow
+  under any surface that meets the bar" would mean no shadow while it's open; the bar's shadow stays off.
+- **2. Bar and Spotlight over a fullscreen window — skipped: Hyprland is the limit.** The Lua does three things: lets
+  new top layers over a fullscreen window, lifts the bar (Noctalia's own `bar-layer-set`) and the glass layer, and
+  puts them back. Putting them back is the hard part: Hyprland re-decides "over the fullscreen window or not" on every
+  layer change from `layers:allow_new_top_layers_over_existing_fullscreen`, so the trip home has to run with that
+  setting off, and only the compositor's config can flip it. Noctalia's `layer = "auto"` (Top, Overlay while an
+  attached panel is open) is the shell's version of the lift, but it can't do the put-back either, and Spotlight
+  isn't an attached panel. The shell side is already as small as it gets (two IPC calls).
