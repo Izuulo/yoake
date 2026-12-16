@@ -12,6 +12,9 @@
 //   ext.watchFile(path, fn) -> id   fn() after the file changes, is replaced or appears (100 ms after the writes
 //                               settle); ~ and plugin-relative paths as for readFile. The folder must exist.
 //   ext.unwatch(id) -> bool     stop an ext.watchFile
+//   ext.measureText(text, { fontSize, fontWeight, fontFamily }?) -> width, height
+//                               one line of text as a plugin panel or layer label draws it (the shell font and
+//                               text scale unless given), in the units of the plugin's sizes
 //
 // Everything a host asks for here is dropped with the host (reload, hide, disable).
 
@@ -73,6 +76,9 @@ namespace scripting {
     // Feature files add their functions to the `ext` table on top of the stack.
     void registerApps(lua_State* L);
     void registerWatch(lua_State* L);
+    void registerText(lua_State* L);
+    // Re-reads the system font family on the main loop, for measureText's default.
+    void refreshSystemFontFamily();
 
     // The shell's FileWatcher, for ext.watchFile (main thread; set once by the application).
     void setFileWatcher(FileWatcher* watcher);

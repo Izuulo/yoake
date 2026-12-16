@@ -2,6 +2,7 @@
 #include "core/deferred_call.h"
 #include "core/files/file_watcher.h"
 #include "core/timer_manager.h"
+#include "render/text/cairo_text_renderer.h"
 #include "scripting/luau_ext.h"
 #include "scripting/plugin_state_store.h"
 #include "scripting/script_api_context.h"
@@ -9,6 +10,7 @@
 #include "tests/test_check.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -189,6 +191,36 @@ int main() {
     std::ofstream(dir / "data.json") << "four";
     pumpFor(std::chrono::milliseconds(300));
     TEST_CHECK(store.get("test/extwatch", "seen") == R"("2:three")");
+  }
+
+  {
+    // ext.measureText measures like the renderer.
+    scripting::ScriptRuntime runtime("test/exttext:text", {}, api, {});
+    runtime.start(
+        "=text",
+        "local w, h = noctalia.ext.measureText('Hello world', { fontSize = 16, fontFamily = 'sans-serif' })\n"
+        "local bw = noctalia.ext.measureText('Hello world', { fontSize = 16, fontFamily = 'sans-serif', fontWeight = 'bold' })\n"
+        "local w2 = noctalia.ext.measureText('Hello world', { fontSize = 32, fontFamily = 'sans-serif' })\n"
+        "local dw = noctalia.ext.measureText('Hello world')\n"
+        "local ok = pcall(noctalia.ext.measureText, 'x', { fontWeight = 'chunky' })\n"
+        "noctalia.state.set('m', { w = w, h = h, bw = bw, w2 = w2, dw = dw, badWeight = ok })\n",
+        {}
+    );
+    TEST_CHECK(pumpUntil([] { return hasState("test/exttext", "m"); }, std::chrono::seconds(5)));
+    const auto json = scripting::PluginStateStore::instance().get("test/exttext", "m").value_or("");
+    const auto num = [&json](std::string_view key) {
+      const auto at = json.find("\"" + std::string(key) + "\":");
+      return at == std::string::npos ? -1.0 : std::stod(json.substr(at + key.size() + 3));
+    };
+    CairoTextRenderer reference;
+    reference.initialize(nullptr, nullptr);
+    const auto expected = reference.measure(1.0F, "Hello world", 16.0F, TextFont{.family = "sans-serif"}, 0.0F, 1);
+    TEST_CHECK(std::abs(num("w") - expected.width) < 0.01);
+    TEST_CHECK(std::abs(num("h") - (expected.bottom - expected.top)) < 0.01);
+    TEST_CHECK(num("bw") > num("w"));
+    TEST_CHECK(num("w2") > num("w") * 1.8);
+    TEST_CHECK(num("dw") > 0.0);
+    TEST_CHECK(json.find("\"badWeight\":false") != std::string::npos);
   }
 
   std::filesystem::remove_all(root);

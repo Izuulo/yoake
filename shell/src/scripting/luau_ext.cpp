@@ -123,6 +123,8 @@ namespace scripting {
     luaL_register(L, nullptr, kExtLib);
     ext::registerApps(L);
     ext::registerWatch(L);
+    ext::registerText(L);
+    ext::refreshSystemFontFamily();
     lua_setfield(L, -2, "ext");
   }
 
