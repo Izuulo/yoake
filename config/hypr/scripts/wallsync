@@ -20,8 +20,12 @@ It exits once Noctalia isn't this session's shell any more (a switch to another 
   wallsync library    build the library once and exit
   wallsync status     what Noctalia shows, what plays, and the library's size
   wallsync trash PATH move a library entry's own file to the trash (Noctalia's picker: right-click > Move to trash,
-                      or Delete): a picture itself, a video still's video. Workshop items are refused (unsubscribe
-                      in Steam). On failure the reason goes to stderr, which Noctalia shows as a notification.
+                      or Delete): a picture itself, a video still's video. A Workshop item is unsubscribed on Steam
+                      (we-unsubscribe: queued until Steam runs) and its folder goes to the trash. On failure the
+                      reason goes to stderr, which Noctalia shows as a notification.
+  wallsync trash --describe PATH
+                      what trashing PATH would do, for the picker's confirm card: the button's label on the first
+                      line, the explanation after it. Exits 1 with the reason on stderr if it can't be trashed.
   wallsync info DIR   what the picker's tiles under DIR stand for (yoake's Noctalia runs it for each folder it shows):
                       a badge on video and Workshop stills, and Open containing folder goes to the real file.
 """
@@ -31,6 +35,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -214,32 +219,90 @@ def load_index():
 
 
 def trash_target(path, index):
-    """(file to trash, None) for a library entry, or (None, why not). A video still stands for its video; a picture
-    is itself, reached through its real folder (Pictures/ is a link), so the trash can put it back there."""
+    """(file or folder to trash, None, Workshop id or None) for a library entry, or (None, why not, None). A video
+    still stands for its video and a Workshop still for its item's folder; a picture is itself, reached through its
+    real folder (Pictures/ is a link), so the trash can put it back there."""
     what = index.get(path) or index.get(os.path.realpath(path))
     if what and what.get("type") == "we":
-        return None, "Workshop items can't be moved to the trash: unsubscribe from them in Steam"
+        we = str(what.get("we_id") or "")
+        item = os.path.join(_skwd_paths()[2], we)
+        if not we.isdigit() or not os.path.isdir(item):
+            return None, f"its Workshop folder is gone: {item}", None
+        return item, None, we
     if what and what.get("type") == "video":
         video = what.get("path") or ""
-        return (video, None) if os.path.isfile(video) else (None, f"its video is gone: {video}")
+        return (video, None, None) if os.path.isfile(video) else (None, f"its video is gone: {video}", None)
     rel = os.path.relpath(path, LIB)
     if rel.split(os.sep)[0] in ("Videos", "Workshop"):
-        return None, "not in the library index (run: wallsync library)"
+        return None, "not in the library index (run: wallsync library)", None
     if not os.path.isfile(path):
-        return None, f"no such file: {path}"
-    return os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)), None
+        return None, f"no such file: {path}", None
+    return os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)), None, None
+
+
+def we_unsubscribe_tool():
+    """tsukiyo's we-unsubscribe (bin/we-unsubscribe, linked into ~/.local/bin): asks the running Steam to unsubscribe,
+    or queues the id until Steam starts (its tsukiyo-we-unsubscribe.path unit flushes the queue)."""
+    name = os.environ.get("YOAKE_WE_UNSUBSCRIBE") or "we-unsubscribe"
+    return shutil.which(name) or shutil.which(name, path=os.path.join(HOME, ".local", "bin"))
+
+
+def steam_running():
+    try:
+        with open(os.path.join(HOME, ".steam", "steam.pid"), encoding="utf-8") as f:
+            os.kill(int(f.read().strip()), 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def describe_trash(path, index):
+    """(button label, explanation) for the picker's confirm card, or (None, why it can't be trashed)."""
+    target, why, we = trash_target(path, index)
+    if not target:
+        return None, why
+    if we:
+        if not we_unsubscribe_tool():
+            return None, "we-unsubscribe isn't installed (tsukiyo's bin/we-unsubscribe)"
+        text = ("Unsubscribes from this Workshop item on Steam, so it won't download again, and moves its folder "
+                "to the trash.")
+        if not steam_running():
+            text += " Steam is closed: the unsubscribe waits until it next starts."
+        return "Delete and unsubscribe", text
+    if target != path and os.path.realpath(path) != target:
+        return "Move to trash", f"Moves the video {os.path.basename(target)} to the trash. You can restore it from there."
+    return "Move to trash", "You can restore it from the trash."
 
 
 def trash(fx, path):
-    target, why = trash_target(path, load_index())
+    target, why, we = trash_target(path, load_index())
     if not target:
         print(why, file=sys.stderr)
         return 1
-    r = subprocess.run(["gio", "trash", "--", target], capture_output=True, text=True)
-    if r.returncode != 0:
-        print((r.stderr or r.stdout).strip() or f"gio trash failed on {target}", file=sys.stderr)
-        return 1
+    if we:
+        tool = we_unsubscribe_tool()
+        if not tool:
+            print("we-unsubscribe isn't installed (tsukiyo's bin/we-unsubscribe)", file=sys.stderr)
+            return 1
+        # first, so Steam doesn't download it again; it waits (up to 20 s) for Steam to confirm, or queues the id
+        r = subprocess.run([tool, we], capture_output=True, text=True, timeout=60)
+        if r.returncode != 0:
+            print((r.stderr or r.stdout).strip() or f"we-unsubscribe failed on {we}", file=sys.stderr)
+            return 1
+        log((r.stdout or r.stderr).strip() or f"unsubscribed {we}")
+    if os.path.lexists(target):  # Steam may have removed an unsubscribed item's folder already
+        r = subprocess.run(["gio", "trash", "--", target], capture_output=True, text=True)
+        if r.returncode != 0:
+            print((r.stderr or r.stdout).strip() or f"gio trash failed on {target}", file=sys.stderr)
+            return 1
     log("trashed", target)
+    if we:
+        # skwd-daemon's picker (Super+Alt+X) forgets it too; best effort, the daemon may be down
+        try:
+            subprocess.run(["skwd", "wall", "delete", json.dumps({"name": we, "type": "we", "we_id": we})],
+                           capture_output=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
     if target != path:
         build_library(fx)  # its still goes with it
     return 0
@@ -505,8 +568,16 @@ def main(argv):
         print(len(build_library(fx)) // 2, "videos and Workshop items in", LIB)
         return 0
     if argv and argv[0] == "trash":
+        if len(argv) == 3 and argv[1] == "--describe":
+            label, text = describe_trash(argv[2], load_index())
+            if not label:
+                print(text, file=sys.stderr)
+                return 1
+            print(label)
+            print(text)
+            return 0
         if len(argv) != 2:
-            print("usage: wallsync trash PATH", file=sys.stderr)
+            print("usage: wallsync trash [--describe] PATH", file=sys.stderr)
             return 2
         return trash(fx, argv[1])
     if argv and argv[0] == "status":
