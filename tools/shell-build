@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Build yoake's Noctalia (shell/: upstream Noctalia plus yoake's tweaks) into ~/.local/opt/noctalia-yoake.
+# config/noctalia/bin/noctalia runs that build in yoake's Hyprland, and the packaged /usr/bin/noctalia when it isn't
+# built. Restart the shell afterwards to use it (Ctrl+Shift+Alt+R, or: pkill -x noctalia; noctalia).
+#
+#   tools/shell-build           release build (incremental after the first, which takes a few minutes)
+#   tools/shell-build --test    also build and run Noctalia's own unit tests (a debug build in shell/build-test)
+set -euo pipefail
+R=$(cd "$(dirname "$0")/.." && pwd)
+prefix=$HOME/.local/opt/noctalia-yoake
+cd "$R/shell"
+
+if [ "${1:-}" = "--test" ]; then
+    [ -f build-test/build.ninja ] || meson setup build-test --buildtype=debug -Dcpp_std=c++23 -Dtests=enabled >/dev/null
+    meson test -C build-test --print-errorlogs
+    exit
+fi
+
+[ -f build-yoake/build.ninja ] \
+    || meson setup build-yoake --buildtype=release -Dcpp_std=c++23 -Dtests=disabled --prefix "$prefix" >/dev/null
+meson compile -C build-yoake noctalia noctalia-pam-helper
+meson install -C build-yoake >/dev/null
+git -C "$R" rev-parse --short HEAD > "$prefix/.yoake-commit"
+echo "installed $("$prefix/bin/noctalia" --version) from yoake $(cat "$prefix/.yoake-commit") to $prefix"
+echo "restart the shell to use it"

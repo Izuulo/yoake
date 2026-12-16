@@ -74,8 +74,14 @@ else
     echo "skip: luau-analyze not installed"
 fi
 
-# Personal details: home paths, e-mail addresses, LAN addresses
-if git -C "$R" grep -nIE '/home/[a-z0-9_-]{2,}/|@gmail\.|192\.168\.[0-9]+\.[0-9]+[^/0-9]' -- ':!tests/run.sh'; then
+# Personal details: home paths, e-mail addresses, LAN addresses (shell/ is upstream Noctalia's source and docs, whose
+# examples have such paths: only yoake's own diff to it is checked)
+if git -C "$R" grep -nIE '/home/[a-z0-9_-]{2,}/|@gmail\.|192\.168\.[0-9]+\.[0-9]+[^/0-9]' -- ':!tests/run.sh' ':!shell'; then
+    bad "personal details committed"
+fi
+base=$(git -C "$R" log --format=%H -1 --grep='^git-subtree-dir: shell$' 2>/dev/null)
+if [ -n "$base" ] && git -C "$R" diff "$base" HEAD:shell | grep -E '^\+' \
+        | grep -nE '/home/[a-z0-9_-]{2,}/|@gmail\.|192\.168\.[0-9]+\.[0-9]+[^/0-9]'; then
     bad "personal details committed"
 fi
 

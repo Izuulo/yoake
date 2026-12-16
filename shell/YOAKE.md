@@ -1,0 +1,27 @@
+# yoake's changes to Noctalia
+
+`shell/` is upstream [Noctalia](https://github.com/noctalia-dev/noctalia-shell) (MIT, see `LICENSE` here), merged in
+as a squashed git subtree, plus the small changes listed below. Everything else in this folder is upstream's and stays
+as upstream wrote it.
+
+- Based on: the release in `VERSION` (`tools/shell-update --check` compares it with upstream's newest).
+- Every change yoake made: `tools/shell-diff` (`--stat` for the file list).
+- Build and install: `tools/shell-build` (into `~/.local/opt/noctalia-yoake`; `config/noctalia/bin/noctalia` runs it).
+
+Keep each change small and self-contained, so upstream merges stay easy. Add a line here for each one: what it does,
+which files it touches, and how to check it still works after an update. A change that would suit everyone can also be
+offered upstream as a PR; once upstream has it, drop it from here.
+
+## Changes
+
+### Wallpaper picker: trash and open folder (2026-12-16)
+
+- Right-click a tile: **Open containing folder** (a folder tile opens itself) and, for wallpapers, **Move to trash**.
+  <kbd>Delete</kbd> trashes the selected wallpaper. A toolbar button (folder icon, next to the monitor select) opens
+  the folder being browsed.
+- Trashing runs `gio trash <path>`, or `$NOCTALIA_WALLPAPER_TRASH_COMMAND` with the path appended (yoake sets it to
+  `wallsync trash` in `config/noctalia/bin/noctalia`). On failure the command's stderr becomes a notification. A
+  trashed favourite is unfavourited, and the selection stays where the removed tile was.
+- Files: `src/shell/wallpaper/panel/wallpaper_panel.{h,cpp}`, `assets/translations/en.json`
+  (`wallpaper.panel.open-folder`, `.trash-failed`, `.context-menu.*`).
+- Check: Alt+X, right-click a picture → both entries; the toolbar folder button opens a file manager.
