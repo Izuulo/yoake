@@ -13,7 +13,37 @@ local files    = "luciole"
 local SIDE     = ws.side
 
 -- ## Shell (Noctalia)
-local spotlight = exec("noctalia msg plugin yoake/spotlight:svc all open")
+-- Spotlight over a fullscreen window (KDE's Super): the bar and Spotlight are on the top layer, which a fullscreen window
+-- hides. So the window drops to maximised while Spotlight is open (the app keeps its fullscreen state, so a video keeps
+-- its fullscreen UI) and goes back once Spotlight leaves its submap: unless the window has changed state since (Super+F,
+-- or Hyprland unmaximised it for a window opened or focused over it) or another window on its workspace took the focus.
+local open_spotlight = exec("noctalia msg plugin yoake/spotlight:svc all open")
+local FS_FULLSCREEN, FS_MAXIMIZED = 2, 1   -- Hyprland's internal fullscreen modes
+local unfull = nil   -- { address, workspace id, client mode, seen }: the window Spotlight dropped to maximised
+local function spotlight()
+    local w = hl.get_active_window()
+    if unfull and not unfull.seen then unfull = nil end   -- the last open never reached Spotlight (Noctalia down)
+    if not unfull and w and w.fullscreen == FS_FULLSCREEN then
+        unfull = { address = w.address, ws = w.workspace and w.workspace.id, client = w.fullscreen_client, seen = false }
+        hl.dispatch(hl.dsp.window.fullscreen_state({ internal = FS_MAXIMIZED, client = w.fullscreen_client,
+            window = "address:" .. w.address }))
+    end
+    hl.dispatch(open_spotlight)
+end
+hl.on("keybinds.submap", function(name)
+    if not unfull then return end
+    if name:match("^spotlight") then unfull.seen = true return end
+    if not unfull.seen then return end   -- Spotlight never got as far as its submap: nothing to undo yet
+    local u = unfull
+    unfull = nil
+    local ok, w = pcall(hl.get_window, "address:" .. u.address)
+    if not ok or not w or w.fullscreen ~= FS_MAXIMIZED then return end
+    local a = hl.get_active_window()
+    local ws = a and a.workspace and a.workspace.id
+    if a and a.address ~= u.address and ws == u.ws then return end   -- picked another window beside it: leave it
+    hl.dispatch(hl.dsp.window.fullscreen_state({ internal = FS_FULLSCREEN, client = u.client,
+        window = "address:" .. u.address }))
+end)
 bind("SUPER + SUPER_L", spotlight, { release = true })   -- tap Super: Spotlight
 bind("SUPER + Space", spotlight)   -- Spotlight (search apps, windows, actions, …)
 bind("SUPER + Period", nmsg("panel-toggle launcher /emo"))   -- emoji picker
