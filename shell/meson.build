@@ -560,6 +560,7 @@ _noctalia_sources = files(
   'src/pipewire/sound_player.cpp',
   'src/scripting/luau_host.cpp',
   'src/scripting/luau_ext.cpp',
+  'src/scripting/luau_ext_apps.cpp',
   'src/scripting/plugin_catalog.cpp',
   'src/scripting/plugin_file_cache.cpp',
   'src/scripting/plugin_git.cpp',

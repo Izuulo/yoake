@@ -4,7 +4,6 @@
 #include "core/timer_manager.h"
 #include "lua.h"
 #include "lualib.h"
-#include "scripting/luau_host.h"
 
 #include <cmath>
 #include <memory>
@@ -12,11 +11,10 @@
 #include <utility>
 
 namespace scripting {
-  namespace {
+  namespace ext {
 
     // luau_host.cpp keeps the owning host in this thread global (its kHostKey).
     constexpr const char* kHostKey = "__noctalia_host";
-    constexpr double kMaxTimerDelayMs = 24.0 * 60.0 * 60.0 * 1000.0;
 
     LuauHost* hostFor(lua_State* L) {
       lua_getglobal(L, kHostKey);
@@ -25,20 +23,42 @@ namespace scripting {
       return host;
     }
 
-    // Worker thread: run timer `id` if it is still pending. It is removed first, so a callback that throws doesn't
-    // fire again.
-    std::optional<bool> fireTimer(LuauHost& host, std::uint64_t id, std::chrono::milliseconds budget) {
-      auto& timers = host.ext().timers;
-      const auto it = timers.find(id);
-      if (it == timers.end()) {
+    std::uint64_t addPending(lua_State* L, LuauHost& host, int index, const char* api) {
+      auto& state = host.ext();
+      if (state.pending.size() >= LuauExtState::kMaxPending) {
+        luaL_error(L, "%s: at most %d pending ext calls per entry", api, static_cast<int>(LuauExtState::kMaxPending));
+      }
+      const std::uint64_t id = state.nextId++;
+      state.pending.emplace(id, lua_ref(L, index));
+      return id;
+    }
+
+    std::optional<bool>
+    firePending(LuauHost& host, std::uint64_t id, std::chrono::milliseconds budget, const PushArgs& pushArgs) {
+      auto& pending = host.ext().pending;
+      const auto it = pending.find(id);
+      if (it == pending.end()) {
         return std::nullopt;
       }
       const int ref = it->second;
-      timers.erase(it);
-      const bool ok = host.callExtRef(ref, 0, budget);
+      pending.erase(it);
+      const int nargs = pushArgs ? pushArgs(host.state()) : 0;
+      const bool ok = host.callExtRef(ref, nargs, budget);
       lua_unref(host.state(), ref);
       return ok;
     }
+
+    void answerPending(const std::function<void(LuauHost::ExtCall)>& post, std::uint64_t id, PushArgs pushArgs) {
+      post([id, pushArgs = std::move(pushArgs)](LuauHost& host, std::chrono::milliseconds budget) {
+        return firePending(host, id, budget, pushArgs);
+      });
+    }
+
+  } // namespace ext
+
+  namespace {
+
+    constexpr double kMaxTimerDelayMs = 24.0 * 60.0 * 60.0 * 1000.0;
 
     // noctalia.ext.after(ms, fn) -> id
     int ext_after(lua_State* L) {
@@ -47,24 +67,17 @@ namespace scripting {
       if (!std::isfinite(ms) || ms < 0.0 || ms > kMaxTimerDelayMs) {
         luaL_error(L, "noctalia.ext.after: ms must be between 0 and 86400000");
       }
-      auto* host = hostFor(L);
+      auto* host = ext::hostFor(L);
       if (host == nullptr) {
         lua_pushnil(L);
         return 1;
       }
-      auto& ext = host->ext();
-      if (ext.timers.size() >= LuauExtState::kMaxTimers) {
-        luaL_error(L, "noctalia.ext.after: at most %d pending timers per entry", static_cast<int>(LuauExtState::kMaxTimers));
-      }
-      const std::uint64_t id = ext.nextId++;
-      ext.timers.emplace(id, lua_ref(L, 2));
+      const std::uint64_t id = ext::addPending(L, *host, 2, "noctalia.ext.after");
 
       // TimerManager belongs to the main loop; the firing comes back to this host's thread as an Ext event.
       const auto delay = std::chrono::milliseconds(static_cast<std::int64_t>(std::ceil(ms)));
       DeferredCall::callLater([post = host->extPoster(), delay, id] {
-        TimerManager::instance().start(0, delay, [post, id] {
-          post([id](LuauHost& h, std::chrono::milliseconds budget) { return fireTimer(h, id, budget); });
-        });
+        TimerManager::instance().start(0, delay, [post, id] { ext::answerPending(post, id); });
       });
       lua_pushnumber(L, static_cast<double>(id));
       return 1;
@@ -73,20 +86,20 @@ namespace scripting {
     // noctalia.ext.cancel(id) -> bool
     int ext_cancel(lua_State* L) {
       const auto id = static_cast<std::uint64_t>(luaL_checknumber(L, 1));
-      auto* host = hostFor(L);
+      auto* host = ext::hostFor(L);
       if (host == nullptr) {
         lua_pushboolean(L, 0);
         return 1;
       }
-      auto& timers = host->ext().timers;
-      const auto it = timers.find(id);
-      if (it == timers.end()) {
+      auto& pending = host->ext().pending;
+      const auto it = pending.find(id);
+      if (it == pending.end()) {
         lua_pushboolean(L, 0);
         return 1;
       }
       // The main-loop timer still fires; finding no entry, it does nothing.
       lua_unref(L, it->second);
-      timers.erase(it);
+      pending.erase(it);
       lua_pushboolean(L, 1);
       return 1;
     }
@@ -102,6 +115,7 @@ namespace scripting {
   void registerExtLib(lua_State* L) {
     lua_createtable(L, 0, 0);
     luaL_register(L, nullptr, kExtLib);
+    ext::registerApps(L);
     lua_setfield(L, -2, "ext");
   }
 

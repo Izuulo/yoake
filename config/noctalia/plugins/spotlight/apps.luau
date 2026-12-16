@@ -1,6 +1,7 @@
 --!nonstrict
 -- Applications: every visible .desktop app, matched on its name, generic name and keywords. Enter launches it.
--- The list is read every time Spotlight opens (find + desktop-keys.awk; desktop.luau parses).
+-- The list is read every time Spotlight opens: from Noctalia's own app index in yoake's build (noctalia.ext.apps),
+-- else from the files (find + desktop-keys.awk; desktop.luau parses).
 local Desktop = require("./desktop.luau")
 local Rank = require("./rank.luau")
 
@@ -22,6 +23,15 @@ local function dirs()
     table.insert(out, d .. "/applications")
   end
   return out
+end
+
+-- A query asked before the first read finished is answered once it has.
+local function answerWaiting()
+  if waiting then
+    local w = waiting
+    waiting = nil
+    w.guard(function() M.query(w.term, w.done, nil, w.guard) end)()
+  end
 end
 
 -- desktop-keys.awk (next to this file) cuts each .desktop file down to what desktop.luau reads; folders in priority order.
@@ -53,17 +63,32 @@ local function read()
     else
       readError = err
     end
-    if waiting then
-      local w = waiting
-      waiting = nil
-      w.guard(function() M.query(w.term, w.done, nil, w.guard) end)()
+    answerWaiting()
+  end)
+end
+
+-- Noctalia's index -> the entries desktop.luau would make, sorted the same way.
+local function readIndex()
+  noctalia.ext.apps(function(list)
+    local out = {}
+    for _, a in list do
+      table.insert(out, { id = a.id, name = a.name, generic = a.genericName, keywords = a.keywords, icon = a.icon })
     end
+    table.sort(out, function(a, b)
+      local an, bn = a.name:lower(), b.name:lower()
+      if an ~= bn then return an < bn end
+      return a.id < b.id
+    end)
+    entries = out
+    loaded = true
+    readError = nil
+    answerWaiting()
   end)
 end
 
 -- A failure to even start the read (not just one inside its callback) is kept for query to show as the error row.
 function M.open()
-  local ok, err = pcall(read)
+  local ok, err = pcall(noctalia.ext and readIndex or read)
   if not ok then readError = err end
 end
 
@@ -100,7 +125,11 @@ function M.query(term, done, _prefixed, guard)
 end
 
 function M.activate(row)
-  noctalia.runAsync({ "gtk-launch", row.id })
+  if noctalia.ext then
+    noctalia.ext.launchApp(row.id)
+  else
+    noctalia.runAsync({ "gtk-launch", row.id })
+  end
 end
 
 return M
