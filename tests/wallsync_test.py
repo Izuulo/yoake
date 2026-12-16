@@ -198,22 +198,71 @@ class Library(unittest.TestCase):
         index = self.ws.build_library(self.fx)
         open(os.path.join(self.pics, "p.png"), "wb").close()
         got = self.ws.trash_target(os.path.join(self.ws.LIB, "Pictures", "p.png"), index)
-        self.assertEqual(got, (os.path.join(os.path.realpath(self.pics), "p.png"), None))
+        self.assertEqual(got, (os.path.join(os.path.realpath(self.pics), "p.png"), None, None))
 
     def test_trash_a_video_still_is_its_video(self):
         index = self.ws.build_library(self.fx)
         got = self.ws.trash_target(os.path.join(self.ws.LIB, "Videos", "clip.png"), index)
-        self.assertEqual(got, (os.path.join(self.vids, "clip.mp4"), None))
+        self.assertEqual(got, (os.path.join(self.vids, "clip.mp4"), None, None))
 
-    def test_trash_refuses_workshop_items_and_unknown_stills(self):
+    def test_trash_a_workshop_still_is_its_item_folder(self):
         index = self.ws.build_library(self.fx)
-        target, why = self.ws.trash_target(os.path.join(self.ws.LIB, "Workshop", "A B scene · 7.jpg"), index)
+        got = self.ws.trash_target(os.path.join(self.ws.LIB, "Workshop", "A B scene · 7.jpg"), index)
+        self.assertEqual(got, (os.path.join(self.shop, "7"), None, "7"))
+
+    def test_trash_refuses_unknown_stills_and_missing_files(self):
+        index = self.ws.build_library(self.fx)
+        target, why, _ = self.ws.trash_target(os.path.join(self.ws.LIB, "Videos", "other.png"), index)
         self.assertIsNone(target)
-        self.assertIn("Steam", why)
-        target, why = self.ws.trash_target(os.path.join(self.ws.LIB, "Videos", "other.png"), index)
+        target, why, _ = self.ws.trash_target(os.path.join(self.ws.LIB, "Pictures", "missing.png"), index)
         self.assertIsNone(target)
-        target, why = self.ws.trash_target(os.path.join(self.ws.LIB, "Pictures", "missing.png"), index)
+        import shutil
+        shutil.rmtree(os.path.join(self.shop, "7"))
+        target, why, _ = self.ws.trash_target(os.path.join(self.ws.LIB, "Workshop", "A B scene · 7.jpg"), index)
         self.assertIsNone(target)
+        self.assertIn("gone", why)
+
+    def test_describe_says_what_each_kind_does(self):
+        index = self.ws.build_library(self.fx)
+        open(os.path.join(self.pics, "p.png"), "wb").close()
+        label, text = self.ws.describe_trash(os.path.join(self.ws.LIB, "Pictures", "p.png"), index)
+        self.assertEqual(label, "Move to trash")
+        label, text = self.ws.describe_trash(os.path.join(self.ws.LIB, "Videos", "clip.png"), index)
+        self.assertIn("clip.mp4", text)
+        self.ws.we_unsubscribe_tool = lambda: "/bin/true"
+        self.ws.steam_running = lambda: False
+        label, text = self.ws.describe_trash(os.path.join(self.ws.LIB, "Workshop", "A B scene · 7.jpg"), index)
+        self.assertEqual(label, "Delete and unsubscribe")
+        self.assertIn("Steam is closed", text)
+        self.ws.we_unsubscribe_tool = lambda: None
+        label, text = self.ws.describe_trash(os.path.join(self.ws.LIB, "Workshop", "A B scene · 7.jpg"), index)
+        self.assertIsNone(label)
+        self.assertIn("we-unsubscribe", text)
+
+    def test_trash_a_workshop_item_unsubscribes_then_trashes_its_folder(self):
+        self.ws.build_library(self.fx)
+        item = os.path.join(self.shop, "7")
+        self.ws.we_unsubscribe_tool = lambda: "/x/we-unsubscribe"
+        calls = []
+
+        def fake_run(args, **_):
+            calls.append(args)
+            if args[0] == "gio":
+                import shutil
+                shutil.rmtree(args[-1])
+            return type("R", (), {"returncode": 0, "stderr": "", "stdout": "we-unsubscribe: unsubscribed 1"})()
+
+        self.ws.subprocess.run = fake_run
+        try:
+            self.assertEqual(self.ws.trash(self.fx, os.path.join(self.ws.LIB, "Workshop", "A B scene · 7.jpg")), 0)
+        finally:
+            import subprocess
+            self.ws.subprocess.run = subprocess.run
+        self.assertEqual(calls[0], ["/x/we-unsubscribe", "7"])
+        self.assertEqual(calls[1], ["gio", "trash", "--", item])
+        self.assertEqual(calls[2][:3], ["skwd", "wall", "delete"])
+        self.assertEqual(json.loads(calls[2][3]), {"name": "7", "type": "we", "we_id": "7"})
+        self.assertEqual(os.listdir(os.path.join(self.ws.LIB, "Workshop")), ["Clip · 9.jpg"])
 
     def test_trash_a_video_runs_gio_on_it_and_drops_its_still(self):
         self.ws.build_library(self.fx)

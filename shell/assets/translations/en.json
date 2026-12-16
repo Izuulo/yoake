@@ -5575,7 +5575,7 @@
       "close": "Close wallpaper panel",
       "context-menu": {
         "open-folder": "Open containing folder",
-        "trash": "Move to trash"
+        "trash": "Move to trash…"
       },
       "color-title": "Wallpaper color",
       "favorite-add": "Add to favorites",
@@ -5593,6 +5593,14 @@
       "sort-name-desc": "Sort by name (Z-A)",
       "sort-random": "Sort by random (shuffle)",
       "title": "Wallpaper",
+      "trash-confirm": {
+        "action": "Move to trash",
+        "blocked": "This wallpaper can't be moved to the trash.",
+        "detail": "You can restore it from the trash.",
+        "title": "Move to trash?",
+        "title-custom": "{action}?",
+        "working": "Working…"
+      },
       "trash-failed": "Couldn't move {name} to the trash",
       "unfavorite-current": "Remove current wallpaper from favorites"
     }

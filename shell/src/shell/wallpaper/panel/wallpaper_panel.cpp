@@ -1,6 +1,7 @@
 #include "shell/wallpaper/panel/wallpaper_panel.h"
 
 #include "config/config_service.h"
+#include "core/deferred_call.h"
 #include "core/input/keybind_matcher.h"
 #include "core/log.h"
 #include "core/random.h"
@@ -9,6 +10,7 @@
 #include "i18n/i18n.h"
 #include "net/url_open.h"
 #include "notification/notifications.h"
+#include "render/animation/animation_manager.h"
 #include "render/codecs/thumbnail_service.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
@@ -27,7 +29,12 @@
 #include "theme/custom_palettes.h"
 #include "theme/theme_service.h"
 #include "ui/builders.h"
+#include "ui/controls/box.h"
+#include "ui/controls/button.h"
 #include "ui/controls/context_menu_popup.h"
+#include "ui/controls/flex.h"
+#include "ui/controls/image.h"
+#include "ui/controls/label.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "util/file_utils.h"
@@ -40,6 +47,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
+#include <numbers>
 #include <random>
 #include <string_view>
 #include <system_error>
@@ -64,6 +72,21 @@ namespace {
 
   constexpr std::int32_t kEntryMenuOpenFolder = 1;
   constexpr std::int32_t kEntryMenuTrash = 2;
+  // The trash confirmation card: its width, and how far it rises in, drops away, and shakes on failure.
+  constexpr float kTrashCardWidth = 400.0F;
+  constexpr float kTrashCardRise = 18.0F;
+  constexpr float kTrashCardDrop = 56.0F;
+  constexpr float kTrashCardShake = 9.0F;
+  constexpr float kTrashScrimAlpha = 0.55F;
+  // A trash command may wait on another program (e.g. a store client unsubscribing an item).
+  constexpr auto kTrashCommandTimeout = std::chrono::seconds(90);
+  constexpr auto kTrashDescribeTimeout = std::chrono::seconds(5);
+
+  std::string trashCommandFor(const char* envName, const std::string& fallback, const std::string& path) {
+    const char* custom = std::getenv(envName);
+    const std::string base = custom != nullptr && *custom != '\0' ? std::string(custom) : fallback;
+    return base.empty() ? std::string{} : base + " " + StringUtils::shellQuote(path);
+  }
   constexpr auto kFilterDebounceInterval = std::chrono::milliseconds(120);
   constexpr float kMinTileWidth = 180.0F;
   constexpr float kMonitorSelectMinWidth = 136.0F;
@@ -905,6 +928,120 @@ void WallpaperPanel::create() {
       )
   );
 
+  // Move-to-trash confirmation, drawn over the whole panel (laid out by hand in layoutTrashConfirm). A click on the
+  // scrim cancels; the card swallows its own clicks.
+  {
+    const float cardPad = Style::spaceLg * scale;
+    const float innerW = (kTrashCardWidth * scale) - (cardPad * 2.0F);
+    auto overlay = ui::inputArea({
+        .out = &m_trashOverlay,
+        .zIndex = 100,
+        .visible = false,
+        .participatesInLayout = false,
+        .onClick = [this](const InputArea::PointerData& /*data*/) {
+          if (!m_trashBusy) {
+            closeTrashConfirm();
+          }
+        },
+    });
+    overlay->addChild(
+        ui::box({
+            .out = &m_trashScrim,
+            .fill = colorSpecFromRole(ColorRole::Scrim, kTrashScrimAlpha),
+            .styleRadius = Style::radiusXl,
+            .styleRadiusScale = scale,
+        })
+    );
+
+    auto cardArea = ui::inputArea({
+        .out = &m_trashCardArea,
+        .onClick = [](const InputArea::PointerData& /*data*/) {},
+    });
+    auto card = ui::column({
+        .out = &m_trashCard,
+        .align = FlexAlign::Stretch,
+        .gap = Style::spaceSm * scale,
+        .padding = cardPad,
+        .styleRadius = Style::radiusXl,
+        .styleRadiusScale = scale,
+        .configure = [scale](Flex& flex) { flex.setCardStyle(scale); },
+    });
+    card->addChild(
+        ui::image({
+            .out = &m_trashPreview,
+            .fit = ImageFit::Cover,
+            .styleRadius = Style::radiusLg,
+            .styleRadiusScale = scale,
+            .width = innerW,
+            .height = std::round(innerW * 9.0F / 16.0F),
+        })
+    );
+    card->addChild(
+        ui::label({
+            .out = &m_trashTitle,
+            .fontSize = Style::fontSizeTitle * scale,
+            .fontWeight = FontWeight::Bold,
+            .color = colorSpecFromRole(ColorRole::OnSurface),
+            .maxWidth = innerW,
+            .maxLines = 1,
+            .ellipsize = TextEllipsize::End,
+        })
+    );
+    card->addChild(
+        ui::label({
+            .out = &m_trashName,
+            .fontSize = Style::fontSizeCaption * scale,
+            .color = colorSpecFromRole(ColorRole::Primary),
+            .maxWidth = innerW,
+            .maxLines = 1,
+            .ellipsize = TextEllipsize::Middle,
+        })
+    );
+    card->addChild(
+        ui::label({
+            .out = &m_trashDetail,
+            .fontSize = Style::fontSizeCaption * scale,
+            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+            .maxWidth = innerW,
+            .maxLines = 4,
+        })
+    );
+    card->addChild(
+        ui::row(
+            {.align = FlexAlign::Center, .gap = Style::spaceSm * scale}, ui::spacer(),
+            ui::button({
+                .out = &m_trashCancelButton,
+                .text = i18n::tr("common.actions.cancel"),
+                .fontSize = Style::fontSizeBody * scale,
+                .variant = ButtonVariant::Ghost,
+                .minHeight = Style::controlHeightSm * scale,
+                .paddingV = Style::spaceXs * scale,
+                .paddingH = Style::spaceMd * scale,
+                .styleRadius = Style::radiusMd,
+                .styleRadiusScale = scale,
+                .onClick = [this] { closeTrashConfirm(); },
+            }),
+            ui::button({
+                .out = &m_trashConfirmButton,
+                .text = i18n::tr("wallpaper.panel.trash-confirm.action"),
+                .glyph = "trash",
+                .fontSize = Style::fontSizeBody * scale,
+                .glyphSize = Style::fontSizeBody * scale,
+                .variant = ButtonVariant::Destructive,
+                .minHeight = Style::controlHeightSm * scale,
+                .paddingV = Style::spaceXs * scale,
+                .paddingH = Style::spaceMd * scale,
+                .styleRadius = Style::radiusMd,
+                .styleRadiusScale = scale,
+                .onClick = [this] { confirmTrash(); },
+            })
+        )
+    );
+    cardArea->addChild(std::move(card));
+    overlay->addChild(std::move(cardArea));
+    root->addChild(std::move(overlay));
+  }
+
   setRoot(std::move(root));
   if (m_animations != nullptr) {
     this->root()->setAnimationManager(m_animations);
@@ -949,6 +1086,7 @@ void WallpaperPanel::doLayout(Renderer& renderer, float width, float height) {
 
   m_rootLayout->setSize(width, height);
   m_rootLayout->layout(renderer);
+  layoutTrashConfirm(renderer, width, height);
   m_dirty = false;
 }
 
@@ -1033,6 +1171,24 @@ void WallpaperPanel::syncFillModeControl() {
 
 void WallpaperPanel::onClose() {
   closeEntryMenu();
+  cancelTrashAnimations();
+  // A trash still running finishes on its own (afterTrash); only the card goes.
+  ++m_trashGeneration;
+  m_trashEntry.reset();
+  m_trashBusy = false;
+  m_trashClosing = false;
+  m_trashPreviewPending = false;
+  m_trashReturnFocus = nullptr;
+  m_trashOverlay = nullptr;
+  m_trashScrim = nullptr;
+  m_trashCardArea = nullptr;
+  m_trashCard = nullptr;
+  m_trashPreview = nullptr;
+  m_trashTitle = nullptr;
+  m_trashName = nullptr;
+  m_trashDetail = nullptr;
+  m_trashCancelButton = nullptr;
+  m_trashConfirmButton = nullptr;
   m_pendingSelectionIndex.reset();
   m_filterDebounceTimer.stop();
   m_pendingFilterQuery.clear();
@@ -1079,10 +1235,26 @@ void WallpaperPanel::onClose() {
 }
 
 bool WallpaperPanel::handleGlobalKey(
-    std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool /*repeat*/
+    std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat
 ) {
   if (!pressed || preedit) {
     return false;
+  }
+
+  // The trash card is modal: Enter (or Delete again) confirms, Escape cancels, nothing reaches the grid behind it.
+  if (m_trashEntry.has_value()) {
+    if (KeybindMatcher::matches(KeybindAction::Cancel, sym, modifiers)) {
+      if (!m_trashBusy) {
+        closeTrashConfirm();
+      }
+    } else if (
+        !repeat
+        && (KeybindMatcher::matches(KeybindAction::Validate, sym, modifiers)
+            || KeybindMatcher::matches(KeybindAction::Delete, sym, modifiers))
+    ) {
+      confirmTrash();
+    }
+    return true;
   }
 
   auto& dispatcher = PanelManager::instance().inputDispatcher();
@@ -1674,42 +1846,66 @@ void WallpaperPanel::openFolder(const std::filesystem::path& dir) {
 }
 
 void WallpaperPanel::trashEntry(const WallpaperEntry& entry) {
-  if (entry.isDir || m_config == nullptr) {
+  if (entry.isDir || m_config == nullptr || m_trashBusy) {
     return;
   }
 
-  // Copy first: the refresh below replaces m_visibleEntries, which `entry` may point into.
   const std::string path = entry.absPath.string();
   const std::string name = entry.absPath.filename().string();
   // NOCTALIA_WALLPAPER_TRASH_COMMAND (a shell command, given the path as its last word) replaces `gio trash`, for
-  // wallpaper folders whose entries stand for other files. On failure its stderr becomes the notification's text.
-  const char* custom = std::getenv("NOCTALIA_WALLPAPER_TRASH_COMMAND");
-  const std::string base = custom != nullptr && *custom != '\0' ? std::string(custom) : std::string("gio trash");
-  const std::string command = base + " " + StringUtils::shellQuote(path);
+  // wallpaper folders whose entries stand for other files. On failure its stderr is shown on the card.
+  const std::string command = trashCommandFor("NOCTALIA_WALLPAPER_TRASH_COMMAND", "gio trash", path);
 
   process::RunOptions options;
-  options.timeout = std::chrono::seconds(15);
+  options.timeout = kTrashCommandTimeout;
   options.maxOutputBytes = 4096;
-  const process::RunResult result = process::runSync(command, options);
-  if (!result) {
-    const std::string reason = std::string(StringUtils::trimView(result.err));
-    kLog.warn("trash command failed (exit {}): {}", result.exitCode, reason);
-    notify::error(
-        "Noctalia", i18n::tr("wallpaper.panel.trash-failed", "name", name),
-        result.timedOut ? std::string("timed out") : reason
-    );
-    return;
+  const std::uint64_t generation = m_trashGeneration;
+  const std::weak_ptr<int> alive = m_aliveToken;
+  const bool launched = process::runAsync(
+      command,
+      process::RunCallbacks{
+          .onExit =
+              [this, alive, generation, path, name](process::RunResult result) {
+                // Worker thread: hand the result to the main loop.
+                const bool ok = static_cast<bool>(result);
+                std::string reason =
+                    result.timedOut ? std::string("timed out") : std::string(StringUtils::trimView(result.err));
+                if (!ok && reason.empty()) {
+                  reason = std::string(StringUtils::trimView(result.out));
+                }
+                DeferredCall::callLater([this, alive, generation, path, name, ok, reason = std::move(reason)] {
+                  if (alive.expired()) {
+                    return;
+                  }
+                  if (ok) {
+                    kLog.info("moved wallpaper to trash: {}", path);
+                    afterTrash(path);
+                  } else {
+                    kLog.warn("trash command failed: {}", reason);
+                  }
+                  onTrashFinished(generation, ok, reason, name);
+                });
+              },
+      },
+      options
+  );
+  if (!launched) {
+    onTrashFinished(generation, false, "could not start the trash command", name);
   }
-  kLog.info("moved wallpaper to trash: {}", path);
+}
 
-  if (m_config->isWallpaperFavorite(path)) {
+void WallpaperPanel::afterTrash(const std::string& path) {
+  if (m_config != nullptr && m_config->isWallpaperFavorite(path)) {
     m_config->removeWallpaperFavorite(path);
-  }
-  if (hasVisibleSelection()) {
-    m_pendingSelectionIndex = m_selectedVisibleIndex;
   }
   if (m_scanner != nullptr) {
     m_scanner->invalidate();
+  }
+  if (m_rootLayout == nullptr) {
+    return; // closed meanwhile: the next open rescans
+  }
+  if (hasVisibleSelection()) {
+    m_pendingSelectionIndex = m_selectedVisibleIndex;
   }
   refreshVisibleEntries();
   resetSelection();
@@ -1717,6 +1913,326 @@ void WallpaperPanel::trashEntry(const WallpaperEntry& entry) {
   syncBrowseChrome();
   m_dirty = true;
   PanelManager::instance().refresh();
+}
+
+void WallpaperPanel::openTrashConfirm(const WallpaperEntry& entry) {
+  if (entry.isDir || m_trashOverlay == nullptr || m_trashEntry.has_value()) {
+    return;
+  }
+  cancelTrashAnimations();
+  ++m_trashGeneration;
+  m_trashEntry = entry;
+  m_trashBusy = false;
+  m_trashBlocked = false;
+  m_trashClosing = false;
+  m_trashPreviewPending = true;
+  m_trashActionLabel = i18n::tr("wallpaper.panel.trash-confirm.action");
+
+  m_trashTitle->setText(i18n::tr("wallpaper.panel.trash-confirm.title"));
+  m_trashName->setText(entry.absPath.filename().string());
+  m_trashDetail->setText(i18n::tr("wallpaper.panel.trash-confirm.detail"));
+  m_trashDetail->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
+  m_trashConfirmButton->setText(m_trashActionLabel);
+  m_trashConfirmButton->setGlyph("trash");
+  m_trashPreview->setSaturation(1.0F);
+  setTrashBusy(false);
+
+  auto& dispatcher = PanelManager::instance().inputDispatcher();
+  m_trashReturnFocus = dispatcher.focusedArea();
+  m_trashOverlay->setVisible(true);
+  if (m_trashConfirmButton->inputArea() != nullptr) {
+    dispatcher.setFocus(m_trashConfirmButton->inputArea());
+  }
+
+  // Rise in with a little overshoot.
+  applyTrashConfirmProgress(0.0F);
+  if (m_animations != nullptr) {
+    m_trashAnimId = m_animations->animate(
+        0.0F, 1.0F, static_cast<float>(Style::animNormal) * 1.4F, Easing::EaseOutBack,
+        [this](float t) { applyTrashConfirmProgress(t); }, [this] { m_trashAnimId = 0; }, m_trashOverlay
+    );
+  } else {
+    applyTrashConfirmProgress(1.0F);
+  }
+
+  // NOCTALIA_WALLPAPER_TRASH_DESCRIBE_COMMAND (path appended) may say what the trash command will do: the first line
+  // of its output names the action, the rest explains it. A non-zero exit means the wallpaper can't be trashed, and
+  // its stderr says why.
+  const std::string describe =
+      trashCommandFor("NOCTALIA_WALLPAPER_TRASH_DESCRIBE_COMMAND", std::string{}, entry.absPath.string());
+  if (!describe.empty()) {
+    process::RunOptions options;
+    options.timeout = kTrashDescribeTimeout;
+    options.maxOutputBytes = 4096;
+    const std::uint64_t generation = m_trashGeneration;
+    const std::weak_ptr<int> alive = m_aliveToken;
+    (void)process::runAsync(
+        describe,
+        process::RunCallbacks{
+            .onExit =
+                [this, alive, generation](process::RunResult result) {
+                  const bool ok = static_cast<bool>(result);
+                  DeferredCall::callLater([this, alive, generation, ok, out = std::move(result.out),
+                                           err = std::move(result.err)] {
+                    if (!alive.expired()) {
+                      onTrashDescribed(generation, ok, out, err);
+                    }
+                  });
+                },
+        },
+        options
+    );
+  }
+
+  m_dirty = true;
+  PanelManager::instance().refresh();
+}
+
+void WallpaperPanel::onTrashDescribed(
+    std::uint64_t generation, bool ok, const std::string& out, const std::string& err
+) {
+  if (generation != m_trashGeneration || !m_trashEntry.has_value() || m_trashBusy || m_trashTitle == nullptr) {
+    return;
+  }
+  if (!ok) {
+    const std::string reason(StringUtils::trimView(err));
+    m_trashBlocked = true;
+    m_trashDetail->setText(reason.empty() ? i18n::tr("wallpaper.panel.trash-confirm.blocked") : reason);
+    m_trashDetail->setColor(colorSpecFromRole(ColorRole::Error));
+    setTrashBusy(false);
+  } else {
+    const std::string_view text = StringUtils::trimView(out);
+    const std::size_t newline = text.find('\n');
+    const std::string action(StringUtils::trimView(text.substr(0, newline)));
+    const std::string detail(
+        newline == std::string_view::npos ? std::string_view{} : StringUtils::trimView(text.substr(newline + 1))
+    );
+    if (!action.empty()) {
+      m_trashActionLabel = action;
+      m_trashConfirmButton->setText(action);
+      m_trashTitle->setText(i18n::tr("wallpaper.panel.trash-confirm.title-custom", "action", action));
+    }
+    if (!detail.empty()) {
+      m_trashDetail->setText(detail);
+    }
+  }
+  m_dirty = true;
+  PanelManager::instance().refresh();
+}
+
+void WallpaperPanel::confirmTrash() {
+  if (!m_trashEntry.has_value() || m_trashBusy || m_trashBlocked || m_trashClosing) {
+    return;
+  }
+  setTrashBusy(true);
+  m_trashDetail->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
+  m_trashConfirmButton->setText(i18n::tr("wallpaper.panel.trash-confirm.working"));
+  m_trashConfirmButton->setGlyph("hourglass");
+
+  // The colour drains out of the preview while the command runs.
+  if (m_animations != nullptr && m_trashPreview != nullptr) {
+    if (m_trashFxAnimId != 0) {
+      m_animations->cancel(m_trashFxAnimId);
+    }
+    m_trashFxAnimId = m_animations->animate(
+        1.0F, 0.0F, static_cast<float>(Style::animSlow) * 1.5F, Easing::EaseInOutQuad,
+        [this](float v) {
+          if (m_trashPreview != nullptr) {
+            m_trashPreview->setSaturation(v);
+            m_trashPreview->setOpacity(0.55F + (0.45F * v));
+          }
+        },
+        [this] { m_trashFxAnimId = 0; }, m_trashPreview
+    );
+  }
+  m_dirty = true;
+  PanelManager::instance().refresh();
+
+  const WallpaperEntry entry = *m_trashEntry;
+  trashEntry(entry);
+}
+
+void WallpaperPanel::onTrashFinished(
+    std::uint64_t generation, bool ok, const std::string& reason, const std::string& name
+) {
+  if (generation != m_trashGeneration || !m_trashEntry.has_value() || m_trashOverlay == nullptr) {
+    if (!ok && !m_trashEntry.has_value()) {
+      // The card is gone (panel closed): say it some other way.
+      notify::error("Noctalia", i18n::tr("wallpaper.panel.trash-failed", "name", name), reason);
+    }
+    return;
+  }
+
+  if (ok) {
+    // Drop the card away, fading the scrim off the refreshed grid.
+    m_trashClosing = true;
+    m_trashBusy = false;
+    cancelTrashAnimations();
+    const float scale = contentScale();
+    if (m_animations == nullptr) {
+      closeTrashConfirm();
+      return;
+    }
+    m_trashAnimId = m_animations->animate(
+        0.0F, 1.0F, static_cast<float>(Style::animNormal) * 1.5F, Easing::EaseInQuad,
+        [this, scale](float d) {
+          if (m_trashOverlay == nullptr || m_trashCardArea == nullptr) {
+            return;
+          }
+          m_trashOverlay->setOpacity(1.0F - d);
+          m_trashCardArea->setScale(1.0F - (0.22F * d));
+          m_trashCardArea->setTranslate(0.0F, kTrashCardDrop * scale * d);
+          m_trashCardArea->setRotation(0.06F * d);
+        },
+        [this] {
+          m_trashAnimId = 0;
+          m_trashClosing = false;
+          closeTrashConfirm();
+        },
+        m_trashOverlay
+    );
+    return;
+  }
+
+  // Failed: colour back, the reason on the card, and a shake.
+  setTrashBusy(false);
+  m_trashConfirmButton->setText(m_trashActionLabel);
+  m_trashConfirmButton->setGlyph("trash");
+  m_trashDetail->setText(reason.empty() ? i18n::tr("wallpaper.panel.trash-confirm.blocked") : reason);
+  m_trashDetail->setColor(colorSpecFromRole(ColorRole::Error));
+  if (m_trashFxAnimId != 0 && m_animations != nullptr) {
+    m_animations->cancel(m_trashFxAnimId);
+    m_trashFxAnimId = 0;
+  }
+  if (m_trashPreview != nullptr) {
+    m_trashPreview->setSaturation(1.0F);
+    m_trashPreview->setOpacity(1.0F);
+  }
+  if (m_animations != nullptr) {
+    const float amplitude = kTrashCardShake * contentScale();
+    m_trashFxAnimId = m_animations->animate(
+        0.0F, 1.0F, static_cast<float>(Style::animSlow), Easing::Linear,
+        [this, amplitude](float s) {
+          if (m_trashCardArea != nullptr) {
+            const float x = std::sin(s * std::numbers::pi_v<float> * 6.0F) * (1.0F - s) * amplitude;
+            m_trashCardArea->setTranslate(x, 0.0F);
+          }
+        },
+        [this] {
+          m_trashFxAnimId = 0;
+          if (m_trashCardArea != nullptr) {
+            m_trashCardArea->setTranslate(0.0F, 0.0F);
+          }
+        },
+        m_trashCardArea
+    );
+  }
+  m_dirty = true;
+  PanelManager::instance().refresh();
+}
+
+void WallpaperPanel::closeTrashConfirm() {
+  if (!m_trashEntry.has_value() || m_trashOverlay == nullptr) {
+    return;
+  }
+  const bool dropped = m_trashOverlay->opacity() <= 0.01F;
+  const auto finish = [this] {
+    m_trashAnimId = 0;
+    m_trashClosing = false;
+    if (m_trashOverlay == nullptr) {
+      return;
+    }
+    m_trashOverlay->setVisible(false);
+    if (m_trashPreview != nullptr) {
+      m_trashPreview->setSaturation(1.0F);
+      m_trashPreview->setOpacity(1.0F);
+    }
+    m_trashEntry.reset();
+    ++m_trashGeneration;
+    auto& dispatcher = PanelManager::instance().inputDispatcher();
+    InputArea* back = m_trashReturnFocus;
+    m_trashReturnFocus = nullptr;
+    if (back == nullptr || !(isDescendantOf(back, m_rootLayout))) {
+      back = m_grid != nullptr ? m_grid->focusArea() : nullptr;
+    }
+    dispatcher.setFocus(back);
+    m_dirty = true;
+    PanelManager::instance().refresh();
+  };
+
+  cancelTrashAnimations();
+  if (dropped || m_animations == nullptr) {
+    finish();
+    return;
+  }
+  // Sink back down.
+  m_trashClosing = true;
+  m_trashAnimId = m_animations->animate(
+      1.0F, 0.0F, static_cast<float>(Style::animNormal), Easing::EaseOutCubic,
+      [this](float t) { applyTrashConfirmProgress(t); }, finish, m_trashOverlay
+  );
+}
+
+void WallpaperPanel::applyTrashConfirmProgress(float t) {
+  if (m_trashOverlay == nullptr || m_trashCardArea == nullptr) {
+    return;
+  }
+  m_trashOverlay->setOpacity(std::clamp(t, 0.0F, 1.0F));
+  m_trashCardArea->setScale(0.9F + (0.1F * t));
+  m_trashCardArea->setTranslate(0.0F, (1.0F - t) * kTrashCardRise * contentScale());
+  m_trashCardArea->setRotation(0.0F);
+}
+
+void WallpaperPanel::setTrashBusy(bool busy) {
+  m_trashBusy = busy;
+  if (m_trashCancelButton != nullptr) {
+    m_trashCancelButton->setEnabled(!busy);
+  }
+  if (m_trashConfirmButton != nullptr) {
+    m_trashConfirmButton->setEnabled(!busy && !m_trashBlocked);
+  }
+}
+
+void WallpaperPanel::cancelTrashAnimations() {
+  if (m_animations == nullptr) {
+    m_trashAnimId = 0;
+    m_trashFxAnimId = 0;
+    return;
+  }
+  if (m_trashAnimId != 0) {
+    m_animations->cancel(m_trashAnimId);
+    m_trashAnimId = 0;
+  }
+  if (m_trashFxAnimId != 0) {
+    m_animations->cancel(m_trashFxAnimId);
+    m_trashFxAnimId = 0;
+  }
+}
+
+void WallpaperPanel::layoutTrashConfirm(Renderer& renderer, float width, float height) {
+  if (m_trashOverlay == nullptr || !m_trashOverlay->visible() || m_trashCard == nullptr) {
+    return;
+  }
+  m_trashOverlay->setPosition(0.0F, 0.0F);
+  m_trashOverlay->setSize(width, height);
+  m_trashScrim->setPosition(0.0F, 0.0F);
+  m_trashScrim->setSize(width, height);
+
+  if (m_trashPreviewPending && m_trashEntry.has_value() && m_trashPreview != nullptr) {
+    m_trashPreviewPending = false;
+    (void)m_trashPreview->setSourceFile(
+        renderer, m_trashEntry->absPath.string(), {.targetSize = static_cast<int>(std::round(m_trashPreview->width()))}
+    );
+  }
+
+  const float scale = contentScale();
+  const float cardW = std::min(kTrashCardWidth * scale, std::max(0.0F, width - (Style::spaceLg * scale * 2.0F)));
+  LayoutConstraints constraints = LayoutConstraints::unconstrained();
+  constraints.setExactWidth(cardW);
+  const LayoutSize size = m_trashCard->measure(renderer, constraints);
+  m_trashCard->arrange(renderer, LayoutRect{.x = 0.0F, .y = 0.0F, .width = cardW, .height = size.height});
+  m_trashCardArea->setSize(cardW, size.height);
+  m_trashCardArea->setPosition(std::round((width - cardW) * 0.5F), std::round((height - size.height) * 0.5F));
 }
 
 void WallpaperPanel::closeEntryMenu() {
@@ -1745,15 +2261,24 @@ void WallpaperPanel::openEntryMenu(std::size_t index, float anchorX, float ancho
   }
 
   std::vector<ContextMenuControlEntry> entries;
-  entries.push_back(ContextMenuControlEntry{
-      .id = kEntryMenuOpenFolder,
-      .label = i18n::tr("wallpaper.panel.context-menu.open-folder"),
-  });
+  entries.push_back(
+      ContextMenuControlEntry{
+          .id = kEntryMenuOpenFolder,
+          .label = i18n::tr("wallpaper.panel.context-menu.open-folder"),
+          .glyph = "folder-open",
+      }
+  );
   if (!entry.isDir) {
-    entries.push_back(ContextMenuControlEntry{
-        .id = kEntryMenuTrash,
-        .label = i18n::tr("wallpaper.panel.context-menu.trash"),
-    });
+    entries.push_back(ContextMenuControlEntry{.separator = true});
+    entries.push_back(
+        ContextMenuControlEntry{
+            .id = kEntryMenuTrash,
+            .label = i18n::tr("wallpaper.panel.context-menu.trash"),
+            .glyph = "trash",
+            .shortcut = std::string("Del"),
+            .destructive = true,
+        }
+    );
   }
 
   const float scale = contentScale();
@@ -1777,7 +2302,7 @@ void WallpaperPanel::openEntryMenu(std::size_t index, float anchorX, float ancho
         openFolder(entry.isDir ? entry.absPath : entry.absPath.parent_path());
       }
     } else if (item.id == kEntryMenuTrash) {
-      trashEntry(entry);
+      openTrashConfirm(entry);
     }
   });
 
@@ -1915,9 +2440,16 @@ bool WallpaperPanel::handleKeyEvent(std::uint32_t sym, std::uint32_t modifiers) 
   }
 
   if (KeybindMatcher::matches(KeybindAction::Delete, sym, modifiers)) {
+    // In the filter field, Delete edits its text.
+    if (m_filterInput != nullptr
+        && m_filterInput->inputArea() != nullptr
+        && m_filterInput->inputArea()->focused()
+        && !m_filterInput->value().empty()) {
+      return false;
+    }
     if (hasVisibleSelection() && !m_visibleEntries[m_selectedVisibleIndex].isDir) {
       const WallpaperEntry entry = m_visibleEntries[m_selectedVisibleIndex];
-      trashEntry(entry);
+      openTrashConfirm(entry);
     }
     return true;
   }

@@ -18,11 +18,14 @@
 #include <unordered_set>
 #include <vector>
 
+class Box;
 class Button;
 class ConfigService;
 class ContextMenuPopup;
 class Flex;
+class Image;
 class Input;
+class InputArea;
 class Label;
 class Segmented;
 class Select;
@@ -91,6 +94,17 @@ private:
   void toggleFavoriteForPath(const std::string& path);
   void openFolder(const std::filesystem::path& dir);
   void trashEntry(const WallpaperEntry& entry);
+  // Move-to-trash confirmation: a card over the grid with the wallpaper's preview.
+  void openTrashConfirm(const WallpaperEntry& entry);
+  void closeTrashConfirm();
+  void confirmTrash();
+  void onTrashFinished(std::uint64_t generation, bool ok, const std::string& reason, const std::string& name);
+  void onTrashDescribed(std::uint64_t generation, bool ok, const std::string& out, const std::string& err);
+  void afterTrash(const std::string& path);
+  void layoutTrashConfirm(Renderer& renderer, float width, float height);
+  void applyTrashConfirmProgress(float t);
+  void setTrashBusy(bool busy);
+  void cancelTrashAnimations();
   void openEntryMenu(std::size_t index, float anchorX, float anchorY);
   void closeEntryMenu();
   void syncThemeControls();
@@ -158,6 +172,30 @@ private:
   Spinner* m_spinner = nullptr;
   std::unique_ptr<WallpaperGridAdapter> m_adapter;
   std::unique_ptr<ContextMenuPopup> m_entryMenu;
+
+  InputArea* m_trashOverlay = nullptr;
+  Box* m_trashScrim = nullptr;
+  InputArea* m_trashCardArea = nullptr;
+  Flex* m_trashCard = nullptr;
+  Image* m_trashPreview = nullptr;
+  Label* m_trashTitle = nullptr;
+  Label* m_trashName = nullptr;
+  Label* m_trashDetail = nullptr;
+  Button* m_trashCancelButton = nullptr;
+  Button* m_trashConfirmButton = nullptr;
+  // The wallpaper being confirmed; set while the card is up.
+  std::optional<WallpaperEntry> m_trashEntry;
+  std::string m_trashActionLabel;
+  bool m_trashBusy = false;
+  bool m_trashBlocked = false;
+  bool m_trashClosing = false;
+  bool m_trashPreviewPending = false;
+  std::uint64_t m_trashGeneration = 0;
+  std::uint32_t m_trashAnimId = 0;
+  std::uint32_t m_trashFxAnimId = 0;
+  InputArea* m_trashReturnFocus = nullptr;
+  // Async command results land on the main loop after the panel may be gone.
+  std::shared_ptr<int> m_aliveToken = std::make_shared<int>(0);
 
   std::vector<MonitorChoice> m_monitorChoices;
   std::size_t m_selectedMonitorIndex = 0;
