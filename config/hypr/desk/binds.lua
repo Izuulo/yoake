@@ -14,35 +14,42 @@ local SIDE     = ws.side
 
 -- ## Shell (Noctalia)
 -- Spotlight over a fullscreen window (KDE's Super): the bar and Spotlight are on the top layer, which a fullscreen window
--- hides. So the window drops to maximised while Spotlight is open (the app keeps its fullscreen state, so a video keeps
--- its fullscreen UI) and goes back once Spotlight leaves its submap: unless the window has changed state since (Super+F,
--- or Hyprland unmaximised it for a window opened or focused over it) or another window on its workspace took the focus.
-local open_spotlight = exec("noctalia msg plugin yoake/spotlight:svc all open")
-local FS_FULLSCREEN, FS_MAXIMIZED = 2, 1   -- Hyprland's internal fullscreen modes
-local unfull = nil   -- { address, workspace id, client mode, seen }: the window Spotlight dropped to maximised
+-- hides. The window is left as it is (resizing it made a YouTube video in Brave flash black): instead the bar and its
+-- glass are lifted over it. Hyprland decides on each map and each layer change whether a top layer may draw over a
+-- fullscreen window (layers:allow_new_top_layers_over_existing_fullscreen), so a trip to the overlay layer and back
+-- lifts them with that on; Spotlight is shown afresh each time, so it's over the window anyway. Once Spotlight leaves
+-- its submap the same trip with it off puts the bar back under the window (the bar is still showing until then, so the
+-- overlay step can't flash it).
+local FS_FULLSCREEN = 2   -- Hyprland's internal mode for a real fullscreen (1 is maximised)
+local function over_fullscreen(on)
+    hl.config({ layers = { allow_new_top_layers_over_existing_fullscreen = on } })
+end
+local function relayer(mon)   -- the bar (yoake's is "default") and its glass (desk/rules.lua) through overlay and back
+    return "noctalia msg bar-layer-set overlay default " .. mon .. "; noctalia msg bar-layer-set top default " .. mon
+        .. "; noctalia msg plugin yoake/glass:svc all relayer"
+end
+local lifted = nil   -- { mon, seen }: the monitor whose bar Spotlight lifted over a fullscreen window
 local function spotlight()
+    if lifted and not lifted.seen then lifted = nil end   -- the last open never reached Spotlight (Noctalia down)
+    over_fullscreen(true)
+    local open = "noctalia msg plugin yoake/spotlight:svc all open"
     local w = hl.get_active_window()
-    if unfull and not unfull.seen then unfull = nil end   -- the last open never reached Spotlight (Noctalia down)
-    if not unfull and w and w.fullscreen == FS_FULLSCREEN then
-        unfull = { address = w.address, ws = w.workspace and w.workspace.id, client = w.fullscreen_client, seen = false }
-        hl.dispatch(hl.dsp.window.fullscreen_state({ internal = FS_MAXIMIZED, client = w.fullscreen_client,
-            window = "address:" .. w.address }))
+    if not lifted and w and w.fullscreen == FS_FULLSCREEN and w.monitor then
+        lifted = { mon = w.monitor.name, seen = false }
+        open = relayer(lifted.mon) .. "; " .. open
     end
-    hl.dispatch(open_spotlight)
+    hl.dispatch(exec(open))
 end
 hl.on("keybinds.submap", function(name)
-    if not unfull then return end
-    if name:match("^spotlight") then unfull.seen = true return end
-    if not unfull.seen then return end   -- Spotlight never got as far as its submap: nothing to undo yet
-    local u = unfull
-    unfull = nil
-    local ok, w = pcall(hl.get_window, "address:" .. u.address)
-    if not ok or not w or w.fullscreen ~= FS_MAXIMIZED then return end
-    local a = hl.get_active_window()
-    local ws = a and a.workspace and a.workspace.id
-    if a and a.address ~= u.address and ws == u.ws then return end   -- picked another window beside it: leave it
-    hl.dispatch(hl.dsp.window.fullscreen_state({ internal = FS_FULLSCREEN, client = u.client,
-        window = "address:" .. u.address }))
+    if not lifted then return end
+    if name:match("^spotlight") then lifted.seen = true return end
+    if not lifted.seen then return end   -- Spotlight never got as far as its submap: nothing to put back yet
+    local mon = lifted.mon
+    lifted = nil
+    -- off until Noctalia has made the layer changes, then on again for the next Spotlight
+    over_fullscreen(false)
+    hl.dispatch(exec(relayer(mon) .. "; sleep 0.3; hyprctl eval "
+        .. "'hl.config({ layers = { allow_new_top_layers_over_existing_fullscreen = true } })'"))
 end)
 bind("SUPER + SUPER_L", spotlight, { release = true })   -- tap Super: Spotlight
 bind("SUPER + Space", spotlight)   -- Spotlight (search apps, windows, actions, …)
