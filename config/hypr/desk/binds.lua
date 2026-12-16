@@ -125,6 +125,7 @@ bind("SUPER + C", exec(editor))   -- editor
 bind("SUPER + E", exec(files))   -- files
 bind("CTRL + SHIFT + Escape", exec("kitty --class sysmon -e btop"))   -- system monitor (btop: noctalia/bin/btop, yoake's config and theme)
 bind("CTRL + ALT + V", exec("pwvucontrol"))   -- audio mixer
+bind("SUPER + ALT + O", exec(os.getenv("HOME") .. "/.config/hypr/scripts/wine-pick"))   -- a game's Wine Open dialog: pick the file in Luciole instead
 
 -- ## Windows
 bind("SUPER + Q", hl.dsp.window.close())   -- close window
