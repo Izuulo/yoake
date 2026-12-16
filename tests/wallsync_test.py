@@ -182,6 +182,46 @@ class Library(unittest.TestCase):
         self.assertEqual(os.readlink(os.path.join(self.ws.LIB, "Workshop", "Clip · 9.jpg")),
                          os.path.join(self.shop, "9", "preview.jpg"))
 
+    def test_trash_a_picture_is_the_file_in_its_real_folder(self):
+        index = self.ws.build_library(self.fx)
+        open(os.path.join(self.pics, "p.png"), "wb").close()
+        got = self.ws.trash_target(os.path.join(self.ws.LIB, "Pictures", "p.png"), index)
+        self.assertEqual(got, (os.path.join(os.path.realpath(self.pics), "p.png"), None))
+
+    def test_trash_a_video_still_is_its_video(self):
+        index = self.ws.build_library(self.fx)
+        got = self.ws.trash_target(os.path.join(self.ws.LIB, "Videos", "clip.png"), index)
+        self.assertEqual(got, (os.path.join(self.vids, "clip.mp4"), None))
+
+    def test_trash_refuses_workshop_items_and_unknown_stills(self):
+        index = self.ws.build_library(self.fx)
+        target, why = self.ws.trash_target(os.path.join(self.ws.LIB, "Workshop", "A B scene · 7.jpg"), index)
+        self.assertIsNone(target)
+        self.assertIn("Steam", why)
+        target, why = self.ws.trash_target(os.path.join(self.ws.LIB, "Videos", "other.png"), index)
+        self.assertIsNone(target)
+        target, why = self.ws.trash_target(os.path.join(self.ws.LIB, "Pictures", "missing.png"), index)
+        self.assertIsNone(target)
+
+    def test_trash_a_video_runs_gio_on_it_and_drops_its_still(self):
+        self.ws.build_library(self.fx)
+        video = os.path.join(self.vids, "clip.mp4")
+        calls = []
+
+        def fake_run(args, **_):
+            calls.append(args)
+            os.remove(args[-1])
+            return type("R", (), {"returncode": 0, "stderr": "", "stdout": ""})()
+
+        self.ws.subprocess.run = fake_run
+        try:
+            self.assertEqual(self.ws.trash(self.fx, os.path.join(self.ws.LIB, "Videos", "clip.png")), 0)
+        finally:
+            import subprocess
+            self.ws.subprocess.run = subprocess.run
+        self.assertEqual(calls, [["gio", "trash", "--", video]])
+        self.assertEqual(os.listdir(os.path.join(self.ws.LIB, "Videos")), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -19,6 +19,9 @@ It exits once Noctalia isn't this session's shell any more (a switch to another 
   wallsync            run (started by desk/execs.lua)
   wallsync library    build the library once and exit
   wallsync status     what Noctalia shows, what plays, and the library's size
+  wallsync trash PATH move a library entry's own file to the trash (Noctalia's picker: right-click > Move to trash,
+                      or Delete): a picture itself, a video still's video. Workshop items are refused (unsubscribe
+                      in Steam). On failure the reason goes to stderr, which Noctalia shows as a notification.
 """
 import fcntl
 import importlib.machinery
@@ -206,6 +209,38 @@ def load_index():
             return json.load(f)
     except (OSError, ValueError):
         return {}
+
+
+def trash_target(path, index):
+    """(file to trash, None) for a library entry, or (None, why not). A video still stands for its video; a picture
+    is itself, reached through its real folder (Pictures/ is a link), so the trash can put it back there."""
+    what = index.get(path) or index.get(os.path.realpath(path))
+    if what and what.get("type") == "we":
+        return None, "Workshop items can't be moved to the trash: unsubscribe from them in Steam"
+    if what and what.get("type") == "video":
+        video = what.get("path") or ""
+        return (video, None) if os.path.isfile(video) else (None, f"its video is gone: {video}")
+    rel = os.path.relpath(path, LIB)
+    if rel.split(os.sep)[0] in ("Videos", "Workshop"):
+        return None, "not in the library index (run: wallsync library)"
+    if not os.path.isfile(path):
+        return None, f"no such file: {path}"
+    return os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)), None
+
+
+def trash(fx, path):
+    target, why = trash_target(path, load_index())
+    if not target:
+        print(why, file=sys.stderr)
+        return 1
+    r = subprocess.run(["gio", "trash", "--", target], capture_output=True, text=True)
+    if r.returncode != 0:
+        print((r.stderr or r.stdout).strip() or f"gio trash failed on {target}", file=sys.stderr)
+        return 1
+    log("trashed", target)
+    if target != path:
+        build_library(fx)  # its still goes with it
+    return 0
 
 
 # ───────────────────────────── Noctalia ─────────────────────────────
@@ -444,6 +479,11 @@ def main(argv):
     if argv and argv[0] == "library":
         print(len(build_library(fx)) // 2, "videos and Workshop items in", LIB)
         return 0
+    if argv and argv[0] == "trash":
+        if len(argv) != 2:
+            print("usage: wallsync trash PATH", file=sys.stderr)
+            return 2
+        return trash(fx, argv[1])
     if argv and argv[0] == "status":
         print(json.dumps({"noctalia": noctalia_walls(), "playing": fx.noctalia_playing(), "covers": covers(),
                           "library": len(load_index()) // 2}, indent=1))

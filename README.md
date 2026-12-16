@@ -29,7 +29,9 @@
 yoake (夜明け, "dawn") is my second desktop: Hyprland with the **Noctalia** shell, next to
 [tsukiyo](https://github.com/Izuulo/tsukiyo) (Caelestia). [kigae](https://github.com/Izuulo/kigae) switches between
 them. Noctalia 5 is a native shell (C++, Wayland and OpenGL ES, no Qt), so yoake changes it through its config,
-plugins and IPC instead of a fork.
+plugins and IPC where it can. What those can't reach is a small patch on top of the packaged release
+([`noctalia-fork/`](noctalia-fork)), built into `~/.local/opt/noctalia-yoake`. Without it the packaged Noctalia runs,
+minus those extras.
 
 <table>
 <tr><td><b>OS</b></td><td><a href="https://cachyos.org">CachyOS</a> (Arch)</td>
@@ -85,6 +87,10 @@ on top of their still. [`config/hypr/scripts/wallsync`](config/hypr/scripts/wall
 downloads and subscriptions on its own, and needs [tsukiyo](https://github.com/Izuulo/tsukiyo)'s wallfx (its
 `noctalia` target). Design: [`docs/specs/2026-12-13-wallpaper-sync-design.md`](docs/specs/2026-12-13-wallpaper-sync-design.md).
 
+With the patched build: right-click a wallpaper for **Move to trash** or **Open containing folder**, <kbd>Delete</kbd>
+trashes the selected one, and the folder button in the toolbar opens the folder you're browsing. A video's still
+trashes the video itself; Workshop items are left to Steam.
+
 ### tsukiyo's keys and look
 The same keys as tsukiyo (Caelestia's actions mapped to `noctalia msg …`), the same monitors and linked workspaces,
 and the same see-through windows with a 2px border. Colours are fixed for now: tsukiyo's monochrome scheme.
@@ -131,6 +137,14 @@ paru -S --needed hyprland noctalia kitty polkit-kde-agent kwallet-pam pwvucontro
 ```
 
 The cursor theme is WhiteSur (`~/.icons/WhiteSur-cursors`).
+
+Optional, for the wallpaper picker's trash and open-folder actions: build the patched Noctalia (needs Noctalia's
+[build dependencies](https://github.com/noctalia-dev/noctalia-shell/blob/main/BUILDING.md); run it again after
+pacman upgrades noctalia, until then the packaged one runs):
+
+```sh
+~/yoake/noctalia-fork/build
+```
 
 </details>
 
