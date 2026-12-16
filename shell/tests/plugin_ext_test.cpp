@@ -7,10 +7,14 @@
 #include "tests/test_check.h"
 
 #include <chrono>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <unistd.h>
 
 namespace {
 
@@ -34,6 +38,12 @@ namespace {
     return false;
   }
 
+  void writeDesktop(const std::filesystem::path& dir, const std::string& id, const std::string& name) {
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir / (id + ".desktop")) << "[Desktop Entry]\nType=Application\nName=" << name
+                                           << "\nExec=true\nIcon=" << id << "\nKeywords=one;two;\n";
+  }
+
   void pumpFor(std::chrono::milliseconds duration) {
     (void)pumpUntil([] { return false; }, duration);
   }
@@ -41,6 +51,12 @@ namespace {
 } // namespace
 
 int main() {
+  const auto root = std::filesystem::temp_directory_path() / ("noctalia-plugin-ext-" + std::to_string(::getpid()));
+  const auto apps = root / "share" / "applications";
+  writeDesktop(apps, "ext-alpha", "Alpha");
+  setenv("XDG_DATA_HOME", (root / "share").c_str(), 1);
+  setenv("XDG_DATA_DIRS", (root / "none").c_str(), 1);
+
   scripting::ScriptApiContext api;
 
   {
@@ -94,5 +110,38 @@ int main() {
     TEST_CHECK(scripting::PluginStateStore::instance().get("test/extlimit", "over") == "false");
   }
 
+  {
+    // ext.apps lists the launcher's apps, and sees one installed after the first call.
+    scripting::ScriptRuntime runtime("test/extapps:apps", {}, api, {});
+    runtime.start(
+        "=apps",
+        "local function names(list)\n"
+        "  local out = {}\n"
+        "  for _, a in list do\n"
+        "    if a.id:sub(1, 4) == 'ext-' then\n"
+        "      table.insert(out, a.id .. '=' .. a.name .. '/' .. a.icon .. '/' .. table.concat(a.keywords, ','))\n"
+        "    end\n"
+        "  end\n"
+        "  table.sort(out)\n"
+        "  return table.concat(out, ' ')\n"
+        "end\n"
+        "noctalia.ext.apps(function(list) noctalia.state.set('first', names(list)) end)\n"
+        "function again() noctalia.ext.apps(function(list) noctalia.state.set('second', names(list)) end) end\n"
+        "noctalia.state.set('unknown', noctalia.ext.launchApp('ext-nope'))\n",
+        {}
+    );
+    TEST_CHECK(pumpUntil([] { return hasState("test/extapps", "first"); }, std::chrono::seconds(2)));
+    auto& store = scripting::PluginStateStore::instance();
+    TEST_CHECK(store.get("test/extapps", "first") == R"("ext-alpha=Alpha/ext-alpha/one,two")");
+    TEST_CHECK(store.get("test/extapps", "unknown") == "false");
+    writeDesktop(apps, "ext-beta", "Beta");
+    TEST_CHECK(runtime.enqueueCall("again", {}));
+    TEST_CHECK(pumpUntil([] { return hasState("test/extapps", "second"); }, std::chrono::seconds(2)));
+    TEST_CHECK(
+        store.get("test/extapps", "second") == R"("ext-alpha=Alpha/ext-alpha/one,two ext-beta=Beta/ext-beta/one,two")"
+    );
+  }
+
+  std::filesystem::remove_all(root);
   return 0;
 }

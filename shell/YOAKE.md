@@ -72,13 +72,19 @@ end of the class. New source files go in `meson.build` next to the file they ext
   plugin asks for through it is dropped with its host (reload, layer hide, disable).
 - `ext.after(ms, fn) -> id`, `ext.cancel(id) -> bool`: a one-shot timer on the main loop's `TimerManager`, its callback
   run on the plugin's own thread (64 pending per entry). Replaces the `sleep` processes Spotlight used for delays.
+- `ext.apps(fn)`: `fn(apps)` with the apps Noctalia's launcher lists (`desktopEntries()`), after the main loop has
+  rescanned the app folders if they changed; each `{ id, name, genericName, comment, icon, exec, path, terminal,
+  categories, keywords }`. `ext.launchApp(id) -> bool` launches one the way the launcher does (its systemd-service and
+  custom-command settings). Spotlight uses them instead of reading `.desktop` files and `gtk-launch`.
 - How calls get back to a plugin: a generic `Ext` script event carrying a closure run against the host on its worker
   thread (`LuauHost::ExtCall`); every `ext` API uses it.
-- Files (yoake's own): `src/scripting/luau_ext.{h,cpp}` (the bindings, per-host state, LuauHost's ext methods),
-  `src/scripting/script_runtime_ext.h` (queueing and running `Ext` events), `tests/plugin_ext_test.cpp`.
+- Files (yoake's own), in `src/scripting/`: `luau_ext.{h,cpp}` (the table, timers, per-host pending callbacks,
+  LuauHost's ext methods), `luau_ext_apps.cpp` (apps), `script_runtime_ext.h` (queueing and running `Ext` events);
+  `tests/plugin_ext_test.cpp`.
 - Hooks in upstream's files: `luau_host.h` (a forward declaration, a declaration block at the end of the class),
   `luau_host.cpp` (an include, the `registerExtLib` call in `registerNoctaliaLib`), `script_runtime_types.h` (a
   forward declaration, `ScriptEventKind::Ext`, the `extCall` field), `script_runtime.cpp` (an include, one line in
-  `processLoad`, the `Ext` branch in `processEvent`), `meson.build` (the source and the test).
+  `processLoad`, the `Ext` branch in `processEvent`), `meson.build` (the sources and the test).
 - Check: `meson test -C shell/build-test plugin_ext` (`tools/shell-build --test`). Open and close Spotlight with
-  `watch -n0.2 pgrep -x sleep` running: no `sleep` appears.
+  `watch -n0.2 pgrep -x sleep` running: no `sleep` appears. Spotlight lists apps; install or remove a `.desktop` file
+  in `~/.local/share/applications` and the next open shows the change.
