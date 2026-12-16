@@ -9,8 +9,12 @@ as upstream wrote it.
 - Build and install: `tools/shell-build` (into `~/.local/opt/noctalia-yoake`; `config/noctalia/bin/noctalia` runs it).
 
 Keep each change small and self-contained, so upstream merges stay easy. Add a line here for each one: what it does,
-which files it touches, and how to check it still works after an update. A change that would suit everyone can also be
-offered upstream as a PR; once upstream has it, drop it from here.
+which files it touches, and how to check it still works after an update.
+
+**Keep upstream's files nearly untouched.** Upstream releases every few days, and every line yoake changes in one of
+its files can conflict. So yoake's code goes in files of its own (new classes, or a separate `.cpp` holding an upstream
+class's extra methods), and upstream's files only get one-line hooks: an include, a call, a declaration block at the
+end of the class. New source files go in `meson.build` next to the file they extend.
 
 ## Changes
 
@@ -28,8 +32,12 @@ offered upstream as a PR; once upstream has it, drop it from here.
   `$NOCTALIA_WALLPAPER_TRASH_DESCRIBE_COMMAND` is set, it runs with the path appended when the card opens: the first
   line of its output becomes the action (button and title), the rest the explanation; a non-zero exit disables the
   button and shows its stderr. A trashed favourite is unfavourited, and the selection stays where the removed tile was.
-- Files: `src/shell/wallpaper/panel/wallpaper_panel.{h,cpp}`, `assets/translations/en.json`
-  (`wallpaper.panel.open-folder`, `.trash-failed`, `.trash-confirm.*`, `.context-menu.*`).
+- Files (yoake's own): `src/shell/wallpaper/panel/wallpaper_trash_confirm.{h,cpp}` (the card and the commands),
+  `wallpaper_panel_actions.cpp` (the panel's menu, open-folder, Delete key and trash hooks).
+- Hooks in upstream's files: `wallpaper_panel.h` (a declaration block at the end of the class, two forward
+  declarations), `wallpaper_panel.cpp` (two includes, the grid adapter's right-click callback, one line each in
+  `create`, `doLayout`, `onClose`, `handleGlobalKey`, `onScanComplete`, `handleKeyEvent`), `meson.build`,
+  `assets/translations/en.json` (`wallpaper.panel.open-folder`, `.trash-failed`, `.trash-confirm.*`, `.context-menu.*`).
 - Check: Alt+X, right-click a picture → both entries; Move to trash… → the card, Esc closes it. Delete on a Workshop
   still → "Delete and unsubscribe?". The toolbar folder button opens a file manager.
 
@@ -40,8 +48,9 @@ offered upstream as a PR; once upstream has it, drop it from here.
   with that Tabler glyph in its top-left corner, and **Open containing folder** shows `reveal path` selected in the
   file manager (`FileManager1.ShowItems`) instead of the wallpaper's own folder. yoake sets it to `wallsync info`
   (videos: `movie` + the video file; Workshop items: `brand-steam` + the item's `project.json`).
-- The trash command now uses `StringUtils::shellQuote` instead of a local copy.
-- Files: `src/shell/wallpaper/panel/wallpaper_scanner.{h,cpp}`, `wallpaper_tile.{h,cpp}`, `wallpaper_panel.cpp`.
+- Files (yoake's own): `src/shell/wallpaper/panel/wallpaper_entry_info.{h,cpp}` (runs the command, fills the entries).
+- Hooks in upstream's files: `wallpaper_scanner.cpp` (an include and one call), `wallpaper_scanner.h` (two fields on
+  `WallpaperEntry`), `wallpaper_tile.{h,cpp}` (the badge), `meson.build`.
 - Check: Alt+X, open Videos/ and Workshop/: each tile has a badge; right-click a video → Open containing folder opens
   `~/videowalls` with the video selected.
 
