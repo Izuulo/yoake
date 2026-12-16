@@ -79,11 +79,15 @@ end of the class. New source files go in `meson.build` next to the file they ext
 - `ext.watchFile(path, fn) -> id`, `ext.unwatch(id) -> bool`: `fn()` when the file changes, appears or is replaced,
   100 ms after the writes settle (16 per entry; paths as for `readFile`). Uses the shell's `FileWatcher` (it watches
   the parent folder). The Claude rings watch the newest `usage.json` with it.
+- `ext.measureText(text, { fontSize, fontWeight, fontFamily }?) -> width, height`: one line of text as a plugin
+  panel or layer label draws it (the shell font and `accessibility.font_scale` unless given), synchronously: each
+  script worker thread has its own measuring-only `CairoTextRenderer`. The Tankobon face sizes the current chapter's
+  underline with it.
 - How calls get back to a plugin: a generic `Ext` script event carrying a closure run against the host on its worker
   thread (`LuauHost::ExtCall`); every `ext` API uses it.
 - Files (yoake's own), in `src/scripting/`: `luau_ext.{h,cpp}` (the table, timers, per-host pending callbacks,
-  LuauHost's ext methods), `luau_ext_apps.cpp` (apps), `luau_ext_watch.cpp` (file watches), `script_runtime_ext.h`
-  (queueing and running `Ext` events); `tests/plugin_ext_test.cpp`.
+  LuauHost's ext methods), `luau_ext_apps.cpp` (apps), `luau_ext_watch.cpp` (file watches), `luau_ext_text.cpp`
+  (measuring), `script_runtime_ext.h` (queueing and running `Ext` events); `tests/plugin_ext_test.cpp`.
 - Hooks in upstream's files: `luau_host.h` (a forward declaration, a declaration block at the end of the class),
   `luau_host.cpp` (an include, the `registerExtLib` call in `registerNoctaliaLib`), `script_runtime_types.h` (a
   forward declaration, `ScriptEventKind::Ext`, the `extCall` field), `script_runtime.cpp` (an include, one line in
