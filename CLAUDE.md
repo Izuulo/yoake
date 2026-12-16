@@ -38,8 +38,10 @@ Prefer the lightest layer that can do it:
 4. **The shell itself (`shell/`)**, when the above can't reach it (native panels, the bar, the lock screen, rendering).
    Keep each change small, in upstream's style (`shell/CONTRIBUTING.md`, `shell/ARCHITECTURE.md`), with no yoake
    paths or names hard-coded: yoake-specific behaviour comes in through an environment variable or a command, as the
-   wallpaper trash does. Add the change to `shell/YOAKE.md`. Commit shell changes separately from rice changes, with
-   upstream-style messages (`feat(wallpaper): …`), so each can be offered upstream as a PR later.
+   wallpaper trash does. Put yoake's code in files of its own and give upstream's files only one-line hooks, so
+   upstream merges rarely conflict (`shell/YOAKE.md` says how). Add the change to `shell/YOAKE.md`. Commit shell
+   changes separately from rice changes, with upstream-style messages (`feat(wallpaper): …`). The fork is permanent:
+   nothing is offered upstream.
 
 ## Commands
 
@@ -59,7 +61,8 @@ Upstream releases every few days. `tools/shell-update` merges a release into `sh
 on a branch of its own (`shell-update-vX.Y.Z`). Conflicts are normal merge conflicts in yoake's changed files (see
 `tools/shell-diff --stat`): keep upstream's new code and re-apply yoake's change on top. Then `tools/shell-build`,
 restart the shell, run through each check in `shell/YOAKE.md`, `tests/run.sh`, and open the PR. Never edit `shell/`
-to "fix" upstream code for any other reason than a yoake change; a real upstream bug goes upstream.
+to "fix" upstream code for any other reason than a yoake change; an upstream bug that bites yoake is fixed here as a
+yoake change (listed in `shell/YOAKE.md`, like the lock-screen one), nowhere else.
 
 ## Git
 
