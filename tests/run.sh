@@ -45,6 +45,8 @@ if command -v luau >/dev/null; then
     out=$(luau "$R/tests/tankobon_face_test.luau" 2>&1) || bad "tests/tankobon_face_test.luau: $out"
     # yoake/glass's bar shape (the blur layer under the bar)
     out=$(luau "$R/tests/glass_test.luau" 2>&1) || bad "tests/glass_test.luau: $out"
+    # yoake/claude's pace mark (where even use of a window would be by now)
+    out=$(luau "$R/tests/claude_test.luau" 2>&1) || bad "tests/claude_test.luau: $out"
 else
     echo "skip: luau not installed"
 fi

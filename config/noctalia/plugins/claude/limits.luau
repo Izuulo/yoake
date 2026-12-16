@@ -78,14 +78,26 @@ function M.colour(base, v)
   return v >= 0.9 and "error" or base
 end
 
+M.FIVE_HOURS = 5 * 3600
+M.WEEK = 7 * 86400
+
+-- How much of a window has gone by (0..1): the even-pace mark. Using less than this keeps you inside the limit
+-- until it resets. nil when the reset time is unknown or has passed.
+function M.elapsed(resets, length, now)
+  if not resets or resets <= 0 or now >= resets then return nil end
+  return math.clamp(1 - (resets - now) / length, 0, 1)
+end
+
 -- The two windows in display order, ready to draw.
 function M.windows(reading, now)
   local r = reading or { fiveUsed = 0, fiveResets = 0, weekUsed = 0, weekResets = 0 }
   local five = M.value(r.fiveUsed, r.fiveResets, now)
   local week = M.value(r.weekUsed, r.weekResets, now)
   return {
-    { label = "5 hour", value = five, resets = r.fiveResets, base = "primary", colour = M.colour("primary", five) },
-    { label = "Weekly", value = week, resets = r.weekResets, base = "tertiary", colour = M.colour("tertiary", week) },
+    { label = "5 hour", value = five, resets = r.fiveResets, length = M.FIVE_HOURS,
+      pace = M.elapsed(r.fiveResets, M.FIVE_HOURS, now), base = "primary", colour = M.colour("primary", five) },
+    { label = "Weekly", value = week, resets = r.weekResets, length = M.WEEK,
+      pace = M.elapsed(r.weekResets, M.WEEK, now), base = "tertiary", colour = M.colour("tertiary", week) },
   }
 end
 
@@ -99,6 +111,19 @@ function M.resetLine(w, now)
   if c == "" then return "" end
   if c == "reset" then return "Window reset" end
   return "Resets in " .. c
+end
+
+-- Where the pace mark stands, as the Claude app says it: "Now: 2h 14m of 5h", "Now: day 5 of 7"; "" when unknown.
+function M.nowLine(w, now)
+  if w.pace == nil then return "" end
+  if w.length >= 86400 then
+    local days = math.floor(w.length / 86400)
+    return "Now: day " .. math.min(math.floor(w.pace * days) + 1, days) .. " of " .. days
+  end
+  local s = math.floor(w.pace * w.length)
+  local h, m = math.floor(s / 3600), math.floor(s / 60) % 60
+  local passed = h > 0 and (h .. "h " .. m .. "m") or (m .. "m")
+  return "Now: " .. passed .. " of " .. math.floor(w.length / 3600) .. "h"
 end
 
 return M
