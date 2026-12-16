@@ -47,8 +47,10 @@ Read this whole file before you start, then `~/yoake/README.md`, `config/noctali
 ## 1. What Noctalia is (and why that changes the approach)
 
 - **Native C++, no Qt or QML.** It is one binary (`/usr/bin/noctalia`) drawing with cairo/pango and OpenGL ES straight
-  onto Wayland. In tsukiyo I forked Caelestia's QML (`~/tsukiyo/shell/`) and edited it directly. **That's not possible
-  here.** Don't try to patch or rebuild Noctalia from source unless I ask.
+  onto Wayland. In tsukiyo I forked Caelestia's QML (`~/tsukiyo/shell/`) and edited it directly.
+  **Update 2026-12-16:** yoake now carries its own Noctalia build (`shell/`, a git subtree of upstream plus small
+  tweaks, kept up to date with upstream's releases). The ways below still come first; see `CLAUDE.md` for when a
+  change goes in `shell/` instead.
 - **How to customise it, in order of preference:**
   1. **`~/.config/noctalia/config.toml`**: hand-written, linked from `config/noctalia/config.toml`. Noctalia never
      rewrites it. Validate every edit with `noctalia config validate config/noctalia/config.toml`. kigae's `check=`

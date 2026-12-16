@@ -2,8 +2,8 @@
 
 # 夜明け &nbsp;yoake
 
-**A Hyprland rice built on the [Noctalia](https://noctalia.dev) shell**<br>
-<sub>the morning after <a href="https://github.com/Izuulo/tsukiyo">tsukiyo</a> · native shell, no Quickshell · same keys, monitors and glass</sub>
+**A Hyprland desktop on its own build of the [Noctalia](https://noctalia.dev) shell**<br>
+<sub>the morning after <a href="https://github.com/Izuulo/tsukiyo">tsukiyo</a> · a Noctalia fork with small tweaks, kept up to date · same keys, monitors and glass</sub>
 
 <br>
 
@@ -28,15 +28,18 @@
 
 yoake (夜明け, "dawn") is my second desktop: Hyprland with the **Noctalia** shell, next to
 [tsukiyo](https://github.com/Izuulo/tsukiyo) (Caelestia). [kigae](https://github.com/Izuulo/kigae) switches between
-them. Noctalia 5 is a native shell (C++, Wayland and OpenGL ES, no Qt), so yoake changes it through its config,
-plugins and IPC where it can. What those can't reach is a small patch on top of the packaged release
-([`noctalia-fork/`](noctalia-fork)), built into `~/.local/opt/noctalia-yoake`. Without it the packaged Noctalia runs,
-minus those extras.
+them. It is two things in one repo:
+
+- **A Noctalia fork** ([`shell/`](shell)): upstream [Noctalia](https://github.com/noctalia-dev/noctalia-shell) 5
+  (native C++, Wayland and OpenGL ES, no Qt) with a few small tweaks, listed in [`shell/YOAKE.md`](shell/YOAKE.md).
+  It follows upstream's releases: `tools/shell-update` merges the next one in, keeping the tweaks.
+- **The rice** ([`config/`](config)): Hyprland, Noctalia's config, yoake's own Luau plugins and scripts. Most of yoake
+  lives here; the fork only covers what config, plugins and IPC can't reach.
 
 <table>
 <tr><td><b>OS</b></td><td><a href="https://cachyos.org">CachyOS</a> (Arch)</td>
     <td><b>Compositor</b></td><td><a href="https://hyprland.org">Hyprland</a> 0.57, Lua config</td></tr>
-<tr><td><b>Shell</b></td><td><a href="https://noctalia.dev">Noctalia</a> 5.7</td>
+<tr><td><b>Shell</b></td><td><a href="https://noctalia.dev">Noctalia</a> 5.8, yoake's build</td>
     <td><b>Switcher</b></td><td><a href="https://github.com/Izuulo/kigae">kigae</a></td></tr>
 <tr><td><b>Terminal</b></td><td><a href="https://sw.kovidgoyal.net/kitty">kitty</a></td>
     <td><b>Shell</b></td><td><a href="https://fishshell.com">fish</a> + <a href="https://starship.rs">starship</a></td></tr>
@@ -87,7 +90,7 @@ on top of their still. [`config/hypr/scripts/wallsync`](config/hypr/scripts/wall
 downloads and subscriptions on its own, and needs [tsukiyo](https://github.com/Izuulo/tsukiyo)'s wallfx (its
 `noctalia` target). Design: [`docs/specs/2026-12-13-wallpaper-sync-design.md`](docs/specs/2026-12-13-wallpaper-sync-design.md).
 
-With the patched build: right-click a wallpaper for **Move to trash** or **Open containing folder**, <kbd>Delete</kbd>
+With yoake's shell build: right-click a wallpaper for **Move to trash** or **Open containing folder**, <kbd>Delete</kbd>
 trashes the selected one, and the folder button in the toolbar opens the folder you're browsing. A video's still
 trashes the video itself; Workshop items are left to Steam.
 
@@ -138,12 +141,12 @@ paru -S --needed hyprland noctalia kitty polkit-kde-agent kwallet-pam pwvucontro
 
 The cursor theme is WhiteSur (`~/.icons/WhiteSur-cursors`).
 
-Optional, for the wallpaper picker's trash and open-folder actions: build the patched Noctalia (needs Noctalia's
-[build dependencies](https://github.com/noctalia-dev/noctalia-shell/blob/main/BUILDING.md); run it again after
-pacman upgrades noctalia, until then the packaged one runs):
+Then build yoake's shell (needs Noctalia's
+[build dependencies](shell/BUILDING.md#arch); the first build takes about ten minutes). Until it's built, yoake runs
+the packaged Noctalia, without the tweaks:
 
 ```sh
-~/yoake/noctalia-fork/build
+~/yoake/tools/shell-build
 ```
 
 </details>
@@ -217,10 +220,13 @@ The full list, with a comment on every key, is in [`config/hypr/desk/binds.lua`]
 
 ```
 yoake/
+├── shell/           yoake's Noctalia: upstream's source (git subtree) plus the tweaks in shell/YOAKE.md
+├── tools/           shell-build (build and install it), shell-update (merge a newer upstream release),
+│                    shell-diff (yoake's changes to upstream)
 ├── config/
 │   ├── noctalia/    config.toml (Noctalia's hand-written config), kitty.conf and btop/ (kitty and btop settings for
 │                    this desktop), templates/ (colour files rendered from Noctalia's palette), bin/ (first on PATH:
-│                    the btop wrapper)
+│                    noctalia, which runs yoake's build, and the btop wrapper), plugins/ (yoake's Luau plugins)
 │   └── hypr/        hyprland.lua + desk/*.lua (env, monitors, look, input, execs, rules, workspaces, binds),
 │                    local.lua (this machine's monitors, not committed)
 ├── docs/            plans and specs
@@ -240,7 +246,11 @@ cd ~/yoake
 tests/run.sh                                         # run before every commit
 noctalia config validate config/noctalia/config.toml # after editing Noctalia's config
 hyprctl reload && hyprctl configerrors               # after editing config/hypr/
+tools/shell-build                                    # after changing shell/, then restart the shell
+tools/shell-update                                   # merge upstream Noctalia's newest release into shell/
 ```
+
+How changes are split between the rice and the shell: [`CLAUDE.md`](CLAUDE.md).
 
 Before switching for real, run kigae's safe check (`tests/kigae-safe.sh --nested` in kigae's checkout).
 
@@ -248,7 +258,7 @@ Before switching for real, run kigae's safe check (`tests/kigae-safe.sh --nested
 
 ## Credits
 
-- [Noctalia](https://github.com/noctalia-dev/noctalia), the shell (MIT).
+- [Noctalia](https://github.com/noctalia-dev/noctalia-shell), the shell `shell/` is built from (MIT, `shell/LICENSE`).
 - [caelestia-dots](https://github.com/caelestia-dots), whose Hyprland look, rules and keys came here through tsukiyo
   (GPL-3.0).
 - [Hyprland](https://hyprland.org).
