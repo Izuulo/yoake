@@ -16,15 +16,22 @@ offered upstream as a PR; once upstream has it, drop it from here.
 
 ### Wallpaper picker: trash and open folder (2026-12-16)
 
-- Right-click a tile: **Open containing folder** (a folder tile opens itself) and, for wallpapers, **Move to trash**.
-  <kbd>Delete</kbd> trashes the selected wallpaper. A toolbar button (folder icon, next to the monitor select) opens
-  the folder being browsed.
+- Right-click a tile: **Open containing folder** (a folder tile opens itself) and, for wallpapers, **Move to trash…**
+  (red, with its <kbd>Del</kbd> shortcut). <kbd>Delete</kbd> does the same for the selected wallpaper. A toolbar
+  button (folder icon, next to the monitor select) opens the folder being browsed.
+- Trashing asks first: a card rises over the grid (scrim behind it) with a large preview, the file name, what will
+  happen, and Cancel / Move to trash. <kbd>Enter</kbd> or <kbd>Delete</kbd> confirms, <kbd>Esc</kbd> or a click on
+  the scrim cancels. While the command runs the preview drains to grey; on success the card drops away over the
+  refreshed grid, on failure it shakes and shows the reason.
 - Trashing runs `gio trash <path>`, or `$NOCTALIA_WALLPAPER_TRASH_COMMAND` with the path appended (yoake sets it to
-  `wallsync trash` in `config/noctalia/bin/noctalia`). On failure the command's stderr becomes a notification. A
-  trashed favourite is unfavourited, and the selection stays where the removed tile was.
+  `wallsync trash` in `config/noctalia/bin/noctalia`), asynchronously (up to 90 s). If
+  `$NOCTALIA_WALLPAPER_TRASH_DESCRIBE_COMMAND` is set, it runs with the path appended when the card opens: the first
+  line of its output becomes the action (button and title), the rest the explanation; a non-zero exit disables the
+  button and shows its stderr. A trashed favourite is unfavourited, and the selection stays where the removed tile was.
 - Files: `src/shell/wallpaper/panel/wallpaper_panel.{h,cpp}`, `assets/translations/en.json`
-  (`wallpaper.panel.open-folder`, `.trash-failed`, `.context-menu.*`).
-- Check: Alt+X, right-click a picture → both entries; the toolbar folder button opens a file manager.
+  (`wallpaper.panel.open-folder`, `.trash-failed`, `.trash-confirm.*`, `.context-menu.*`).
+- Check: Alt+X, right-click a picture → both entries; Move to trash… → the card, Esc closes it. Delete on a Workshop
+  still → "Delete and unsubscribe?". The toolbar folder button opens a file manager.
 
 ### Wallpaper picker: badges and reveal targets from a command (2026-12-16)
 
