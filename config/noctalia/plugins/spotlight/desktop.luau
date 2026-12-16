@@ -1,6 +1,6 @@
 --!nonstrict
--- .desktop files -> the apps Spotlight lists. Noctalia's plugin API can't list apps, so apps.luau reads the files and
--- this turns them into entries. No noctalia.* calls (tests/spotlight_test.luau runs it with plain luau).
+-- .desktop files -> the apps Spotlight lists under a stock Noctalia, whose plugin API can't list apps (yoake's build has
+-- noctalia.ext.apps). apps.luau reads the files and this turns them into entries. No noctalia.* calls (tests/spotlight_test.luau runs it with plain luau).
 local M = {}
 
 local function listHas(list, name)
