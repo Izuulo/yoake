@@ -4,11 +4,15 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import subprocess
 import tempfile
+import threading
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WALLSYNC = os.path.join(HERE, "..", "config", "hypr", "scripts", "wallsync")
+REAL_RUN = subprocess.run  # tests swap wallsync's subprocess.run (the shared module's) and put this back
 
 
 def load(tmp):
@@ -256,8 +260,7 @@ class Library(unittest.TestCase):
         try:
             self.assertEqual(self.ws.trash(self.fx, os.path.join(self.ws.LIB, "Workshop", "A B scene · 7.jpg")), 0)
         finally:
-            import subprocess
-            self.ws.subprocess.run = subprocess.run
+            self.ws.subprocess.run = REAL_RUN
         self.assertEqual(calls[0], ["/x/we-unsubscribe", "7"])
         self.assertEqual(calls[1], ["gio", "trash", "--", item])
         self.assertEqual(calls[2][:3], ["skwd", "wall", "delete"])
@@ -278,8 +281,7 @@ class Library(unittest.TestCase):
         try:
             self.assertEqual(self.ws.trash(self.fx, os.path.join(self.ws.LIB, "Videos", "clip.png")), 0)
         finally:
-            import subprocess
-            self.ws.subprocess.run = subprocess.run
+            self.ws.subprocess.run = REAL_RUN
         self.assertEqual(calls, [["gio", "trash", "--", video]])
         self.assertEqual(os.listdir(os.path.join(self.ws.LIB, "Videos")), [])
 
@@ -318,6 +320,102 @@ class Favourites(unittest.TestCase):
         self.assertEqual(fp("", os.path.join(self.pics, "sub", "b.png")), os.path.join(self.ws.LIB, "Pictures", "sub", "b.png"))
         self.assertEqual(fp("99", "/elsewhere/c.webp"), "")
         self.assertEqual(fp(os.path.join(self.pics, "missing.webp")), "")
+
+
+class Nudge(unittest.TestCase):
+    """Noctalia's wallpaper_changed hook runs `wallsync nudge`; the running loop sleeps until one comes."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = load(self.tmp.name)
+        self.sock_path = os.path.join(self.tmp.name, "wallsync.sock")
+        self.ws.NUDGE_SOCK = self.sock_path
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_nobody_listening_is_quiet(self):
+        self.assertFalse(self.ws.nudge(self.sock_path))
+        open(self.sock_path, "w").close()                # a stale file where the socket was
+        self.assertFalse(self.ws.nudge(self.sock_path))
+
+    def test_the_hook_is_harmless_without_a_running_wallsync(self):
+        env = dict(os.environ, XDG_RUNTIME_DIR=self.tmp.name)
+        r = subprocess.run([WALLSYNC, "nudge"], env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+
+    def test_a_nudge_wakes_the_waiter_and_queued_ones_count_once(self):
+        sock = self.ws.listen(self.sock_path)
+        try:
+            self.assertFalse(self.ws.wait_nudge(sock, 0.05))
+            for _ in range(3):
+                self.assertTrue(self.ws.nudge(self.sock_path))
+            self.assertTrue(self.ws.wait_nudge(sock, 1))
+            self.assertFalse(self.ws.wait_nudge(sock, 0.05))
+        finally:
+            sock.close()
+
+    def test_listen_replaces_a_stale_socket(self):
+        self.ws.listen(self.sock_path).close()
+        sock = self.ws.listen(self.sock_path)
+        try:
+            self.assertTrue(self.ws.nudge(self.sock_path))
+            self.assertTrue(self.ws.wait_nudge(sock, 1))
+        finally:
+            sock.close()
+
+    def test_next_wait(self):
+        nw = self.ws.next_wait
+        self.assertEqual(nw({"library": 0, "enforce": [], "palette": 0}, 100), self.ws.FALLBACK)
+        self.assertEqual(nw({"library": 0, "enforce": [], "palette": 0}, 100, away=True), self.ws.AWAY_CHECK)
+        self.assertEqual(nw({"library": 102, "enforce": [101.5, 110], "palette": 103}, 100), 1.5)
+        self.assertEqual(nw({"library": 99, "enforce": [], "palette": 0}, 100), 0)
+
+    def test_loop_acts_on_a_nudge_and_exits_once_noctalia_is_gone(self):
+        ws = self.ws
+        ws.FALLBACK, ws.AWAY_CHECK, ws.AWAY_EXIT = 60, 0.05, 0.3   # only a nudge can wake it in time
+        ws.WALLFX_STATE = os.path.join(self.tmp.name, "no-state")
+        ws.outline_on = lambda: False
+        settings = os.environ["YOAKE_NOCTALIA_SETTINGS"]
+        ws.SETTINGS = settings
+
+        def write(pic):
+            with open(settings, "w") as f:
+                f.write('[wallpaper.monitors.DP-3]\npath = "%s"\n' % pic)
+
+        write("/a.png")
+        seen, running = [], [True]
+        ws.decide = lambda changed, *a, **k: seen.append(changed) or []
+
+        class Fx:
+            def _noctalia_running(self):
+                return running[0]
+
+            def noctalia_playing(self):
+                return {}
+
+        sock = ws.listen(self.sock_path)
+        todo = {"library": 0, "enforce": [], "palette": 0}
+        result = []
+        t = threading.Thread(target=lambda: result.append(ws.loop(Fx(), todo, threading.Lock(), sock)), daemon=True)
+        try:
+            t.start()
+            ws.nudge(self.sock_path)                     # first look: records settings.toml's mtime
+            time.sleep(0.2)
+            write("/b.png")
+            os.utime(settings, ns=(time.time_ns(), time.time_ns() + 10**9))
+            ws.nudge(self.sock_path)
+            deadline = time.time() + 2
+            while not seen and time.time() < deadline:
+                time.sleep(0.02)
+            self.assertEqual(seen, [{"DP-3": "/b.png"}])
+            running[0] = False
+            ws.nudge(self.sock_path)
+            t.join(3)
+            self.assertFalse(t.is_alive())
+            self.assertEqual(result, [0])
+        finally:
+            sock.close()
 
 
 if __name__ == "__main__":

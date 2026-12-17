@@ -87,6 +87,11 @@ location = "~/.config/noctalia/plugins"
 [wallpaper]
 directory = "~/.local/share/yoake/wallpapers"
 
+# Noctalia tells wallsync when a wallpaper changes, so it doesn't have to keep re-reading settings.toml. `wallsync
+# nudge` only wakes a running wallsync and does nothing when there is none (or no wallsync at all).
+[hooks]
+wallpaper_changed = "$HOME/.config/hypr/scripts/wallsync nudge >/dev/null 2>&1 || true"
+
 # kitty follows Noctalia's palette and dark/light mode. Noctalia's own kitty template would add an include line to
 # the shared ~/.config/kitty/kitty.conf (tsukiyo's too), so this renders the same template file into a file only
 # this profile owns; config/noctalia/kitty.conf (yoake's kitty snippet, see hypr/desk/env.lua) includes it, after
