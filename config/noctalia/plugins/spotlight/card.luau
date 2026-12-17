@@ -107,18 +107,19 @@ function M.glass() return M.neutralFill("surface", M.GLASS_ALPHA) end
 -- up from the surface, or it would vanish into the dim (the same surface at nearly the same opacity).
 function M.solid() return M.neutralFill("surface_container", 0.9) end
 
--- The dim around the card is glass like a kitty window's (btop's): the surface colour (kitty's background), made a
--- neutral grey (Geom.neutral), over the screen blurred (desk/rules.lua). Lighter than kitty's 0.82: Spotlight usually opens
--- over windows, kitty's own among them, and 0.82 on top of those stacked into a flat grey. Times `p`, how far the card
--- has unfolded.
-M.DIM = 0.55
+-- The dim around the card is glass like a kitty window's (btop's): a palette grey, made neutral (Geom.neutral), over the
+-- screen blurred (desk/rules.lua). Lighter and clearer than kitty's (owner, 2026-12-17): surface_container_high, a
+-- step up from kitty's surface, at 0.35, not 0.82 (that, over windows that are already kitty's glass, stacked into a
+-- flat grey). Times `p`, how far the card has unfolded.
+M.DIM = 0.35
+M.DIM_ROLE = "surface_container_high"
 
 -- The fade's colour: the surface's brightness with none of its hue (Geom.neutral), so a bluish (or any) wallpaper
 -- doesn't tint the screen around Spotlight (owner, 2026-12-17). The palette follows the wallpaper, so it's read on
 -- every paint; unreadable, the surface itself.
 function M.dimFill(on, p)
   if not on then return "#00000000" end
-  return M.neutralFill("surface", math.max(0, math.min(1, M.DIM * p)))
+  return M.neutralFill(M.DIM_ROLE, math.max(0, math.min(1, M.DIM * p)))
 end
 
 -- The outline round the card: Hyprland's border colour on the focused window (desk/look.lua: its primary, #c6c6c6),
