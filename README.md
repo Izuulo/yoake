@@ -276,6 +276,7 @@ tests/run.sh                                         # run before every commit
 noctalia config validate config/noctalia/config.toml # after editing Noctalia's config
 hyprctl reload && hyprctl configerrors               # after editing config/hypr/
 tools/shell-build                                    # after changing shell/, then restart the shell
+tools/shell-build --status                           # is the installed (and running) build this checkout's shell/?
 tools/shell-update                                   # merge upstream Noctalia's newest release into shell/
 ```
 

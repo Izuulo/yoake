@@ -5,10 +5,47 @@
 #
 #   tools/shell-build           release build (incremental after the first, which takes a few minutes)
 #   tools/shell-build --test    also build and run Noctalia's own unit tests (a debug build in shell/build-test)
+#   tools/shell-build --status  is the installed build (and the running shell) this checkout's shell/? Exit 1 if not
+#
+# Each install records which shell/ it was built from (its git tree id, or "dirty" when shell/ had uncommitted
+# changes) in .yoake-shell-tree next to the build. The tree id is the same in every branch and worktree whose shell/
+# is the same, so --status (and tests/run.sh) can tell when the desktop runs an older or a different shell/.
 set -euo pipefail
 R=$(cd "$(dirname "$0")/.." && pwd)
 prefix=$HOME/.local/opt/noctalia-yoake
 cd "$R/shell"
+
+# shell/'s tree id in this checkout, or "dirty" with uncommitted changes in it
+shell_tree() {
+    if [ -n "$(git -C "$R" status --porcelain -- shell)" ]; then echo dirty
+    else git -C "$R" rev-parse HEAD:shell; fi
+}
+
+if [ "${1:-}" = "--status" ]; then
+    rc=0
+    if [ ! -x "$prefix/bin/noctalia" ]; then
+        echo "not built: yoake's Hyprland runs the packaged /usr/bin/noctalia (tools/shell-build)"; exit 1
+    fi
+    built=$(cat "$prefix/.yoake-shell-tree" 2>/dev/null || echo unknown)
+    here=$(shell_tree)
+    if [ "$built" = dirty ]; then
+        echo "installed build is from uncommitted shell/ changes: rebuild to be sure it matches (tools/shell-build)"; rc=1
+    elif [ "$built" != "$here" ]; then
+        echo "installed build is not this checkout's shell/ (built from yoake $(cat "$prefix/.yoake-commit" 2>/dev/null || echo ?)): tools/shell-build"; rc=1
+    else
+        echo "installed build matches shell/ (yoake $(cat "$prefix/.yoake-commit" 2>/dev/null))"
+    fi
+    # meson install replaces the binary, so a shell started before the last install runs a deleted file
+    for pid in $(pgrep -x noctalia); do
+        exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || continue
+        case $exe in
+            "$prefix/bin/noctalia (deleted)") echo "the running shell (pid $pid) predates the installed build: restart it"; rc=1 ;;
+            "$prefix/bin/noctalia") ;;
+            *) echo "the running shell (pid $pid) is $exe, not yoake's build"; rc=1 ;;
+        esac
+    done
+    exit $rc
+fi
 
 if [ "${1:-}" = "--test" ]; then
     [ -f build-test/build.ninja ] || meson setup build-test --buildtype=debug -Dcpp_std=c++23 -Dtests=enabled >/dev/null
@@ -21,5 +58,6 @@ fi
 meson compile -C build-yoake noctalia noctalia-pam-helper
 meson install -C build-yoake >/dev/null
 git -C "$R" rev-parse --short HEAD > "$prefix/.yoake-commit"
+shell_tree > "$prefix/.yoake-shell-tree"
 echo "installed $("$prefix/bin/noctalia" --version) from yoake $(cat "$prefix/.yoake-commit") to $prefix"
 echo "restart the shell to use it"

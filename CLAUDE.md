@@ -49,6 +49,7 @@ Prefer the lightest layer that can do it:
 tests/run.sh                 # before every commit: config, Lua, wallsync, plugins, Luau tests, personal details
 tools/shell-build            # build shell/ and install it (incremental; the first build takes ~10 min)
 tools/shell-build --test     # Noctalia's own unit tests (debug build in shell/build-test)
+tools/shell-build --status   # is the installed build (and the running shell) this checkout's shell/?
 tools/shell-diff [--stat]    # yoake's changes to upstream Noctalia
 tools/shell-update --check   # shell/'s version vs upstream's newest release
 tools/shell-update [vX.Y.Z]  # merge a newer upstream release into shell/ (newest by default)
