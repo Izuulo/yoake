@@ -220,8 +220,10 @@ do
               uuid = "U" }
   check("query and %s", Ph.expand("x={query}&y=%s", v, nil) == "x=a b&y=a b")
   check("argument default", Ph.expand('{argument name="q" default="zz"}', { query = "" }, nil) == "zz")
-  check("clipboard, date, time", Ph.expand("{clipboard} {date} {time}", v, nil) == "clip 2026-12-17 14:05")
-  check("date format", Ph.expand('{date format="%d.%m.%Y"}', v, nil) == "17.12.2026")
+  -- Luau's os.time{} reads the table as UTC while os.date prints local time, so expect what os.date makes of v.now.
+  check("clipboard, date, time", Ph.expand("{clipboard} {date} {time}", v, nil)
+        == "clip " .. os.date("%Y-%m-%d %H:%M", v.now))
+  check("date format", Ph.expand('{date format="%d.%m.%Y"}', v, nil) == os.date("%d.%m.%Y", v.now))
   check("cursor dropped, unknown kept", Ph.expand("a{cursor}b {nope}", v, nil) == "ab {nope}")
   check("uuid shape", Ph.uuid():match("^%x+%-%x+%-4%x+%-[89ab]%x+%-%x+$") ~= nil)
   check("takesQuery", Ph.takesQuery("a{query}") and Ph.takesQuery("%s") and Ph.takesQuery('{argument name="x"}')
