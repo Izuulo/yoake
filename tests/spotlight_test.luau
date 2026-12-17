@@ -239,12 +239,12 @@ do
   check("bad placement -> auto", p.placement == "auto" and p.width == "wide")
   check("keepSearch only from the list", p.keepSearch == 0)
   check("appearance defaults: blur 6, fade 35%, a 1 px border",
-        p.blurSize == 6 and p.fadeOpacity == 35 and p.border == true and p.borderWidth == 1)
+        p.blurSize == 6 and p.fadeOpacity == 35 and p.cardOpacity == 90 and p.border == true and p.borderWidth == 1)
   check("the old blur choice carries over", Prefs.normalize({ blur = "soft" }).blurSize == 3
         and Prefs.normalize({ blur = "off" }).blurSize == 0 and Prefs.normalize({ blur = "max" }).blurSize == 6)
   check("blurSize wins over the old choice", Prefs.normalize({ blur = "soft", blurSize = 9 }).blurSize == 9)
-  local wild = Prefs.normalize({ blurSize = 40, fadeOpacity = -5, borderWidth = 9, border = false })
-  check("appearance values clamped", wild.blurSize == 12 and wild.fadeOpacity == 0 and wild.borderWidth == 4
+  local wild = Prefs.normalize({ blurSize = 40, fadeOpacity = -5, cardOpacity = 140, borderWidth = 9, border = false })
+  check("appearance values clamped", wild.blurSize == 12 and wild.fadeOpacity == 0 and wild.cardOpacity == 100 and wild.borderWidth == 4
         and wild.border == false)
   check("perSection clamped", p.perSection == 12)
   check("alias cleaned", p.aliases["apps:firefox.desktop"] == "ff" and p.aliases["apps:x"] == nil)

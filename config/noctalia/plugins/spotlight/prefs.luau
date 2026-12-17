@@ -44,6 +44,7 @@ function M.defaults()
     blurSize = 6,                -- the blur behind the fade, Hyprland's blur size, 0 (none) to 12 (blur.sh). 6 is
                                  -- Hyprland's own, as behind kitty; softer ones leave windows' text as half-readable ghosts
     fadeOpacity = 35,            -- the fade's opacity, % (card.luau)
+    cardOpacity = 90,            -- the floating card's opacity, % (card.luau); attached, it matches the bar
     border = true,               -- the outline round the card (card.luau)
     borderWidth = 1,             -- its width, px, 1 to 4
     onOpen = "bar",              -- bar: just the search bar; home: favourites and suggestions under it
@@ -137,6 +138,7 @@ function M.normalize(raw)
   if blur == nil and type(raw.blur) == "string" then blur = M.OLD_BLURS[raw.blur] end
   p.blurSize = math.clamp(math.floor(blur or d.blurSize), 0, M.BLUR_MAX)
   p.fadeOpacity = math.clamp(math.floor(tonumber(raw.fadeOpacity) or d.fadeOpacity), 0, 100)
+  p.cardOpacity = math.clamp(math.floor(tonumber(raw.cardOpacity) or d.cardOpacity), 0, 100)
   p.border = raw.border ~= false
   p.borderWidth = math.clamp(math.floor(tonumber(raw.borderWidth) or d.borderWidth), 1, M.BORDER_MAX)
   p.onOpen = oneOf(raw.onOpen, { "bar", "home" }, d.onOpen)
