@@ -238,9 +238,9 @@ do
                               root = { files = true, apps = false }, fallbacks = { "web", "nope" } })
   check("bad placement -> auto", p.placement == "auto" and p.width == "wide")
   check("keepSearch only from the list", p.keepSearch == 0)
-  check("background blur: soft by default, only from the list",
-        p.blur == "soft" and Prefs.normalize({ blur = "full" }).blur == "full"
-        and Prefs.normalize({ blur = "max" }).blur == "soft")
+  check("background blur: full by default, only from the list",
+        p.blur == "full" and Prefs.normalize({ blur = "soft" }).blur == "soft"
+        and Prefs.normalize({ blur = "max" }).blur == "full")
   check("perSection clamped", p.perSection == 12)
   check("alias cleaned", p.aliases["apps:firefox.desktop"] == "ff" and p.aliases["apps:x"] == nil)
   check("hotkey cleaned", p.hotkeys.a == "SUPER + ALT + F" and p.hotkeys.b == nil and p.hotkeys.c == nil)

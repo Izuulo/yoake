@@ -793,10 +793,10 @@ paint = function()
   local o = { open = openP, w = cardW, h = cardH, screenW = SCREEN_W, screenH = SCREEN.h, dim = P.dim,
               content = content, onClose = guarded("outside", close) }
   if FLOATING then
-    o.fill = Card.SOLID
+    o.fill = Card.solid()
     layer.render(Card.floating(o, now))
   else
-    o.fill = Card.GLASS
+    o.fill = Card.glass()
     layer.render(Card.frame(o, now))
   end
   if closing and not moving(openP, now) then

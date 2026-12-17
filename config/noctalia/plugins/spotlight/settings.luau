@@ -112,7 +112,7 @@ local function general()
           toggle(P.dim, function(v) P.dim = v; save("dim"); render() end)),
     field("Background blur", "How strongly the screen behind Spotlight is blurred. Full is Hyprland's own blur, as "
           .. "behind a kitty window.",
-          seg({ { "soft", "Soft" }, { "medium", "Medium" }, { "full", "Full" }, { "off", "Off" } }, P.blur,
+          seg({ { "full", "Full" }, { "medium", "Medium" }, { "soft", "Soft" }, { "off", "Off" } }, P.blur,
               function(v) P.blur = v; save("background blur"); render() end)),
     heading("Opening"),
     field("When opened", "Search bar only, or your favourites and the commands you use most under it.",
