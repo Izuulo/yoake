@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Upstream Noctalia releases every few days: this does the unattended half of an update. When upstream has a newer
+# release and no shell-update-<tag> branch exists yet, it merges the release into shell/ (tools/shell-update) on that
+# branch in a worktree of its own (never in your checkout: that's the live desktop), builds it without installing,
+# runs Noctalia's unit tests and tests/run.sh, pushes the branch and opens a PR with the results. It doesn't merge:
+# the checks that need the running shell are yours (tools/shell-build, restart the shell, tools/shell-check).
+# A merge conflict or a failed build stops it with a notification; the branch is left in the worktree to finish.
+#
+#   tools/shell-autoupdate              do it now (what the timer runs)
+#   tools/shell-autoupdate --install    install and start a systemd user timer that runs it daily (always master's
+#                                       version of this script, whatever branch your checkout is on)
+#   tools/shell-autoupdate --uninstall  stop and remove the timer
+set -uo pipefail
+# The repository: the timer passes it (it runs master's copy of this script, from a temporary file); by hand, the
+# main checkout of the one this script is in (a worktree works too)
+R=${YOAKE_REPO:-$(cd "$(dirname "$0")/.." && cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd)}
+UPSTREAM=https://github.com/noctalia-dev/noctalia-shell
+W=${XDG_CACHE_HOME:-$HOME/.cache}/yoake/shell-update     # the worktree (its build dirs make later builds incremental)
+LOG=${XDG_STATE_HOME:-$HOME/.local/state}/yoake/shell-autoupdate.log
+UNIT=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/yoake-shell-update
+
+case "${1:-}" in
+--install)
+    mkdir -p "${UNIT%/*}"
+    cat > "$UNIT.service" <<EOF
+[Unit]
+Description=yoake: merge a new upstream Noctalia release into shell/ and open a PR
+
+[Service]
+Type=oneshot
+Nice=15
+IOSchedulingClass=idle
+RuntimeDirectory=yoake-shell-update
+Environment=YOAKE_REPO=$R
+ExecStart=/bin/bash -c 'git -C "\$\$YOAKE_REPO" fetch -q origin master && git -C "\$\$YOAKE_REPO" show origin/master:tools/shell-autoupdate > "\$\$RUNTIME_DIRECTORY/run" && exec bash "\$\$RUNTIME_DIRECTORY/run"'
+EOF
+    cat > "$UNIT.timer" <<'EOF'
+[Unit]
+Description=yoake: check for a new upstream Noctalia release daily
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    systemctl --user daemon-reload && systemctl --user enable --now yoake-shell-update.timer
+    systemctl --user list-timers yoake-shell-update.timer --no-pager
+    exit ;;
+--uninstall)
+    systemctl --user disable --now yoake-shell-update.timer 2>/dev/null
+    rm -f "$UNIT.service" "$UNIT.timer"; systemctl --user daemon-reload
+    echo "removed the timer"; exit ;;
+esac
+
+mkdir -p "${LOG%/*}"
+exec > >(tee -a "$LOG") 2>&1
+echo "== $(date -Is)"
+say() { echo "$*"; command -v notify-send >/dev/null && notify-send -a yoake "Noctalia update" "$*" 2>/dev/null; true; }
+
+git -C "$R" fetch -q origin master || { echo "can't fetch origin"; exit 1; }
+latest=$(git ls-remote --tags --refs "$UPSTREAM" 'v*' | awk -F/ '{print $3}' | sort -V | tail -1)
+current=v$(git -C "$R" show origin/master:shell/VERSION)
+[ -n "$latest" ] || { echo "can't list upstream's releases"; exit 1; }
+[ "$latest" = "$current" ] && { echo "shell/ is $current, upstream's newest"; exit 0; }
+[ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -1)" = "$latest" ] || { echo "shell/ $current is ahead of $latest"; exit 0; }
+
+branch=shell-update-$latest
+if git -C "$R" ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+    echo "$branch is already on origin (its PR is waiting)"; exit 0
+fi
+
+# A worktree of our own on the update branch, fresh from master (a leftover merge from a failed run is thrown away)
+if [ ! -e "$W/.git" ]; then
+    git -C "$R" worktree prune
+    mkdir -p "${W%/*}" && git -C "$R" worktree add -q --detach "$W" origin/master || exit 1
+fi
+cd "$W" || exit 1
+git merge --abort 2>/dev/null; git reset -q --hard && git clean -qfd -e 'shell/build-*'
+git checkout -q -B "$branch" origin/master || exit 1
+echo "shell/: $current -> $latest in $W"
+
+if ! "$W/tools/shell-update" "$latest"; then
+    files=$(git diff --name-only --diff-filter=U | tr '\n' ' ')
+    say "$latest: merge conflicts in ${files:-shell/} — finish it in $W (branch $branch), or delete that folder to retry"
+    exit 1
+fi
+
+results=""
+step() {                    # step <name> <command...>: run it, keep a line for the PR, stop at a failure
+    local name=$1; shift
+    local out
+    if out=$("$@" 2>&1); then results+="- ✅ $name"$'\n'; return 0; fi
+    printf '%s\n' "$out" | tail -40
+    say "$latest: $name failed — see $LOG, the branch is in $W"
+    exit 1
+}
+step "release build (tools/shell-build --no-install)" "$W/tools/shell-build" --no-install
+step "Noctalia's unit tests (tools/shell-build --test)" "$W/tools/shell-build" --test
+step "tests/run.sh" "$W/tests/run.sh"
+
+git push -q -u origin "$branch" || { say "$latest: can't push $branch"; exit 1; }
+url=$(gh pr create --base master --head "$branch" --title "Update shell/ to Noctalia $latest" --body "$(cat <<EOF
+Upstream Noctalia $current → $latest, merged by \`tools/shell-autoupdate\` with no conflicts.
+
+$results
+Upstream's changes: $UPSTREAM/compare/$current...$latest
+
+To finish (these need the running shell): check out this branch, \`tools/shell-build\`, restart the shell,
+\`tools/shell-check\` and the checks it leaves for the eyes; then merge.
+EOF
+)") || { say "$latest: pushed $branch, but the PR couldn't be opened"; exit 1; }
+say "$latest is ready to check: $url"

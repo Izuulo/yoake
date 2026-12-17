@@ -54,12 +54,15 @@ tools/shell-check [--unit]   # after a build + restart: yoake's tweaks still wor
 tools/shell-diff [--stat]    # yoake's changes to upstream Noctalia
 tools/shell-update --check   # shell/'s version vs upstream's newest release
 tools/shell-update [vX.Y.Z]  # merge a newer upstream release into shell/ (newest by default)
+tools/shell-autoupdate       # the daily timer's job: merge, build, test and open the PR (--install / --uninstall the timer)
 hyprctl reload && hyprctl configerrors   # after editing config/hypr/
 ```
 
 ## Keeping up with upstream
 
-Upstream releases every few days. `tools/shell-update` merges a release into `shell/` with `git subtree pull --squash`
+Upstream releases every few days. A daily timer (`tools/shell-autoupdate --install`) does the unattended half: a PR
+`Update shell/ to Noctalia vX.Y.Z` that merged, built and passed the tests, or a notification about a conflict, left in
+`~/.cache/yoake/shell-update`. `tools/shell-update` merges a release into `shell/` with `git subtree pull --squash`
 on a branch of its own (`shell-update-vX.Y.Z`). Conflicts are normal merge conflicts in yoake's changed files (see
 `tools/shell-diff --stat`): keep upstream's new code and re-apply yoake's change on top. Then `tools/shell-build`,
 restart the shell, `tools/shell-check`, run through the checks it leaves for the eyes, `tests/run.sh`, and open the

@@ -5,6 +5,7 @@
 #
 #   tools/shell-build           release build (incremental after the first, which takes a few minutes)
 #   tools/shell-build --test    also build and run Noctalia's own unit tests (a debug build in shell/build-test)
+#   tools/shell-build --no-install  build only, leave the installed build alone (tools/shell-autoupdate)
 #   tools/shell-build --status  is the installed build (and the running shell) this checkout's shell/? Exit 1 if not
 #
 # Each install records which shell/ it was built from (its git tree id, or "dirty" when shell/ had uncommitted
@@ -56,6 +57,7 @@ fi
 [ -f build-yoake/build.ninja ] \
     || meson setup build-yoake --buildtype=release -Dcpp_std=c++23 -Dtests=disabled --prefix "$prefix" >/dev/null
 meson compile -C build-yoake noctalia noctalia-pam-helper
+[ "${1:-}" = "--no-install" ] && { echo "built $(./build-yoake/noctalia --version 2>/dev/null) (not installed)"; exit; }
 meson install -C build-yoake >/dev/null
 git -C "$R" rev-parse --short HEAD > "$prefix/.yoake-commit"
 shell_tree > "$prefix/.yoake-shell-tree"
