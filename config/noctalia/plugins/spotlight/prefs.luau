@@ -23,7 +23,10 @@ M.ENGINES = {
 }
 
 M.PLACEMENTS = { "auto", "attached", "floating" }
-M.BLURS = { "full", "medium", "soft", "off" }   -- the screen's blur behind Spotlight (blur.sh)
+-- The old Background blur choice, as the Appearance tab's blur strength (Hyprland's blur size; passes in blur.sh)
+M.OLD_BLURS = { full = 6, medium = 4, soft = 3, off = 0 }
+M.BLUR_MAX = 12
+M.BORDER_MAX = 4
 M.WIDTHS = { compact = 600, regular = 680, wide = 800 }
 M.KEEP = { 0, 30, 90, 300, -1 }   -- seconds the last search is kept after a close; -1 always, 0 never
 M.ROOT = { "apps", "windows", "actions", "quicklinks", "snippets", "scripts", "calc" }   -- may answer plain search
@@ -37,8 +40,12 @@ function M.defaults()
     width = "regular",
     preview = true,
     dim = true,
-    blur = "full",               -- full (Hyprland's own) | medium | soft | off: the blur behind the dim (blur.sh). Full by
-                                 -- default: softer ones leave the windows' text behind as half-readable ghosts
+    -- Appearance (Settings → Appearance)
+    blurSize = 6,                -- the blur behind the fade, Hyprland's blur size, 0 (none) to 12 (blur.sh). 6 is
+                                 -- Hyprland's own, as behind kitty; softer ones leave windows' text as half-readable ghosts
+    fadeOpacity = 35,            -- the fade's opacity, % (card.luau)
+    border = true,               -- the outline round the card (card.luau)
+    borderWidth = 1,             -- its width, px, 1 to 4
     onOpen = "bar",              -- bar: just the search bar; home: favourites and suggestions under it
     keepSearch = 0,
     engine = M.ENGINES[1].url,
@@ -126,7 +133,12 @@ function M.normalize(raw)
   p.width = M.WIDTHS[raw.width] and raw.width or d.width
   p.preview = raw.preview ~= false
   p.dim = raw.dim ~= false
-  p.blur = oneOf(raw.blur, M.BLURS, d.blur)
+  local blur = tonumber(raw.blurSize)
+  if blur == nil and type(raw.blur) == "string" then blur = M.OLD_BLURS[raw.blur] end
+  p.blurSize = math.clamp(math.floor(blur or d.blurSize), 0, M.BLUR_MAX)
+  p.fadeOpacity = math.clamp(math.floor(tonumber(raw.fadeOpacity) or d.fadeOpacity), 0, 100)
+  p.border = raw.border ~= false
+  p.borderWidth = math.clamp(math.floor(tonumber(raw.borderWidth) or d.borderWidth), 1, M.BORDER_MAX)
   p.onOpen = oneOf(raw.onOpen, { "bar", "home" }, d.onOpen)
   p.keepSearch = oneOf(tonumber(raw.keepSearch), M.KEEP, d.keepSearch)
   p.engine = str(raw.engine, d.engine)

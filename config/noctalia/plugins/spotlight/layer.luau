@@ -789,6 +789,7 @@ end
 -- Draws the card at the tweens' current values: only the outer frame changes from frame to frame. The layer covers the
 -- monitor (over the bar), so it draws the dim itself, around the card (card.luau).
 paint = function()
+  Card.configure(P)
   local now = noctalia.nowMs()
   local o = { open = openP, w = cardW, h = cardH, screenW = SCREEN_W, screenH = SCREEN.h, dim = P.dim,
               content = content, onClose = guarded("outside", close) }

@@ -2,7 +2,8 @@
 -- Spotlight Settings: a window in the manner of Raycast's settings, opened with Ctrl+, in Spotlight, `> Spotlight
 -- Settings`, or `noctalia msg panel-toggle yoake/spotlight:settings`. Tabs along the top:
 --   General     where Spotlight opens (attached to the bar, floating, or Auto: floating over a fullscreen window), its
---               width, the preview, the dim, what an empty open shows, how long a search is kept, the web engine
+--               width, the preview, what an empty open shows, how long a search is kept, the web engine
+--   Appearance  the fade round Spotlight (on/off, opacity), the blur behind it, the card's border (on/off, width)
 --   Commands    every app, action, quicklink, snippet and script command, like Raycast's Extensions table: give one
 --               an alias or a hotkey, star it as a favourite, hide it from search
 --   Quicklinks  named links and commands, with {query} where a search goes
@@ -84,6 +85,42 @@ local function toggle(checked, onFlip)
   return ui.toggle({ checked = checked, onChange = function(v) onFlip(v == "true") end })
 end
 
+-- A slider with its value beside it. Saved as it moves (prefs.json is small); an open Spotlight picks it up next open.
+local function slider(value, min, max, unit, onPick, enabled)
+  return ui.row({ gap = 10, align = "center" }, {
+    ui.slider({ min = min, max = max, step = 1, value = value, width = 220, enabled = enabled ~= false,
+                onChange = function(v)
+                  local n = math.floor((tonumber(v) or value) + 0.5)
+                  if n ~= value then onPick(n) end
+                end }),
+    ui.row({ width = 52, justify = "end" }, {
+      label(tostring(value) .. unit, 13, enabled == false and "on_surface_variant" or "on_surface"),
+    }),
+  })
+end
+
+-- ---- Appearance ----
+
+local function appearance()
+  return {
+    heading("Fade"),
+    field("Fade the screen", "Cover everything around Spotlight with a grey glass while it's open, like a terminal "
+          .. "window.",
+          toggle(P.dim, function(v) P.dim = v; save("fade"); render() end)),
+    field("Opacity", "How solid the fade is: 0% leaves just the blur, 100% hides the screen.",
+          slider(P.fadeOpacity, 0, 100, "%", function(n) P.fadeOpacity = n; save("fade opacity"); render() end, P.dim)),
+    field("Blur", "How strongly the screen behind Spotlight is blurred. 0 is none; 6 is Hyprland's own blur, as behind "
+          .. "a kitty window. Lower values leave text behind half-readable.",
+          slider(P.blurSize, 0, Prefs.BLUR_MAX, "", function(n) P.blurSize = n; save("blur"); render() end)),
+    heading("Border"),
+    field("Border", "An outline round the card in Hyprland's focused-window colour.",
+          toggle(P.border, function(v) P.border = v; save("border"); render() end)),
+    field("Width", nil,
+          slider(P.borderWidth, 1, Prefs.BORDER_MAX, " px", function(n) P.borderWidth = n; save("border width"); render() end,
+                 P.border)),
+  }
+end
+
 -- ---- General ----
 
 local function engineIndex()
@@ -108,12 +145,6 @@ local function general()
           function(v) P.width = v; save("width"); render() end)),
     field("Preview pane", "The selected result, big, beside the list.",
           toggle(P.preview, function(v) P.preview = v; save("preview"); render() end)),
-    field("Dim the screen", "Fade and blur everything around Spotlight while it's open, like a terminal window.",
-          toggle(P.dim, function(v) P.dim = v; save("dim"); render() end)),
-    field("Background blur", "How strongly the screen behind Spotlight is blurred. Full is Hyprland's own blur, as "
-          .. "behind a kitty window.",
-          seg({ { "full", "Full" }, { "medium", "Medium" }, { "soft", "Soft" }, { "off", "Off" } }, P.blur,
-              function(v) P.blur = v; save("background blur"); render() end)),
     heading("Opening"),
     field("When opened", "Search bar only, or your favourites and the commands you use most under it.",
           seg({ { "bar", "Search bar" }, { "home", "Favourites & suggestions" } }, P.onOpen,
@@ -639,6 +670,7 @@ end
 
 local TABS = {
   { "general", "General", "settings" },
+  { "appearance", "Appearance", "palette" },
   { "commands", "Commands", "list-search" },
   { "quicklinks", "Quicklinks", "world" },
   { "snippets", "Snippets", "text-caption" },
@@ -681,6 +713,8 @@ render = function()
   local body
   if tab == "general" then
     body = { ui.scroll({ key = "general", flexGrow = 1, paddingH = 48, paddingV = 12, gap = 2 }, general()) }
+  elseif tab == "appearance" then
+    body = { ui.scroll({ key = "appearance", flexGrow = 1, paddingH = 48, paddingV = 12, gap = 2 }, appearance()) }
   elseif tab == "commands" then
     body = commandsTab()
   elseif tab == "quicklinks" then
