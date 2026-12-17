@@ -75,4 +75,31 @@ function M.bottomCorner(r, side)
   return M.cut(r, side == "left" and r or 0, 0)
 end
 
+-- A corner with a line along its curve: a square s x s, around (cx, cy) the colour `inside` out to radius a, the line
+-- from a to b, the colour `outside` beyond b. As M.cut (a circle 4s across whose border paints everything past b, its
+-- fill the line), with a second circle of radius a, the inside, on top of it. Returns the outer circle as M.cut does and
+-- `inner`, the second circle's size and its top-left offset from the square's.
+function M.ring(s, cx, cy, a, b)
+  return {
+    size = 4 * s, radius = 2 * s, border = 2 * s - b, x = cx - 2 * s, y = cy - 2 * s,
+    inner = { size = 2 * a, x = cx - a, y = cy - a },
+  }
+end
+
+-- The card's outline: Hyprland's border on the focused window (desk/look.lua: 2 px, primary #c6c6c6), drawn just
+-- inside the card's glass so it follows the card's corners and its flares into the bar.
+M.LINE = 2
+
+-- A flare with the line along its curve, on the glass side: dim in the quarter circle (radius r), the line just past it.
+-- It meets the card's own side line at the bottom and runs off into the bar at the top.
+function M.flareRing(r, side, line)
+  return M.ring(r, side == "left" and 0 or r, r, r, r + line)
+end
+
+-- A rounded corner of the card with the line along it, inside the glass: glass out to r - line, then the line, then
+-- the dim. (cx, cy): the corner's centre, as for M.cut.
+function M.cornerRing(r, cx, cy, line)
+  return M.ring(r, cx, cy, math.max(0, r - line), r)
+end
+
 return M

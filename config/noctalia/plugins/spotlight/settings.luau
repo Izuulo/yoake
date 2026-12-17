@@ -110,6 +110,10 @@ local function general()
           toggle(P.preview, function(v) P.preview = v; save("preview"); render() end)),
     field("Dim the screen", "Fade and blur everything around Spotlight while it's open, like a terminal window.",
           toggle(P.dim, function(v) P.dim = v; save("dim"); render() end)),
+    field("Background blur", "How strongly the screen behind Spotlight is blurred. Full is Hyprland's own blur, as "
+          .. "behind a kitty window.",
+          seg({ { "soft", "Soft" }, { "medium", "Medium" }, { "full", "Full" }, { "off", "Off" } }, P.blur,
+              function(v) P.blur = v; save("background blur"); render() end)),
     heading("Opening"),
     field("When opened", "Search bar only, or your favourites and the commands you use most under it.",
           seg({ { "bar", "Search bar" }, { "home", "Favourites & suggestions" } }, P.onOpen,
