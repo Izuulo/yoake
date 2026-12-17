@@ -1,0 +1,11 @@
+#!/bin/sh
+# yoake's fastfetch: hypr/desk/env.lua puts this folder first on PATH for this Hyprland only. The shared fastfetch
+# config (~/.config/fastfetch/config.jsonc) takes its key/title accent from tsukiyo's matugen run, which doesn't follow
+# Noctalia's wallpaper or scheme, so here the accent is Noctalia's current primary instead. Noctalia rewrites the
+# skwd palette ([theme.templates.user.yoake_skwd]) on every scheme change, so read it from there. The logo art already
+# follows Noctalia's kitty foreground (tsukiyo's fastfetch/art/color.sh); the accent here only colours the CachyOS
+# fallback logo shown outside kitty. The caller's own --color* / --logo-color-* flags come later and win.
+pal="${XDG_STATE_HOME:-$HOME/.local/state}/yoake/skwd-colors.json"
+accent=$(grep -oE '"primary": *"#[0-9a-fA-F]{6}"' "$pal" 2>/dev/null | grep -oE '#[0-9a-fA-F]{6}')
+[ -n "$accent" ] && exec /usr/bin/fastfetch --color "$accent" --logo-color-1 "$accent" "$@"
+exec /usr/bin/fastfetch "$@"
