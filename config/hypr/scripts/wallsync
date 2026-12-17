@@ -13,6 +13,9 @@ plays in ~/.local/state/wallfx/noctalia-playing.json. This watcher covers the re
            video / scene through wallfx; a plain picture stops whatever played on those screens.
   STARTUP  skwd-daemon restores its last wallpaper whenever it starts (login, or after Steam quits). Once it is up,
            whatever wallfx last recorded is put back, and anything else it started over Noctalia is stopped.
+  COLOURS  skwd-daemon runs tsukiyo's matugen on every wallpaper it applies (its login restore too), recolouring the
+           apps that share those colours from that wallpaper. After each apply, palette-sync gives them Noctalia's
+           accent again.
 
 It exits once Noctalia isn't this session's shell any more (a switch to another desktop).
 
@@ -52,6 +55,7 @@ WORKSHOP = os.path.join(HOME, ".local", "share", "Steam", "steamapps", "workshop
 SCENE_RENDERS = os.path.join(HOME, ".cache", "wallfx", "scene")
 DAEMON_SOCK = os.path.join(RUNTIME, "skwd", "daemon.sock")
 WALLFX_STATE = os.path.join(RUNTIME, "skwd-wallfx.state")  # wallfx's phase: idle/skip, or busy with a transition
+PALETTE_SYNC = os.path.join(os.path.dirname(os.path.realpath(__file__)), "palette-sync")
 INDEX = os.path.join(LIB, ".index.json")
 PLAYABLE = ("scene", "video")
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif")
@@ -468,7 +472,7 @@ def daemon_events(on_event, stop):
             s.connect(DAEMON_SOCK)
             f = s.makefile("rwb")
             f.write(b'{"method":"subscribe","params":{"events":["skwd.wall.file_added","skwd.wall.file_removed",'
-                    b'"skwd.wall.we_added","skwd.wall.we_removed","skwd.wall.scan_done"]},"id":1}\n')
+                    b'"skwd.wall.we_added","skwd.wall.we_removed","skwd.wall.scan_done","skwd.wall.applied"]},"id":1}\n')
             f.flush()
             on_event("connected")
             for line in f:
@@ -494,7 +498,7 @@ def run(fx):
         return 0
     os.environ["WALLFX_TARGET"] = "noctalia"            # wallfx's apply from here always means Noctalia
     stop = threading.Event()
-    todo = {"library": time.time(), "enforce": []}
+    todo = {"library": time.time(), "enforce": [], "palette": 0}
     guard = threading.Lock()
 
     def on_event(ev):
@@ -502,6 +506,9 @@ def run(fx):
             if ev == "connected":                        # the daemon restores at start: let it, then correct it
                 todo["enforce"] = [time.time() + 4, time.time() + 12]
                 todo["library"] = time.time() + 2
+                todo["palette"] = time.time() + 6
+            elif ev == "skwd.wall.applied":              # its matugen run just recoloured the shared apps
+                todo["palette"] = time.time() + 2
             else:
                 todo["library"] = time.time() + 3
 
@@ -525,6 +532,9 @@ def run(fx):
             if due_lib:
                 todo["library"] = 0
             todo["enforce"] = [t for t in todo["enforce"] if t > now]
+            due_pal = todo["palette"] and todo["palette"] <= now
+            if due_pal:
+                todo["palette"] = 0
         if due_lib:
             try:
                 n = len(build_library(fx))
@@ -534,6 +544,8 @@ def run(fx):
         if due_enf:
             enforce(fx)
             last = noctalia_walls()
+        if due_pal:                                      # put Noctalia's accent back over skwd's matugen colours
+            subprocess.run([PALETTE_SYNC])
         try:
             m = os.stat(SETTINGS).st_mtime_ns
         except OSError:

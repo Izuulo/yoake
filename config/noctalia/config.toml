@@ -98,10 +98,13 @@ post_hook = "pkill -USR1 -x kitty || true"
 
 # skwd's full picker (Super+Alt+X) in Noctalia's colours: this renders the palette (matugen's colour names, which
 # the picker reads) into a file only this profile owns. hypr/desk/execs.lua tells the picker to use it, for this
-# Hyprland only (tsukiyo's picker keeps Caelestia's colours).
+# Hyprland only (tsukiyo's picker keeps Caelestia's colours). hypr/scripts/palette-sync then re-runs tsukiyo's
+# matugen with this palette's primary, so the apps sharing its colours (Claude, Spotifast, the Wooting keyboard...)
+# take Noctalia's accent instead of whatever skwd-daemon last generated.
 [theme.templates.user.yoake_skwd]
 input_path = "templates/skwd-colors.json"
 output_path = "$XDG_STATE_HOME/yoake/skwd-colors.json"
+post_hook = "$HOME/.config/hypr/scripts/palette-sync || true"
 
 # btop in Noctalia's colours: Noctalia's own btop template would rewrite the shared ~/.config/btop/btop.conf, so
 # this renders yoake's template into a themes folder only this profile owns. noctalia/bin/btop (first on PATH here)
