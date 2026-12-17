@@ -29,8 +29,8 @@ hl.window_rule({ match = { class = "^dev\\.noctalia\\.Noctalia$" }, float = true
 hl.layer_rule({ match = { namespace = "kigae-switch" }, blur = true, animation = "fade" })
 -- Spotlight (yoake/spotlight): glass under the card (Noctalia asks for the bar's and panels' blur through
 -- ext-background-effect; a plugin layer can't, so it's this rule). On the top layer at order 1 like the panels (see
--- above), so its blur sees the bar's area untinted. One layer holds the dim (a terminal's: the surface colour at 0.82,
--- like kitty's background over btop) and the card (the bar's surface colour at the bar's opacity, 0.40); both are
+-- above), so its blur sees the bar's area untinted. One layer holds the dim (glass like a kitty window's: the surface
+-- colour, at 0.55) and the card (the bar's surface colour at the bar's opacity, 0.40); both are
 -- blurred, the dim like a kitty window. Blur skips pixels at 0.05 alpha or less: the transparent strip over the bar adds
 -- nothing, and the blur comes in just after the dim starts to unfold. No Hyprland animation: Spotlight unfolds itself (layer.luau), and Hyprland's slid the whole layer
 -- down from above on top of that.

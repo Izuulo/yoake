@@ -97,9 +97,10 @@ M.GLASS = string.format("surface/%.2f",
 -- up from the surface, or it would vanish into the dim (the same surface at nearly the same opacity).
 M.SOLID = "surface_container/0.9"
 
--- The dim around the card is a terminal's (kitty's, btop's): the surface colour (kitty's background) at kitty's
--- background_opacity, 0.82, over the screen blurred (desk/rules.lua). Times `p`, how far the card has unfolded.
-M.DIM = 0.82
+-- The dim around the card is glass like a kitty window's (btop's): the surface colour (kitty's background) over the
+-- screen blurred (desk/rules.lua). Lighter than kitty's 0.82: Spotlight usually opens over windows, kitty's own among
+-- them, and 0.82 on top of those stacked into a flat grey. Times `p`, how far the card has unfolded.
+M.DIM = 0.55
 function M.dimFill(on, p)
   if not on then return "#00000000" end
   return string.format("surface/%.3f", math.max(0, math.min(1, M.DIM * p)))
@@ -159,7 +160,7 @@ end
 -- corners are square where it meets the bar and its bottom ones round; the flares beside its top corners curve it into
 -- the bar (Noctalia's concave corners). geom.luau cuts both kinds of corner out of plain rounded boxes, since a plugin
 -- box only has one radius. No outline: the bar has none (border_width 0), and one would draw a line across the join.
--- o: { open, w, h = the tweens; screenW; fill = the card's colour; dim = true to dim around it (the surface at 0.82,
+-- o: { open, w, h = the tweens; screenW; fill = the card's colour; dim = true to dim around it (the surface at M.DIM,
 -- times `open`, blurred); content = the card's children (drawn over its glass at full height, clipped as it unfolds, fading in) or
 -- nil; onClose = a click outside }
 function M.frame(o, now)
