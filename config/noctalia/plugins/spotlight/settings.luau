@@ -108,7 +108,7 @@ local function general()
           function(v) P.width = v; save("width"); render() end)),
     field("Preview pane", "The selected result, big, beside the list.",
           toggle(P.preview, function(v) P.preview = v; save("preview"); render() end)),
-    field("Dim the screen", "Darken everything around Spotlight while it's open.",
+    field("Dim the screen", "Fade and blur everything around Spotlight while it's open, like a terminal window.",
           toggle(P.dim, function(v) P.dim = v; save("dim"); render() end)),
     heading("Opening"),
     field("When opened", "Search bar only, or your favourites and the commands you use most under it.",
