@@ -50,6 +50,7 @@ local function sortStable(list)
   for i, w in wrapped do out[i] = w.row end
   return out
 end
+M.sortStable = sortStable
 
 -- answers: { [sourceId] = rows }. order: the sources in display order ({ id, section }).
 -- prefixed: the one source under a prefix (its rows keep their order), or nil for plain search: then each section

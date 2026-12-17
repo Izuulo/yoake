@@ -1,9 +1,15 @@
 --!nonstrict
--- Spotlight's pure logic (config/noctalia/plugins/spotlight): rank.luau and desktop.luau, with the plain luau binary.
+-- Spotlight's pure logic (config/noctalia/plugins/spotlight): ranking, the .desktop parser, quicklinks, placeholders,
+-- settings, aliases and frecency, script headers, the card's geometry; with the plain luau binary.
 -- Run: luau tests/spotlight_test.luau  (tests/run.sh runs it when luau is installed)
 local Rank = require("../config/noctalia/plugins/spotlight/rank")
 local Desktop = require("../config/noctalia/plugins/spotlight/desktop")
-local Shortcuts = require("../config/noctalia/plugins/spotlight/shortcuts")
+local Quicklinks = require("../config/noctalia/plugins/spotlight/quicklinks")
+local Prefs = require("../config/noctalia/plugins/spotlight/prefs")
+local Commands = require("../config/noctalia/plugins/spotlight/commands")
+local Ph = require("../config/noctalia/plugins/spotlight/placeholders")
+local Scripts = require("../config/noctalia/plugins/spotlight/scripts")
+local Calc = require("../config/noctalia/plugins/spotlight/calc")
 local Geom = require("../config/noctalia/plugins/spotlight/geom")
 
 local failures = 0
@@ -175,36 +181,170 @@ do
   check("UTF-8 BOM does not drop the app", bom ~= nil and bom.name == "Bom")
 end
 
--- shortcuts.luau: the user's website and command shortcuts
+-- quicklinks.luau: named links and commands, typed by alias + words
 do
-  local WEB = { gh = "https://github.com/search?q=%s", Home = "https://example.org/start" }
-  local CMDS = { dots = "kitty --directory ~/yoake", say = "notify-send %s" }
+  local prefs = Prefs.normalize({
+    quicklinks = {
+      { id = "gh", name = "GitHub", link = "https://github.com/search?q={query}", alias = "gh" },
+      { id = "home", name = "Home", link = "https://example.org/start" },
+      { id = "say", name = "Say", link = "notify-send %s", kind = "command", alias = "say" },
+    },
+  })
+  local fuzzy = function(t, text) return text:lower():find(t:lower(), 1, true) and 0.9 or 0 end
+  local function only(term, prefixed) return Quicklinks.rows(term, prefs, fuzzy, prefixed) end
   local enc = function(s) return (s:gsub(" ", "+")) end
-  local function only(term, prefixed) return Shortcuts.rows(term, WEB, CMDS, enc, prefixed) end
 
-  local a, b = Shortcuts.split("  gh  rust lang ")
-  check("split word and rest", a == "gh" and b == "rust lang")
-
+  check("quicklink alias moved to the alias map", prefs.aliases["quicklinks:gh"] == "gh")
   local r = only("gh rust lang")
-  check("exact web shortcut with words", #r == 1 and r[1].kind == "web" and r[1].run == "https://github.com/search?q=rust+lang"
-        and r[1].score == 100 and r[1].title == "gh: rust lang")
+  check("alias with words: the Top Hit carrying them", #r == 1 and r[1].score == 100 and r[1].args == "rust lang"
+        and r[1].title == "GitHub: rust lang")
+  check("words go in URL-encoded", Ph.expand(r[1].link, { query = "rust lang" }, enc) == "https://github.com/search?q=rust+lang")
+  check("alias alone opens the site's home", Quicklinks.target(r[1], "", {}) == "https://github.com")
   r = only("GH")
-  check("shortcut alone opens the site, any case", #r == 1 and r[1].run == "https://github.com" and r[1].title == "Open gh")
-  r = only("home whatever")
-  check("URL without %s ignores the words", #r == 1 and r[1].run == "https://example.org/start")
-  r = only("dots")
-  check("command shortcut", #r == 1 and r[1].kind == "cmd" and r[1].run == "kitty --directory ~/yoake" and r[1].score == 100)
+  check("alias in any case", #r == 1 and r[1].score == 100 and r[1].title == "Open GitHub")
   r = only("say it's done; rm -rf ~")
-  check("command words are shell-quoted", #r == 1 and r[1].run == "notify-send 'it'\\''s done; rm -rf ~'")
-  r = only("d")
-  check("half-typed name listed but never the Top Hit", #r == 1 and r[1].id ~= "" and r[1].score < Rank.TOP_MIN)
-  check("half-typed name with words isn't listed", #only("d x") == 0)
+  check("command words are shell-quoted", Quicklinks.target(r[1], r[1].args, {}) == "notify-send 'it'\\''s done; rm -rf ~'")
+  r = only("hom")
+  check("name matched, under the Top Hit's bar is up to its score", #r == 1 and r[1].id == "home" and r[1].score == 0.9)
   check("no match in plain search: nothing", #only("firefox") == 0)
   check("no match under the prefix: a hint row", only("firefox", true)[1].id == "")
   r = only("", true)
-  check("prefix alone lists all, web then commands", #r == 4 and r[1].title == "Open Home" and r[3].kind == "cmd")
-  check("no settings yet", Shortcuts.rows("", nil, nil, enc, true)[1].id == "")
-  check("ignores empty and odd entries", #Shortcuts.rows("", { x = "", [1] = "y" }, {}, enc, false) == 0)
+  check("prefix alone lists all in order", #r == 3 and r[1].id == "gh" and r[3].kind == "command")
+  check("takesArgs follows {query} and %s", r[1].takesArgs and not r[2].takesArgs and r[3].takesArgs)
+  check("no quicklinks yet", Quicklinks.rows("", Prefs.normalize({}), fuzzy, true)[1].id == "")
+end
+
+-- placeholders.luau
+do
+  local v = { query = "a b", clipboard = "clip", now = os.time({ year = 2026, month = 12, day = 17, hour = 14, min = 5 }),
+              uuid = "U" }
+  check("query and %s", Ph.expand("x={query}&y=%s", v, nil) == "x=a b&y=a b")
+  check("argument default", Ph.expand('{argument name="q" default="zz"}', { query = "" }, nil) == "zz")
+  check("clipboard, date, time", Ph.expand("{clipboard} {date} {time}", v, nil) == "clip 2026-12-17 14:05")
+  check("date format", Ph.expand('{date format="%d.%m.%Y"}', v, nil) == "17.12.2026")
+  check("cursor dropped, unknown kept", Ph.expand("a{cursor}b {nope}", v, nil) == "ab {nope}")
+  check("uuid shape", Ph.uuid():match("^%x+%-%x+%-4%x+%-[89ab]%x+%-%x+$") ~= nil)
+  check("takesQuery", Ph.takesQuery("a{query}") and Ph.takesQuery("%s") and Ph.takesQuery('{argument name="x"}')
+        and not Ph.takesQuery("{clipboard}"))
+end
+
+-- prefs.luau: everything malformed falls back, aliases and hotkeys are cleaned, the old settings migrate
+do
+  local p = Prefs.normalize({ placement = "sideways", width = "wide", keepSearch = 31, perSection = 99,
+                              aliases = { ["apps:firefox.desktop"] = " FF ", ["apps:x"] = "bad!alias" },
+                              hotkeys = { a = "super + alt + f", b = "F5", c = "SUPER + ALT + F; rm" },
+                              root = { files = true, apps = false }, fallbacks = { "web", "nope" } })
+  check("bad placement -> auto", p.placement == "auto" and p.width == "wide")
+  check("keepSearch only from the list", p.keepSearch == 0)
+  check("perSection clamped", p.perSection == 12)
+  check("alias cleaned", p.aliases["apps:firefox.desktop"] == "ff" and p.aliases["apps:x"] == nil)
+  check("hotkey cleaned", p.hotkeys.a == "SUPER + ALT + F" and p.hotkeys.b == nil and p.hotkeys.c == nil)
+  check("hotkey keeps a named key as typed", Prefs.cleanHotkey("ctrl + Return") == "CTRL + Return")
+  check("root: unknown dropped, known set", p.root.files == nil and p.root.apps == false and p.root.windows == true)
+  check("fallbacks: unknown dropped", #p.fallbacks == 1 and p.fallbacks[1] == "web")
+  check("not a table -> defaults", Prefs.normalize("x").placement == "auto")
+  local q = Prefs.migrate({ gh = "https://github.com/search?q=%s", zz = "" }, { dots = "kitty" })
+  check("migrate web and commands", #q == 2 and q[1].name == "GitHub" and q[1].alias == "gh" and q[2].kind == "command")
+  local old = { web_shortcuts = { gh = "https://github.com/search?q=%s" }, command_shortcuts = { dots = "kitty" },
+                search_engine = "https://duckduckgo.com/?q=" }
+  local first = Prefs.fromOld(function(k) return old[k] end)
+  check("first run keeps the old keywords as aliases", first.aliases["quicklinks:gh"] == "gh"
+        and first.aliases["quicklinks:dots"] == "dots" and #first.quicklinks == 2)
+  check("first run keeps the search engine", first.engine == "https://duckduckgo.com/?q=")
+  check("first run with nothing old", #Prefs.fromOld(function() return nil end).quicklinks == 0)
+  check("newId unique", Prefs.newId({ { id = "my-link" } }, "My Link") == "my-link-2")
+  local lua = Prefs.hotkeysLua({ ["apps:a"] = "SUPER + ALT + A", ["apps:b"] = "rm -rf" })
+  local chunk = (loadstring or load)(lua)
+  local list = chunk and chunk()
+  check("hotkeys.lua loads, bad ones left out", type(list) == "table" and #list == 1 and list[1][1] == "SUPER + ALT + A"
+        and list[1][2] == "apps:a")
+end
+
+-- commands.luau: aliases, learned prefixes, frecency, disabled, favourites
+do
+  local prefs = Prefs.normalize({ aliases = { ["apps:ff"] = "ff" }, disabled = { ["apps:hidden"] = true } })
+  local now = 1000000000
+  local rows = {
+    { source = "apps", id = "ff", title = "Firefox", score = 0.3 },
+    { source = "apps", id = "hidden", title = "Hidden", score = 0.9 },
+    { source = "apps", id = "obs", title = "Obsidian", score = 0.5 },
+    { source = "apps", id = "", title = "hint" },
+  }
+  local usage = {}
+  Commands.record(usage, "apps:obs", "Ob", now - 10)
+  Commands.record(usage, "apps:obs", "obs", now)
+  local out = Commands.adjust(rows, "ff", prefs, usage, now)
+  check("disabled dropped, hint kept", #out == 3 and out[3].id == "")
+  check("exact alias is the Top Hit", out[1].score == 100 and out[1].alias == "ff")
+  check("source rows untouched", rows[1].score == 0.3)
+  out = Commands.adjust(rows, "f", prefs, usage, now)
+  check("alias prefix ranks high", out[1].score == 0.9)
+  out = Commands.adjust(rows, "ob", prefs, usage, now)
+  check("learned prefix ranks high (and frecency lifts it)", out[2].id == "obs" and out[2].score > 0.92)
+  check("record keeps the last queries, newest first, lowercase", usage["apps:obs"].q[1] == "obs"
+        and usage["apps:obs"].q[2] == "ob" and usage["apps:obs"].n == 2)
+  check("frecency fades", Commands.frecency({ n = 4, t = now }, now) > Commands.frecency({ n = 4, t = now - 30 * 86400 }, now))
+  local off = Prefs.normalize({ frecency = false })
+  check("frecency off: no learned boost", Commands.adjust(rows, "ob", off, usage, now)[3].score == 0.5)
+  local weak = {
+    { source = "apps", id = "impress", title = "LibreOffice Impress", score = 0.47, weak = true },
+    { source = "apps", id = "obs", title = "Obsidian", score = 0.4, weak = true },
+    { source = "apps", id = "ff", title = "Firefox", score = 0.43, weak = true },
+  }
+  local kept = Commands.adjust(weak, "ob", prefs, usage, now)
+  check("weak match dropped, unless learned", #kept == 1 and kept[1].id == "obs")
+  kept = Commands.adjust(weak, "f", prefs, usage, now)
+  check("weak match kept by an alias prefix", #kept == 1 and kept[1].id == "ff")
+  local sugg = Commands.suggestions(usage, now, 5, {}, {})
+  check("suggestions", #sugg == 1 and sugg[1] == "apps:obs")
+  check("suggestions skip disabled", #Commands.suggestions(usage, now, 5, {}, { ["apps:obs"] = true }) == 0)
+  check("favourite toggles", Commands.toggleFavorite(prefs, "apps:ff") and Commands.isFavorite(prefs, "apps:ff")
+        and not Commands.toggleFavorite(prefs, "apps:ff"))
+  prefs.favorites = { "a", "b", "c" }
+  Commands.moveFavorite(prefs, "c", -1)
+  check("move favourite up", prefs.favorites[2] == "c")
+  Commands.moveFavorite(prefs, "a", -1)
+  check("move first up: unchanged", prefs.favorites[1] == "a")
+  check("aliasArgs", Commands.aliasArgs(Prefs.normalize({ aliases = { k = "gh" } }), "k", "GH  rust ") == "rust"
+        and Commands.aliasArgs(Prefs.normalize({ aliases = { k = "gh" } }), "k", "ghost") == nil)
+end
+
+-- scripts.luau: Raycast script command headers
+do
+  local s = Scripts.parse([[#!/bin/bash
+# Required parameters:
+# @raycast.schemaVersion 1
+# @raycast.title Weather
+# @raycast.mode fullOutput
+# Optional parameters:
+# @raycast.icon 🌦
+# @raycast.packageName Web
+# @raycast.argument1 { "type": "text", "placeholder": "City", "optional": true }
+# @raycast.argument2 { "type": "text", "placeholder": "Days" }
+# @raycast.needsConfirmation true
+curl wttr.in
+]], "/s/weather.sh")
+  check("script parsed", s ~= nil and s.title == "Weather" and s.mode == "fullOutput" and s.package == "Web"
+        and s.icon == "🌦" and s.confirm)
+  check("script arguments", #s.args == 2 and s.args[1].placeholder == "City" and s.args[1].optional
+        and not s.args[2].optional)
+  check("missing required argument", Scripts.missing(s, "Paris") and not Scripts.missing(s, "Paris 3"))
+  check("split args, last takes the rest", table.concat(Scripts.splitArgs("a b c d", 3), "|") == "a|b|c d")
+  check("no title: not a script", Scripts.parse("#!/bin/sh\necho hi\n", "/x") == nil)
+  check("inline runs as compact", Scripts.parse("# @raycast.title X\n# @raycast.mode inline\n", "/x").mode == "compact")
+  check("@spotlight.* works too", Scripts.parse("# @spotlight.title Y\n", "/y").title == "Y")
+  local r = Scripts.rows("wea", { s }, Prefs.normalize({}), function(t, text) return text:lower():find(t) and 0.9 or 0 end)
+  check("script row", #r == 1 and r[1].emoji == "🌦" and r[1].takesArgs and r[1].confirm)
+end
+
+-- calc.luau: when plain search asks the calculator
+do
+  for _, t in { "3*7", "2 + 2", "(1+2)/3", "52%", "5 ft to cm", "20 usd in eur", "52% of 900", "sqrt(2)", "-3+4" } do
+    check("math: " .. t, Calc.looksLikeMath(t))
+  end
+  for _, t in { "firefox", "2048", "v1.2", "3*", "gh 42", "steam", "1.5", "windows 11" } do
+    check("not math: " .. t, not Calc.looksLikeMath(t))
+  end
 end
 
 -- geom.luau: the card hangs from the bar's bottom edge, and its flares

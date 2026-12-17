@@ -3,11 +3,13 @@
 -- The engine is the "Web search engine" setting (Settings -> Plugins -> Spotlight), Brave Search unless changed.
 local M = { id = "web", section = "Web", symbol = "!", hint = "Search the web, or enter a URL" }
 
+local Ctx = require("./ctx.luau")
+
 local ENGINE = "https://search.brave.com/search?q=%s"
 
--- the setting, or Brave if it's empty; an engine without %s gets the search on the end
-local function engine()
-  local e = noctalia.getConfig("search_engine")
+-- Spotlight Settings → General's engine, or Brave if it's empty; an engine without %s gets the search on the end
+function M.engine()
+  local e = Ctx.prefs.engine
   if type(e) ~= "string" or noctalia.string.trim(e) == "" then e = ENGINE end
   e = noctalia.string.trim(e)
   if not e:find("%%s") then e ..= "%s" end
@@ -31,7 +33,7 @@ function M.query(term, done)
   if url then
     table.insert(out, { id = url, title = "Open " .. term, subtitle = url, glyph = "external-link" })
   end
-  local e = engine()
+  local e = M.engine()
   local q = noctalia.string.urlEncode(term)
   table.insert(out, {
     id = e:gsub("%%s", function() return q end),

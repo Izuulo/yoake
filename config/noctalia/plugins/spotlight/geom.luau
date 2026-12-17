@@ -33,6 +33,12 @@ function M.barShape(get, screenW)
   }
 end
 
+-- Floating (no bar to hang from: Spotlight Settings → Position, or over a fullscreen window): the card's top, in the
+-- upper part of the screen as Raycast's window, a little under a fifth of the way down.
+function M.floatTop(screenH)
+  return math.max(24, math.floor(screenH * 0.18 + 0.5))
+end
+
 -- The flares' radius while the card unfolds: the full radius once the card is that tall, until then its height, so a
 -- card a few px tall doesn't hang 18 px flares beside it.
 function M.flareRadius(visibleH, radius)

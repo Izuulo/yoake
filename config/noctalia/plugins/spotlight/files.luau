@@ -84,8 +84,29 @@ function M.query(term, done, _prefixed, guard)
   end))
 end
 
-function M.activate(row)
-  noctalia.openPath(row.id)
+function M.activate(row, alt)
+  if alt then
+    noctalia.revealPath(row.id)
+  else
+    noctalia.openPath(row.id)
+  end
+end
+
+function M.actions(row)
+  return {
+    { id = "reveal", title = "Show in File Manager", glyph = "folder", key = "Ctrl+Enter" },
+    { id = "copy-path", title = "Copy Path", glyph = "copy" },
+    { id = "terminal", title = "Open Terminal Here", glyph = "terminal-2" },
+  }
+end
+
+function M.runAction(row, id)
+  if id == "reveal" then noctalia.revealPath(row.id) end
+  if id == "copy-path" then noctalia.copyToClipboard(row.id, "text/plain") end
+  if id == "terminal" then
+    local dir = row.glyph == "folder" and row.id or (row.id:match("^(.*)/[^/]*$") or row.id)
+    noctalia.runAsync({ "kitty", "--directory", dir })
+  end
 end
 
 return M

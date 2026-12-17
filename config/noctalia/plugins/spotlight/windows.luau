@@ -35,6 +35,21 @@ function M.query(term, done, prefixed, guard)
   end))
 end
 
+function M.actions(row)
+  return {
+    { id = "close", title = "Close Window", glyph = "x" },
+    { id = "copy-title", title = "Copy Title", glyph = "copy" },
+  }
+end
+
+function M.runAction(row, id)
+  if id == "close" then
+    noctalia.runAsync({ "hyprctl", "dispatch", 'hl.dsp.window.close({ window = "address:' .. row.id .. '" })' })
+  elseif id == "copy-title" then
+    noctalia.copyToClipboard(row.title, "text/plain")
+  end
+end
+
 function M.activate(row)
   noctalia.runAsync({ "hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:' .. row.id .. '" })' })
 end

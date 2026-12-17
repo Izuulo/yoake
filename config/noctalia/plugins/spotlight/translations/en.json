@@ -1,8 +1,8 @@
 {
-  "web_shortcuts.label": "Website shortcuts",
-  "web_shortcuts.description": "Type the shortcut, then what to search: \"gh noctalia\". Put %s in the URL where the search goes; the shortcut alone opens the site.",
-  "command_shortcuts.label": "Command shortcuts",
-  "command_shortcuts.description": "Type the shortcut and press Enter to run the command. Put %s where the words after the shortcut go (shell-quoted).",
-  "search_engine.label": "Web search engine",
-  "search_engine.description": "Where ! and the Search the web row go. %s is the search."
+  "web_shortcuts.label": "Old website shortcuts (imported)",
+  "web_shortcuts.description": "Imported into Spotlight's quicklinks the first time it ran without its own settings, then not read again. Edit quicklinks in Spotlight Settings (Ctrl+, in Spotlight).",
+  "command_shortcuts.label": "Old command shortcuts (imported)",
+  "command_shortcuts.description": "Imported into Spotlight's quicklinks once, like the website shortcuts. Edit them in Spotlight Settings.",
+  "search_engine.label": "Old web search engine (imported)",
+  "search_engine.description": "Imported once. The engine is set in Spotlight Settings → General now."
 }
