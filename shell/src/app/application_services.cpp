@@ -746,6 +746,7 @@ void Application::initStyleThemeAndWayland() {
   m_scriptApi.setTogglePanelHook([this](const std::string& panelId) { m_panelManager.togglePanel(panelId); });
 
   scripting::ext::setFileWatcher(&m_fileWatcher); // yoake: noctalia.ext.watchFile
+  scripting::ext::setWindowSource(scripting::ext::compositorWindowSource(m_compositorPlatform)); // yoake: ext.windows
   m_scriptApi.setIdleWatchHook([this](
                                    std::uint64_t hostId, int watchId, std::uint32_t timeoutMs, bool ignoreInhibitors,
                                    scripting::ScriptApiContext::IdleWatchDelivery delivery

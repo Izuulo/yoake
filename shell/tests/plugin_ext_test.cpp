@@ -1,6 +1,7 @@
 // yoake: noctalia.ext (src/scripting/luau_ext.h).
 #include "core/deferred_call.h"
 #include "core/files/file_watcher.h"
+#include "compositors/workspace_backend.h"
 #include "core/timer_manager.h"
 #include "render/text/cairo_text_renderer.h"
 #include "scripting/luau_ext.h"
@@ -18,6 +19,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <vector>
 #include <unistd.h>
 
 namespace {
@@ -221,6 +223,63 @@ int main() {
     TEST_CHECK(num("w2") > num("w") * 1.8);
     TEST_CHECK(num("dw") > 0.0);
     TEST_CHECK(json.find("\"badWeight\":false") != std::string::npos);
+  }
+
+  {
+    // windowsFromAssignments names workspaces, marks the focused window (Hyprland ids compare loosely only there).
+    const std::vector<WorkspaceWindowAssignment> assignments{
+        {.windowId = "0xa", .workspaceKey = "1", .appId = "kitty", .title = "shell"},
+        {.windowId = "0xa", .workspaceKey = "1", .appId = "kitty", .title = "duplicate"},
+        {.windowId = "0xb", .workspaceKey = "special:magic", .appId = "firefox", .title = "web",
+         .minimizeState = WindowMinimizeState{.minimized = true, .minimizable = true}},
+        {.windowId = "", .workspaceKey = "1", .appId = "ghost"},
+    };
+    const std::vector<Workspace> workspaces{{.id = "1", .name = "one"}, {.id = "2", .name = ""}};
+    const auto windows = scripting::ext::windowsFromAssignments(assignments, workspaces, "0xb");
+    TEST_CHECK(windows.size() == 2);
+    TEST_CHECK(windows[0].id == "0xa" && windows[0].title == "shell" && windows[0].workspace == "one");
+    TEST_CHECK(!windows[0].focused && !windows[0].minimized);
+    TEST_CHECK(windows[1].workspace == "special:magic" && windows[1].focused && windows[1].minimized);
+  }
+
+  {
+    // ext.windows lists the source's windows on the main loop; focusWindow / closeWindow reach it.
+    std::vector<std::string> actions;
+    scripting::ext::setWindowSource({
+        .list = [] {
+          return std::vector<scripting::ext::WindowInfo>{
+              {.id = "0x1", .title = "Shell", .appId = "kitty", .icon = "kitty", .workspace = "2", .focused = true},
+              {.id = "0x2", .title = "Web", .appId = "firefox", .icon = "firefox", .workspace = "3"},
+          };
+        },
+        .focus = [&actions](const std::string& id) { actions.push_back("focus " + id); return id == "0x1"; },
+        .close = [&actions](const std::string& id) { actions.push_back("close " + id); return true; },
+    });
+    scripting::ScriptRuntime runtime("test/extwin:windows", {}, api, {});
+    runtime.start(
+        "=windows",
+        "noctalia.ext.windows(function(list)\n"
+        "  local out = {}\n"
+        "  for _, w in list do\n"
+        "    table.insert(out, w.id .. '=' .. w.title .. '/' .. w.appId .. '/' .. w.icon .. '/' .. w.workspace\n"
+        "      .. '/' .. tostring(w.focused) .. '/' .. tostring(w.minimized))\n"
+        "  end\n"
+        "  noctalia.state.set('list', table.concat(out, ' '))\n"
+        "  noctalia.ext.focusWindow(list[1].id)\n"
+        "  noctalia.ext.closeWindow(list[2].id)\n"
+        "  noctalia.ext.focusWindow('')\n"
+        "end)\n",
+        {}
+    );
+    TEST_CHECK(pumpUntil([] { return hasState("test/extwin", "list"); }, std::chrono::seconds(2)));
+    TEST_CHECK(
+        scripting::PluginStateStore::instance().get("test/extwin", "list")
+        == R"("0x1=Shell/kitty/kitty/2/true/false 0x2=Web/firefox/firefox/3/false/false")"
+    );
+    TEST_CHECK(pumpUntil([&actions] { return actions.size() >= 2; }, std::chrono::seconds(2)));
+    pumpFor(std::chrono::milliseconds(20));
+    TEST_CHECK((actions == std::vector<std::string>{"focus 0x1", "close 0x2"}));
+    scripting::ext::setWindowSource({});
   }
 
   std::filesystem::remove_all(root);

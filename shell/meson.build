@@ -563,6 +563,7 @@ _noctalia_sources = files(
   'src/scripting/luau_ext_apps.cpp',
   'src/scripting/luau_ext_text.cpp',
   'src/scripting/luau_ext_watch.cpp',
+  'src/scripting/luau_ext_windows.cpp',
   'src/scripting/plugin_catalog.cpp',
   'src/scripting/plugin_file_cache.cpp',
   'src/scripting/plugin_git.cpp',
