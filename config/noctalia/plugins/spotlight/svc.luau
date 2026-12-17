@@ -34,17 +34,17 @@ local function after(ms, fn)
   end
 end
 
--- The blur behind Spotlight (Settings → Background blur): blur.sh softens Hyprland's blur while it's open and puts it
--- back once the layer has hidden (not at once: the card is still folding away over the blurred screen).
+-- The blur behind Spotlight (Settings → Appearance → Blur): blur.sh sets Hyprland's blur to it while Spotlight is open
+-- and puts Hyprland's back once the layer has hidden (not at once: the card is still folding away over the blur).
 local BLUR = noctalia.pluginDir() .. "/blur.sh"
-local function blur(level)
-  noctalia.runAsync({ BLUR, level })
+local function blur(...)
+  noctalia.runAsync({ BLUR, ... })
 end
 
 local function open(opts)
   opts = opts or {}
   local ok, prefs = pcall(Prefs.load)
-  blur(ok and prefs.blur or "full")
+  blur("size", tostring(ok and prefs.blurSize or 6))
   opens += 1
   shownAt = noctalia.nowMs()
   noctalia.state.set("openRequest", { fullscreen = opts.fullscreen == true, arg = opts.arg, run = opts.run,

@@ -110,7 +110,7 @@ function M.solid() return M.neutralFill("surface_container", 0.9) end
 -- The dim around the card is glass like a kitty window's (btop's): a palette grey, made neutral (Geom.neutral), over the
 -- screen blurred (desk/rules.lua). Lighter and clearer than kitty's (owner, 2026-12-17): surface_container_high, a
 -- step up from kitty's surface, at 0.35, not 0.82 (that, over windows that are already kitty's glass, stacked into a
--- flat grey). Times `p`, how far the card has unfolded.
+-- flat grey). Times `p`, how far the card has unfolded. Settings → Appearance sets it (M.configure).
 M.DIM = 0.35
 M.DIM_ROLE = "surface_container_high"
 
@@ -125,6 +125,13 @@ end
 -- The outline round the card: Hyprland's border colour on the focused window (desk/look.lua: its primary, #c6c6c6),
 -- so Spotlight reads as the focused window. Inside the glass, along its sides, round its corners and up its flares.
 M.LINE_COLOR = "#c6c6c6"
+M.line = Geom.LINE   -- its width, px; 0: no outline (Settings → Appearance → Border)
+
+-- Settings → Appearance: the fade's opacity and the outline. layer.luau calls this before it paints.
+function M.configure(p)
+  M.DIM = math.max(0, math.min(1, (tonumber(p.fadeOpacity) or 35) / 100))
+  M.line = p.border == false and 0 or math.max(1, math.floor(tonumber(p.borderWidth) or Geom.LINE))
+end
 
 -- A ring corner (Geom.ring): `inside` out to the line, the line, `outside` beyond. Two circles laid side by side in a
 -- row, each moved back onto the corner: a clear one painting only `outside` (its border), and in its hole one whose
@@ -149,12 +156,12 @@ end
 -- Glass with the line down both sides (lineRow), or along its top or bottom ("t" or "b": lineEdge).
 local function lineRow(height, fill)
   return ui.row({ height = height, align = "stretch" }, {
-    ui.box({ width = Geom.LINE, fill = M.LINE_COLOR }), ui.box({ flexGrow = 1, fill = fill }),
-    ui.box({ width = Geom.LINE, fill = M.LINE_COLOR }),
+    ui.box({ width = M.line, fill = M.LINE_COLOR }), ui.box({ flexGrow = 1, fill = fill }),
+    ui.box({ width = M.line, fill = M.LINE_COLOR }),
   })
 end
 local function lineEdge(fill, where)
-  local line = ui.box({ height = Geom.LINE, fill = M.LINE_COLOR })
+  local line = ui.box({ height = M.line, fill = M.LINE_COLOR })
   local glass = ui.box({ flexGrow = 1, fill = fill })
   return ui.column({ flexGrow = 1, align = "stretch" }, where == "t" and { line, glass } or { glass, line })
 end
@@ -173,7 +180,7 @@ function M.floating(o, now)
   local swallow = o.content and function() end or nil
   -- glass with each corner cut round (the dim outside the curve), so nothing dims the glass and no corner is left bare,
   -- and the outline just inside its edge
-  local L = Geom.LINE
+  local L = M.line
   local glass = {}
   if r > 0 then
     table.insert(glass, ui.row({ height = r, align = "stretch" }, {
@@ -238,7 +245,7 @@ function M.frame(o, now)
   local function flare(side)
     local kids = {}
     if rf > 0 then
-      local top = { ring(rf, Geom.flareRing(rf, side, Geom.LINE), dim, fill, swallow) }
+      local top = { ring(rf, Geom.flareRing(rf, side, M.line), dim, fill, swallow) }
       if rf < R then
         table.insert(top, side == "left" and 1 or 2, ui.box({ width = R - rf, height = rf, fill = dim }))
       end
@@ -251,9 +258,9 @@ function M.frame(o, now)
   if h > rf then table.insert(glass, lineRow(h - rf, fill)) end
   if rf > 0 then
     table.insert(glass, ui.row({ height = rf, align = "stretch" }, {
-      ring(rf, Geom.cornerRing(rf, rf, 0, Geom.LINE), fill, dim, swallow),
+      ring(rf, Geom.cornerRing(rf, rf, 0, M.line), fill, dim, swallow),
       lineEdge(fill, "b"),
-      ring(rf, Geom.cornerRing(rf, 0, 0, Geom.LINE), fill, dim, swallow),
+      ring(rf, Geom.cornerRing(rf, 0, 0, M.line), fill, dim, swallow),
     }))
   end
   -- The strip the bar sits in (BAR_EDGE tall): dim everywhere but the bar's own shape (Geom.barShape: its body, round
