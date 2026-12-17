@@ -18,7 +18,6 @@ local Scripts = require("./scripts.luau")
 local Ctx = require("./ctx.luau")
 
 local FONT = "Adwaita Sans"
-local W = 900
 local DETAIL_W = 300
 -- opened from Spotlight's "Set Alias or Hotkey…": the cursor starts in that command's Alias box
 local focusAlias = false
@@ -696,7 +695,7 @@ render = function()
   table.insert(kids, ui.column({ flexGrow = 1, align = "stretch" }, body))
   table.insert(kids, ui.box({ height = 1, fill = "outline/0.25" }))
   table.insert(kids, status)
-  panel.render(ui.column({ flexGrow = 1, align = "stretch", width = W }, kids))
+  panel.render(ui.column({ flexGrow = 1, align = "stretch" }, kids))
 end
 
 function onOpen(context)
