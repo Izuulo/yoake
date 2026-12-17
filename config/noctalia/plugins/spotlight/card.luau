@@ -88,14 +88,24 @@ function M.screenWidth(outputName)
 end
 
 M.BAR_EDGE = Geom.barBottom(noctalia.getSetting)   -- the card hangs from here (geom.luau)
+-- A palette colour at `alpha`, made a neutral grey (Geom.neutral) like the fade around it, so the card and the fade
+-- agree whatever the wallpaper's hue (owner, 2026-12-17). The palette follows the wallpaper, so it's read on every
+-- paint; unreadable, the colour itself.
+function M.neutralFill(role, alpha)
+  local ok, hex = pcall(noctalia.getColor, role)
+  local grey = ok and Geom.neutral(hex) or nil
+  if grey == nil then return string.format("%s/%.3f", role, alpha) end
+  return string.format("%s%02x", grey, math.floor(alpha * 255 + 0.5))
+end
+
 -- The card is the bar's glass: its surface colour at the bar's opacity, so the two read as one piece. Not below 0.06:
 -- desk/rules.lua's blur on `search` skips pixels at 0.05 alpha or less.
-M.GLASS = string.format("surface/%.2f",
-  math.max(0.06, math.min(1, tonumber(noctalia.getSetting("bar.default.background_opacity")) or 0.45)))
+M.GLASS_ALPHA = math.max(0.06, math.min(1, tonumber(noctalia.getSetting("bar.default.background_opacity")) or 0.45))
+function M.glass() return M.neutralFill("surface", M.GLASS_ALPHA) end
 
 -- Floating, the card is more opaque: it sits over anything (a game, a video), with no bar beside it to match. A step
 -- up from the surface, or it would vanish into the dim (the same surface at nearly the same opacity).
-M.SOLID = "surface_container/0.9"
+function M.solid() return M.neutralFill("surface_container", 0.9) end
 
 -- The dim around the card is glass like a kitty window's (btop's): the surface colour (kitty's background), made a
 -- neutral grey (Geom.neutral), over the screen blurred (desk/rules.lua). Lighter than kitty's 0.82: Spotlight usually opens
@@ -108,11 +118,7 @@ M.DIM = 0.55
 -- every paint; unreadable, the surface itself.
 function M.dimFill(on, p)
   if not on then return "#00000000" end
-  local a = math.max(0, math.min(1, M.DIM * p))
-  local ok, hex = pcall(noctalia.getColor, "surface")
-  local grey = ok and Geom.neutral(hex) or nil
-  if grey == nil then return string.format("surface/%.3f", a) end
-  return string.format("%s%02x", grey, math.floor(a * 255 + 0.5))
+  return M.neutralFill("surface", math.max(0, math.min(1, M.DIM * p)))
 end
 
 -- The outline round the card: Hyprland's border colour on the focused window (desk/look.lua: its primary, #c6c6c6),

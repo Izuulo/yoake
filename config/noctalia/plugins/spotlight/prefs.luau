@@ -23,7 +23,7 @@ M.ENGINES = {
 }
 
 M.PLACEMENTS = { "auto", "attached", "floating" }
-M.BLURS = { "soft", "medium", "full", "off" }   -- the screen's blur behind Spotlight (blur.sh)
+M.BLURS = { "full", "medium", "soft", "off" }   -- the screen's blur behind Spotlight (blur.sh)
 M.WIDTHS = { compact = 600, regular = 680, wide = 800 }
 M.KEEP = { 0, 30, 90, 300, -1 }   -- seconds the last search is kept after a close; -1 always, 0 never
 M.ROOT = { "apps", "windows", "actions", "quicklinks", "snippets", "scripts", "calc" }   -- may answer plain search
@@ -37,7 +37,8 @@ function M.defaults()
     width = "regular",
     preview = true,
     dim = true,
-    blur = "soft",               -- soft | medium | full (Hyprland's own) | off: the blur behind the dim (blur.sh)
+    blur = "full",               -- full (Hyprland's own) | medium | soft | off: the blur behind the dim (blur.sh). Full by
+                                 -- default: softer ones leave the windows' text behind as half-readable ghosts
     onOpen = "bar",              -- bar: just the search bar; home: favourites and suggestions under it
     keepSearch = 0,
     engine = M.ENGINES[1].url,

@@ -44,7 +44,7 @@ end
 local function open(opts)
   opts = opts or {}
   local ok, prefs = pcall(Prefs.load)
-  blur(ok and prefs.blur or "soft")
+  blur(ok and prefs.blur or "full")
   opens += 1
   shownAt = noctalia.nowMs()
   noctalia.state.set("openRequest", { fullscreen = opts.fullscreen == true, arg = opts.arg, run = opts.run,
