@@ -87,9 +87,10 @@ function M.ring(s, cx, cy, a, b)
   }
 end
 
--- The card's outline: Hyprland's border on the focused window (desk/look.lua: 2 px, primary #c6c6c6), drawn just
--- inside the card's glass so it follows the card's corners and its flares into the bar.
-M.LINE = 2
+-- The card's outline: the colour of Hyprland's border on the focused window (desk/look.lua: primary #c6c6c6), drawn
+-- just inside the card's glass so it follows the card's corners and its flares into the bar. 1 px, not Hyprland's 2:
+-- all the way round a small card over the dimmed screen, 2 px read heavier than a window's border (owner, 2026-12-17).
+M.LINE = 1
 
 -- A flare with the line along its curve, on the glass side: dim in the quarter circle (radius r), the line just past it.
 -- It meets the card's own side line at the bottom and runs off into the bar at the top.
