@@ -26,6 +26,9 @@ hl.on("hyprland.start", function()
     -- Hyprland instance) never sees, so tsukiyo's picker keeps Caelestia's colours.
     hl.exec_cmd("sh -c 'printf %s \"$1\" > \"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/skwd-colors\"' sh '"
         .. home .. "/.local/state/yoake/skwd-colors.json'")
+    -- ... and, with its "Noctalia favourites" setting on, Noctalia's favourites (scripts/wallsync favourites)
+    hl.exec_cmd("sh -c 'printf %s \"$1\" > \"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/skwd-favourites\"' sh '"
+        .. home .. "/.config/hypr/scripts/wallsync'")
 
     -- kigae's "Switching to ..." overlay right after a switch, until Noctalia's bar is up (does nothing otherwise)
     hl.exec_cmd("command -v kigae >/dev/null && kigae splash in")

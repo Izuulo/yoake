@@ -11,6 +11,7 @@
 #include "render/core/render_styles.h"
 #include "render/core/shared_texture_cache.h"
 #include "render/render_context.h"
+#include "shell/wallpaper/wallpaper_favorite_ipc.h"
 #include "shell/wallpaper/wallpaper_geometry.h"
 #include "shell/wallpaper/wallpaper_instance.h"
 #include "shell/wallpaper/wallpaper_paths.h"
@@ -706,6 +707,7 @@ bool Wallpaper::applyWallpaperImage(const std::optional<std::string>& connector,
 }
 
 void Wallpaper::registerIpc(IpcService& ipc) {
+  registerWallpaperFavoriteIpc(ipc, m_config); // yoake
   auto validateOutputConnector = [this](std::string_view outputConnector) -> std::string {
     if (m_wayland == nullptr || isConnectorKnown(outputConnector)) {
       return {};

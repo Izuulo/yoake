@@ -284,5 +284,41 @@ class Library(unittest.TestCase):
         self.assertEqual(os.listdir(os.path.join(self.ws.LIB, "Videos")), [])
 
 
+
+class Favourites(unittest.TestCase):
+    """The skwd picker shares Noctalia's favourites: names both ways."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = self.tmp.name
+        self.ws = ws = load(t)
+        self.pics = os.path.join(t, "pics")
+        os.makedirs(os.path.join(self.pics, "sub"))
+        os.makedirs(ws.LIB)
+        os.symlink(self.pics, os.path.join(ws.LIB, "Pictures"))
+        for n in ("a.webp", "sub/b.png"):
+            open(os.path.join(self.pics, n), "wb").close()
+        self.scene = os.path.join(ws.LIB, "Workshop", "Scene · 7.png")
+        self.clip = os.path.join(ws.LIB, "Videos", "clip.png")
+        self.index = {self.scene: SCENE, self.clip: VIDEO, "/cache/frame.png": VIDEO}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_noctalia_to_skwd(self):
+        favs = [self.scene, self.clip, os.path.join(self.ws.LIB, "Pictures", "a.webp"), os.path.join(self.pics, "sub/b.png")]
+        self.assertEqual(self.ws.favourite_names(favs, self.index),
+                         ["7", "/v/clip.mp4", os.path.join(os.path.realpath(self.pics), "a.webp"),
+                          os.path.join(os.path.realpath(self.pics), "sub", "b.png")])
+
+    def test_skwd_to_noctalia(self):
+        fp = lambda *items: self.ws.favourite_path(items, self.index, self.pics)
+        self.assertEqual(fp("7"), self.scene)
+        self.assertEqual(fp("/v/clip.mp4"), self.clip)
+        self.assertEqual(fp("", os.path.join(self.pics, "sub", "b.png")), os.path.join(self.ws.LIB, "Pictures", "sub", "b.png"))
+        self.assertEqual(fp("99", "/elsewhere/c.webp"), "")
+        self.assertEqual(fp(os.path.join(self.pics, "missing.webp")), "")
+
+
 if __name__ == "__main__":
     unittest.main()

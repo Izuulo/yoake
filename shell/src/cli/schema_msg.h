@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cli/schema.h"
+#include "cli/schema_msg_yoake.h" // yoake: its own msg commands
 #include "theme/scheme.h"
 
 #include <array>
@@ -1056,6 +1057,8 @@ namespace noctalia::cli {
       msg::volumeOsd,
       msg::volumeSet,
       msg::volumeUp,
+      msg::wallpaperFavorite,  // yoake
+      msg::wallpaperFavorites, // yoake
       msg::wallpaperGet,
       msg::wallpaperNext,
       msg::wallpaperPrevious,

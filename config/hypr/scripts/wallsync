@@ -31,6 +31,13 @@ It exits once Noctalia isn't this session's shell any more (a switch to another 
                       line, the explanation after it. Exits 1 with the reason on stderr if it can't be trashed.
   wallsync info DIR   what the picker's tiles under DIR stand for (yoake's Noctalia runs it for each folder it shows):
                       a badge on video and Workshop stills, and Open containing folder goes to the real file.
+  wallsync favourites Noctalia's favourite wallpapers as the skwd picker names them, one per line: a Workshop id
+                      (and a Workshop video's file), a video's file or a picture's real path. The skwd picker
+                      (Super+Alt+X) uses Noctalia's favourites through this and `favourite` when its "Noctalia
+                      favourites" setting is on (desk/execs.lua points it here).
+  wallsync favourite on|off ITEM...
+                      add or remove a skwd wallpaper (its Workshop id, video file or picture path; the first one that
+                      has a place in the library counts) in Noctalia's favourites.
 """
 import fcntl
 import importlib.machinery
@@ -220,6 +227,48 @@ def load_index():
             return json.load(f)
     except (OSError, ValueError):
         return {}
+
+
+def favourite_names(paths, index):
+    """skwd's names for Noctalia's favourites: a library still is its Workshop id and/or video file, anything else
+    its real path (a picture through Pictures/ is the file in ~/Pictures/Wallpapers)."""
+    out = []
+    for p in paths:
+        e = index.get(p) or index.get(os.path.normpath(p))
+        if e:
+            out += [str(v) for v in (e.get("we_id"), e.get("path")) if v]
+        else:
+            out.append(os.path.realpath(p))
+    return out
+
+
+def favourite_path(items, index, pics):
+    """Noctalia's path for a skwd wallpaper, given its names (Workshop id, video file, picture path): the still in the
+    library, or a picture as Noctalia's picker spells it (through LIB/Pictures). "" if none has a place."""
+    for item in items:
+        item = str(item or "")
+        if not item:
+            continue
+        for still, e in index.items():
+            if still.startswith(LIB + os.sep) and item in (str(e.get("we_id") or ""), e.get("path") or ""):
+                return still
+        if item.startswith("/"):
+            real, root = os.path.realpath(item), os.path.realpath(pics)
+            if real.startswith(root + os.sep) and os.path.isfile(real):
+                return os.path.join(LIB, "Pictures", os.path.relpath(real, root))
+    return ""
+
+
+def noctalia_msg(*args):
+    """`noctalia msg ARGS`: (ok, output). Fails when Noctalia doesn't answer or reports an error."""
+    try:
+        r = subprocess.run(["noctalia", "msg", *args], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, str(e)
+    out = (r.stdout or "").strip()
+    if r.returncode != 0 or out.startswith("error:"):
+        return False, (out or r.stderr or "noctalia msg failed").strip().removeprefix("error: ")
+    return True, out
 
 
 def trash_target(path, index):
@@ -575,6 +624,25 @@ def main(argv):
         for line in info_lines(argv[1], load_index()):
             print(line)
         return 0
+    if argv and argv[0] == "favourites":
+        ok, out = noctalia_msg("wallpaper-favorites")
+        if not ok:
+            print(out, file=sys.stderr)
+            return 1
+        for name in favourite_names([l for l in out.splitlines() if l.strip()], load_index()):
+            print(name)
+        return 0
+    if argv and argv[0] == "favourite":
+        if len(argv) < 3 or argv[1] not in ("on", "off"):
+            print("usage: wallsync favourite on|off ITEM...", file=sys.stderr)
+            return 2
+        path = favourite_path(argv[2:], load_index(), _skwd_paths()[0])
+        if not path:
+            print("Not in Noctalia's wallpaper library: " + argv[2], file=sys.stderr)
+            return 1
+        ok, out = noctalia_msg("wallpaper-favorite", argv[1], path)
+        print(out, file=sys.stdout if ok else sys.stderr)
+        return 0 if ok else 1
     fx = load_wallfx(wallfx_path())
     if argv and argv[0] == "library":
         print(len(build_library(fx)) // 2, "videos and Workshop items in", LIB)

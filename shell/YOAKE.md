@@ -54,6 +54,19 @@ end of the class. New source files go in `meson.build` next to the file they ext
 - Check: Alt+X, open Videos/ and Workshop/: each tile has a badge; right-click a video → Open containing folder opens
   `~/videowalls` with the video selected.
 
+### Wallpaper favourites over IPC (2026-12-17)
+
+- `noctalia msg wallpaper-favorites` prints the favourite wallpapers' paths, one per line;
+  `noctalia msg wallpaper-favorite <on|off|toggle> <path>` adds or removes one (saved in `settings.toml` like the
+  picker's heart; a new one has no theme preset) and prints `on` or `off`. yoake's skwd picker (Super+Alt+X) shares
+  Noctalia's favourites through them (`wallsync favourites` / `wallsync favourite`).
+- Files (yoake's own): `src/shell/wallpaper/wallpaper_favorite_ipc.{h,cpp}` (the handlers),
+  `src/cli/schema_msg_yoake.h` (the two commands).
+- Hooks in upstream's files: `src/cli/schema_msg.h` (an include, two lines in `kMsgSubcommands`),
+  `wallpaper.cpp` (an include, one call in `registerIpc`), `meson.build`.
+- Check: `noctalia msg wallpaper-favorites` lists the hearts of Noctalia's picker;
+  `noctalia msg wallpaper-favorite toggle <one of them>` twice: `off`, then `on`, and the heart follows (reopen Alt+X).
+
 ### Lock screen widgets: no automatic copy in settings.toml (2026-12-16)
 
 - The lock-screen widget layout is only written to the overrides file (`settings.toml`) when someone changes it in the

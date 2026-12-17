@@ -774,6 +774,7 @@ _noctalia_sources = files(
   'src/shell/wallpaper/panel/wallpaper_tile.cpp',
   'src/shell/wallpaper/panel/wallpaper_panel_actions.cpp',
   'src/shell/wallpaper/panel/wallpaper_trash_confirm.cpp',
+  'src/shell/wallpaper/wallpaper_favorite_ipc.cpp',
   'src/shell/wallpaper/panel/wallpaper_entry_info.cpp',
   'src/shell/keyboard_layout_label.cpp',
   'src/shell/app_icon_colorization_settings.cpp',
