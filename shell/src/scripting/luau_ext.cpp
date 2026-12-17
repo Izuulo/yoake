@@ -124,6 +124,7 @@ namespace scripting {
     ext::registerApps(L);
     ext::registerWatch(L);
     ext::registerText(L);
+    ext::registerWindows(L);
     ext::refreshSystemFontFamily();
     lua_setfield(L, -2, "ext");
   }

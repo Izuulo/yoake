@@ -15,6 +15,10 @@
 //   ext.measureText(text, { fontSize, fontWeight, fontFamily }?) -> width, height
 //                               one line of text as a plugin panel or layer label draws it (the shell font and
 //                               text scale unless given), in the units of the plugin's sizes
+//   ext.windows(fn)             fn(windows): the open windows the compositor reports (every output and workspace).
+//                               Each: { id, title, appId, icon, workspace, focused, minimized }
+//   ext.focusWindow(id)         focus a window from ext.windows (switching workspace if needed)
+//   ext.closeWindow(id)         ask a window from ext.windows to close
 //
 // Everything a host asks for here is dropped with the host (reload, hide, disable).
 
@@ -24,9 +28,14 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
+class CompositorPlatform;
 class FileWatcher;
+struct Workspace;
+struct WorkspaceWindowAssignment;
 struct lua_State;
 
 namespace scripting {
@@ -77,6 +86,7 @@ namespace scripting {
     void registerApps(lua_State* L);
     void registerWatch(lua_State* L);
     void registerText(lua_State* L);
+    void registerWindows(lua_State* L);
     // Re-reads the system font family on the main loop, for measureText's default.
     void refreshSystemFontFamily();
 
@@ -84,6 +94,33 @@ namespace scripting {
     void setFileWatcher(FileWatcher* watcher);
     // From any thread: drop every file watch of host `hostId`.
     void releaseWatches(std::uint64_t hostId);
+
+    // ext.windows: one window as plugins see it.
+    struct WindowInfo {
+      std::string id; // compositor window id (Hyprland: its address in hex), or "wlr:<handle>"
+      std::string title;
+      std::string appId;
+      std::string icon; // icon name: the app's desktop entry Icon, else the app id
+      std::string workspace; // workspace name, else its key
+      bool focused = false;
+      bool minimized = false;
+    };
+
+    // Where ext.windows and its actions get their windows. Main thread only; `focus` and `close` return false for
+    // an unknown window.
+    struct WindowSource {
+      std::function<std::vector<WindowInfo>()> list;
+      std::function<bool(const std::string&)> focus;
+      std::function<bool(const std::string&)> close;
+    };
+    void setWindowSource(WindowSource source);
+    // The application's source: the compositor's windows (outlives every plugin host).
+    WindowSource compositorWindowSource(CompositorPlatform& platform);
+    // Windows from the workspace backend's assignments, with workspace names and the focused one (icons left empty).
+    std::vector<WindowInfo> windowsFromAssignments(
+        const std::vector<WorkspaceWindowAssignment>& assignments, const std::vector<Workspace>& workspaces,
+        const std::string& focusedId
+    );
 
   } // namespace ext
 
