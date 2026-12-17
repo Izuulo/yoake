@@ -282,6 +282,57 @@ int main() {
     scripting::ext::setWindowSource({});
   }
 
+  {
+    // ext.barGeometry reads the source on the main loop; ext.watchBar gets every change until ext.unwatch.
+    scripting::ext::BarGeometry top{
+        .output = "DP-3", .bar = "default", .position = "top", .layer = "top", .x = 100.0F, .y = 0.0F,
+        .width = 2360.0F, .height = 34.0F, .radiusTopLeft = 11.0F, .radiusTopRight = 11.0F,
+        .radiusBottomRight = 11.0F, .radiusBottomLeft = 11.0F, .concaveTopLeft = true, .concaveTopRight = true,
+    };
+    scripting::ext::setBarGeometrySource([&top] { return std::vector<scripting::ext::BarGeometry>{top}; });
+    scripting::ScriptRuntime runtime("test/extbar:bar", {}, api, {});
+    runtime.start(
+        "=bar",
+        "local function describe(bars)\n"
+        "  local out = {}\n"
+        "  for _, b in bars do\n"
+        "    table.insert(out, string.format('%s/%s/%s/%s %d,%d %dx%d r%d,%d c%s,%s,%s v%s a%s', b.output, b.bar,\n"
+        "      b.position, b.layer, b.x, b.y, b.width, b.height, b.radius.topLeft, b.radius.bottomLeft,\n"
+        "      tostring(b.concave.topLeft), tostring(b.concave.topRight), tostring(b.concave.bottomLeft),\n"
+        "      tostring(b.visible), tostring(b.autoHide)))\n"
+        "  end\n"
+        "  return table.concat(out, ' ')\n"
+        "end\n"
+        "local n = 0\n"
+        "local id = noctalia.ext.watchBar(function(bars) n += 1; noctalia.state.set('watch', n .. ':' .. describe(bars)) end)\n"
+        "function stop() noctalia.state.set('unwatched', noctalia.ext.unwatch(id)) end\n"
+        "noctalia.ext.barGeometry(function(bars) noctalia.state.set('now', describe(bars)) end)\n",
+        {}
+    );
+    auto& store = scripting::PluginStateStore::instance();
+    TEST_CHECK(pumpUntil([] { return hasState("test/extbar", "now"); }, std::chrono::seconds(2)));
+    TEST_CHECK(
+        store.get("test/extbar", "now") == R"("DP-3/default/top/top 100,0 2360x34 r11,11 ctrue,true,false vtrue afalse")"
+    );
+    pumpFor(std::chrono::milliseconds(20)); // the watch is registered on the main loop
+    top.visible = false;
+    top.layer = "overlay";
+    scripting::ext::barGeometryChanged({top});
+    TEST_CHECK(pumpUntil([] { return hasState("test/extbar", "watch"); }, std::chrono::seconds(2)));
+    TEST_CHECK(
+        store.get("test/extbar", "watch")
+        == R"("1:DP-3/default/top/overlay 100,0 2360x34 r11,11 ctrue,true,false vfalse afalse")"
+    );
+    TEST_CHECK(runtime.enqueueCall("stop", {}));
+    TEST_CHECK(pumpUntil([] { return hasState("test/extbar", "unwatched"); }, std::chrono::seconds(2)));
+    TEST_CHECK(store.get("test/extbar", "unwatched") == "true");
+    pumpFor(std::chrono::milliseconds(20));
+    scripting::ext::barGeometryChanged({});
+    pumpFor(std::chrono::milliseconds(50));
+    TEST_CHECK(store.get("test/extbar", "watch").value_or("").starts_with(R"("1:)"));
+    scripting::ext::setBarGeometrySource({});
+  }
+
   std::filesystem::remove_all(root);
   return 0;
 }

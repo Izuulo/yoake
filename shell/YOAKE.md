@@ -106,6 +106,14 @@ end of the class. New source files go in `meson.build` next to the file they ext
   `ext.focusWindow(id)` focuses one the way the window switcher's compositor path does (Hyprland: `hl.dsp.focus` and
   a raise, over IPC); `ext.closeWindow(id)` closes one through its foreign-toplevel handle. Spotlight's Windows
   section uses them instead of `hyprctl clients` / `hyprctl dispatch`.
+- `ext.barGeometry(fn)`: `fn(bars)` with each bar as drawn, per output: `{ output, bar, position, layer, x, y, width,
+  height, radius = { topLeft, topRight, bottomRight, bottomLeft }, concave = { … }, visible, autoHide }`. `x`/`y`/
+  `width`/`height` are the body in the output's logical px (read from the bar's background box: its surface's
+  anchors and margins plus the box less the concave corners' inset), `concave` the corners that flare out of it,
+  `layer` where it is now (`top`, or `overlay` after `bar-layer-set` or while an Auto bar's panel is open), `visible`
+  false while auto-hide or `bar-hide` has it hidden. `ext.watchBar(fn) -> id`: `fn(bars)` each time that list changes;
+  `ext.unwatch(id)` stops it. yoake/glass draws the bar's blur from them instead of re-deriving the shape from the
+  settings, and hides it with the bar.
 - `onLoad` on the `image` node: `onLoad(ok)` once the picture is on screen (`"true"`) or failed (`"false"`), each
   time its path changes; called at once when it was already decoded. Not under `ext`: plugins pass it only when
   `noctalia.ext` exists (a stock reconciler warns about the unknown prop). The Tankobon face shows an episode's number
@@ -114,18 +122,22 @@ end of the class. New source files go in `meson.build` next to the file they ext
   thread (`LuauHost::ExtCall`); every `ext` API uses it.
 - Files (yoake's own), in `src/scripting/`: `luau_ext.{h,cpp}` (the table, timers, per-host pending callbacks,
   LuauHost's ext methods), `luau_ext_apps.cpp` (apps), `luau_ext_watch.cpp` (file watches), `luau_ext_text.cpp`
-  (measuring), `luau_ext_windows.cpp` (windows), `script_runtime_ext.h` (queueing and running `Ext` events);
-  `tests/plugin_ext_test.cpp`.
+  (measuring), `luau_ext_windows.cpp` (windows), `luau_ext_bar.cpp` (bar geometry and its watches),
+  `script_runtime_ext.h` (queueing and running `Ext` events); `src/shell/bar/bar_ext_geometry.cpp` (Bar's
+  `extGeometry` and `extNoteGeometry`); `tests/plugin_ext_test.cpp`.
 - Hooks in upstream's files: `ui_tree_reconciler.cpp` (`onLoad` in the image's known props; in the image branch
   the `onLoad` lambda, a call in the async-ready callback and one after `setSourceFile`), `luau_host.h` (a forward
   declaration, a declaration block at the end of the class),
   `luau_host.cpp` (an include, the `registerExtLib` call in `registerNoctaliaLib`), `script_runtime_types.h` (a
   forward declaration, `ScriptEventKind::Ext`, the `extCall` field), `script_runtime.cpp` (an include, one line in
   `processLoad`, the `Ext` branch in `processEvent`), `application_services.cpp` (an include, the
-  `ext::setFileWatcher` and `ext::setWindowSource` calls), `meson.build` (the sources and the test).
+  `ext::setFileWatcher`, `ext::setWindowSource` and `ext::setBarGeometrySource` calls), `bar.h` (a forward
+  declaration, a declaration block at the end of the class), `bar.cpp` (an `extNoteGeometry()` line at the end of
+  `syncBarSurfaceChrome`, `syncInstances` and `setBarLayerIpc`), `meson.build` (the sources and the test).
 - Check: `meson test -C shell/build-test plugin_ext` (`tools/shell-build --test`). Open and close Spotlight with
   `watch -n0.2 pgrep -x sleep` running: no `sleep` appears. Spotlight lists apps; install or remove a `.desktop` file
   in `~/.local/share/applications` and the next open shows the change. Hover the Claude rings while a Claude Code
   session works: the tooltip follows each new reply. In the Tankobon face, an anime's episode numbers give way to
   their frames as they load. Spotlight's `@` lists the open windows with their workspaces; Enter focuses one on
-  another workspace, Close Window closes one.
+  another workspace, Close Window closes one. The bar's blur (yoake/glass) sits exactly under the bar on both
+  monitors, and `noctalia msg bar-hide` / `bar-show` takes it away and back with the bar.

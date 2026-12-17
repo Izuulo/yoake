@@ -2069,6 +2069,7 @@ void Bar::syncBarExclusiveZone(BarInstance& instance) {
 void Bar::syncBarSurfaceChrome(BarInstance& instance) {
   syncBarExclusiveZone(instance);
   applyBarCompositorBlur(instance);
+  extNoteGeometry(); // yoake
 }
 
 std::optional<LayerPopupParentContext> Bar::popupParentContextForSurface(wl_surface* surface) const noexcept {
@@ -2495,6 +2496,7 @@ void Bar::syncInstances() {
 
   syncIdleInhibitorAnchors();
   reevaluateSmartAutoHide();
+  extNoteGeometry(); // yoake
 }
 
 void Bar::createInstance(const WaylandOutput& output, std::size_t barIndex, const BarConfig& barConfig) {
@@ -4398,6 +4400,7 @@ std::string Bar::setBarLayerIpc(std::string_view args) {
     instance->surface->setLayer(effectiveBarLayer(*instance));
     PanelManager::instance().onAttachedBarLayerChanged(instance->output, instance->barConfig.name, layer);
   }
+  extNoteGeometry(); // yoake
 
   return "ok\n";
 }

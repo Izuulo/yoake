@@ -1,4 +1,4 @@
-// noctalia.ext.watchFile / ext.unwatch (see luau_ext.h).
+// noctalia.ext.watchFile / ext.unwatch (see luau_ext.h); ext.unwatch also stops an ext.watchBar.
 
 #include "core/deferred_call.h"
 #include "core/files/file_watcher.h"
@@ -47,16 +47,6 @@ namespace scripting::ext {
         return std::filesystem::path(path);
       }
       return host.pluginDir() / path;
-    }
-
-    // Worker thread: watch callbacks stay until unwatched, so they're called without being removed.
-    std::optional<bool> fireWatch(LuauHost& host, std::uint64_t id, std::chrono::milliseconds budget) {
-      const auto& watches = host.ext().watches;
-      const auto it = watches.find(id);
-      if (it == watches.end()) {
-        return std::nullopt;
-      }
-      return host.callExtRef(it->second, 0, budget);
     }
 
     // noctalia.ext.watchFile(path, fn) -> id
@@ -122,6 +112,7 @@ namespace scripting::ext {
       lua_unref(L, it->second);
       watches.erase(it);
       DeferredCall::callLater([hostId = host->hostId(), id] {
+        releaseBarWatch(hostId, id);
         const auto hostIt = mainWatches().find(hostId);
         if (hostIt == mainWatches().end()) {
           return;
@@ -137,10 +128,23 @@ namespace scripting::ext {
 
   } // namespace
 
+  // Watch callbacks stay until unwatched, so they're called without being removed.
+  std::optional<bool>
+  fireWatch(LuauHost& host, std::uint64_t id, std::chrono::milliseconds budget, const PushArgs& pushArgs) {
+    const auto& watches = host.ext().watches;
+    const auto it = watches.find(id);
+    if (it == watches.end()) {
+      return std::nullopt;
+    }
+    const int nargs = pushArgs ? pushArgs(host.state()) : 0;
+    return host.callExtRef(it->second, nargs, budget);
+  }
+
   void setFileWatcher(FileWatcher* watcher) { g_fileWatcher = watcher; }
 
   void releaseWatches(std::uint64_t hostId) {
     DeferredCall::callLater([hostId] {
+      releaseBarWatches(hostId);
       const auto it = mainWatches().find(hostId);
       if (it == mainWatches().end()) {
         return;
