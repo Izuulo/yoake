@@ -101,3 +101,6 @@ take the keyboard.
   setting off, and only the compositor's config can flip it. Noctalia's `layer = "auto"` (Top, Overlay while an
   attached panel is open) is the shell's version of the lift, but it can't do the put-back either, and Spotlight
   isn't an attached panel. The shell side is already as small as it gets (two IPC calls).
+- **Follow-up (2026-12-17):** the glass now takes the bar's shape from the shell instead of re-deriving it:
+  `noctalia.ext.barGeometry` / `ext.watchBar` (`shell/YOAKE.md`) report each bar as drawn, and yoake/glass follows it
+  (and hides with it). The derivation in `glass/shape.luau` stays as the stock-Noctalia fallback.

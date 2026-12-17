@@ -33,19 +33,19 @@ local function cut(r, cx, cy, inside, outside)
   })
 end
 
-local function paint()
-  local w = screenWidth()
-  local b = w and Shape.bar(noctalia.getSetting, w) or nil
+-- b: the shape (shape.luau), nil for none.
+local function paint(b)
   if b == nil or b.w <= 0 then
     layer.render(ui.column({ flexGrow = 1 }, {}))
     return
   end
   local r = b.r
+  local fr = b.fr or r
   -- flares: the square beside each top corner, glass except the quarter circle around its outer bottom corner
   local function flare(side)
-    if not b.flare or r <= 0 then return ui.box({ width = r, height = b.h }) end
-    return ui.column({ width = r, height = b.h }, {
-      cut(r, side == "left" and 0 or r, r, NONE, FILL),
+    if not b.flare or fr <= 0 then return ui.box({ width = fr, height = b.h }) end
+    return ui.column({ width = fr, height = b.h }, {
+      cut(fr, side == "left" and 0 or fr, fr, NONE, FILL),
       ui.box({ flexGrow = 1 }),
     })
   end
@@ -61,7 +61,7 @@ local function paint()
   layer.render(ui.column({ flexGrow = 1, align = "stretch" }, {
     ui.box({ height = b.y }),
     ui.row({ height = b.h, align = "stretch" }, {
-      ui.box({ width = b.x - r }),
+      ui.box({ width = b.x - fr }),
       flare("left"),
       ui.column({ width = b.w, align = "stretch" }, body),
       flare("right"),
@@ -70,4 +70,12 @@ local function paint()
   }))
 end
 
-paint()
+if noctalia.ext and noctalia.ext.barGeometry then
+  -- yoake's Noctalia: the bar as drawn, and again whenever it changes (shown, hidden, re-laid out)
+  local function fromShell(bars) paint(Shape.fromExt(bars, layer.outputName())) end
+  noctalia.ext.watchBar(fromShell)
+  noctalia.ext.barGeometry(fromShell)
+else
+  local w = screenWidth()
+  paint(w and Shape.bar(noctalia.getSetting, w) or nil)
+end
