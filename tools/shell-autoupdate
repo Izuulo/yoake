@@ -57,6 +57,8 @@ esac
 
 mkdir -p "${LOG%/*}"
 exec > >(tee -a "$LOG") 2>&1
+tee_pid=$!
+trap 'exec >&- 2>&-; wait "$tee_pid"' EXIT     # let tee write the last lines before systemd ends the unit
 echo "== $(date -Is)"
 say() { echo "$*"; command -v notify-send >/dev/null && notify-send -a yoake "Noctalia update" "$*" 2>/dev/null; true; }
 
