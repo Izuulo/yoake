@@ -277,6 +277,8 @@ noctalia config validate config/noctalia/config.toml # after editing Noctalia's 
 hyprctl reload && hyprctl configerrors               # after editing config/hypr/
 tools/shell-build                                    # after changing shell/, then restart the shell
 tools/shell-build --status                           # is the installed (and running) build this checkout's shell/?
+tools/shell-check                                    # after a build and restart: yoake's tweaks still work
+tools/shell-autoupdate --install                     # a daily timer: new upstream release -> merged, built, tested PR
 tools/shell-update                                   # merge upstream Noctalia's newest release into shell/
 ```
 
