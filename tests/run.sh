@@ -87,5 +87,10 @@ if [ -n "$base" ] && git -C "$R" diff "$base" HEAD:shell | grep -E '^\+' \
     bad "personal details committed"
 fi
 
+# yoake's own Noctalia: a stale build or shell isn't a failure (a branch can change shell/ before it's built), but say so
+if [ -x "$HOME/.local/opt/noctalia-yoake/bin/noctalia" ]; then
+    out=$("$R/tools/shell-build" --status 2>&1) || echo "note: $out" | sed '2,$s/^/note: /'
+fi
+
 [ $fail -eq 0 ] && echo "yoake: ok"
 exit $fail
