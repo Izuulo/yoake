@@ -17,9 +17,14 @@ plays in ~/.local/state/wallfx/noctalia-playing.json. This watcher covers the re
            apps that share those colours from that wallpaper. After each apply, palette-sync gives them Noctalia's
            accent again.
 
-It exits once Noctalia isn't this session's shell any more (a switch to another desktop).
+It sleeps until something happens: Noctalia's wallpaper_changed hook (config.toml [hooks]) runs `wallsync nudge`,
+skwd-daemon's events and wallsync's own timers wake it too, and it looks at Noctalia's settings every few seconds
+anyway in case a nudge got lost. It exits once Noctalia isn't this session's shell any more (a switch to another
+desktop).
 
   wallsync            run (started by desk/execs.lua)
+  wallsync nudge      wake the running wallsync to look at Noctalia's wallpapers now (Noctalia's wallpaper_changed
+                      hook); does nothing, quietly, when none runs
   wallsync library    build the library once and exit
   wallsync status     what Noctalia shows, what plays, and the library's size
   wallsync trash PATH move a library entry's own file to the trash (Noctalia's picker: right-click > Move to trash,
@@ -45,6 +50,7 @@ import importlib.util
 import json
 import os
 import re
+import select
 import shutil
 import socket
 import subprocess
@@ -61,6 +67,10 @@ SKWD_CONFIG = os.path.join(HOME, ".config", "skwd-wall", "config.json")
 WORKSHOP = os.path.join(HOME, ".local", "share", "Steam", "steamapps", "workshop", "content", "431960")
 SCENE_RENDERS = os.path.join(HOME, ".cache", "wallfx", "scene")
 DAEMON_SOCK = os.path.join(RUNTIME, "skwd", "daemon.sock")
+NUDGE_SOCK = os.path.join(RUNTIME, "yoake-wallsync.sock")  # `wallsync nudge` wakes the running loop through it
+FALLBACK = 5        # s between looks at Noctalia's settings when nothing wakes the loop (a lost nudge)
+AWAY_CHECK = 1      # s between checks while Noctalia is gone (it may be restarting)
+AWAY_EXIT = 15      # s Noctalia may be gone before wallsync exits
 WALLFX_STATE = os.path.join(RUNTIME, "skwd-wallfx.state")  # wallfx's phase: idle/skip, or busy with a transition
 PALETTE_SYNC = os.path.join(os.path.dirname(os.path.realpath(__file__)), "palette-sync")
 INDEX = os.path.join(LIB, ".index.json")
@@ -536,6 +546,53 @@ def daemon_events(on_event, stop):
         stop.wait(3)
 
 
+# ───────────────────────────── nudges ─────────────────────────────
+
+def nudge(path=NUDGE_SOCK):
+    """Wake the running wallsync. False, quietly, when none listens (or its queue is full: it's awake anyway)."""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.setblocking(False)
+            s.sendto(b"n", path)
+        return True
+    except OSError:
+        return False
+
+
+def listen(path=NUDGE_SOCK):
+    """The socket nudges arrive on (the caller holds the run lock, so a leftover one is stale)."""
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    s.bind(path)
+    s.setblocking(False)
+    return s
+
+
+def wait_nudge(sock, timeout):
+    """Sleep until a nudge or timeout seconds; True if nudged. Nudges queued meanwhile count as this one."""
+    r, _, _ = select.select([sock], [], [], max(0.0, timeout))
+    if not r:
+        return False
+    try:
+        while True:
+            sock.recv(64)
+    except (BlockingIOError, InterruptedError):
+        pass
+    return True
+
+
+def next_wait(todo, now, away=False):
+    """Seconds the loop may sleep: until the next timer in todo, at most FALLBACK (AWAY_CHECK while away)."""
+    t = AWAY_CHECK if away else FALLBACK
+    for due in [todo["library"], todo["palette"], *todo["enforce"]]:
+        if due:
+            t = min(t, due - now)
+    return max(0.0, t)
+
+
 # ───────────────────────────── main ─────────────────────────────
 
 def run(fx):
@@ -560,17 +617,32 @@ def run(fx):
                 todo["palette"] = time.time() + 2
             else:
                 todo["library"] = time.time() + 3
+        nudge()                                          # the loop sleeps: wake it to see the new timers
 
-    threading.Thread(target=daemon_events, args=(on_event, stop), daemon=True).start()
+    sock = listen()
+    try:
+        threading.Thread(target=daemon_events, args=(on_event, stop), daemon=True).start()
+        return loop(fx, todo, guard, sock)
+    finally:
+        stop.set()
+        sock.close()
+        try:
+            os.unlink(NUDGE_SOCK)
+        except OSError:
+            pass
+
+
+def loop(fx, todo, guard, sock):
     last = noctalia_walls()
     mtime, away = 0, 0
     while True:
-        time.sleep(0.5)
+        with guard:
+            timeout = next_wait(todo, time.time(), bool(away))
+        wait_nudge(sock, timeout)                        # a nudge, a timer that's due, or a FALLBACK look anyway
         if not fx._noctalia_running():                  # switched to another desktop, or Noctalia restarting
-            away += 1
-            if away > 30:
+            away = away or time.time()
+            if time.time() - away > AWAY_EXIT:
                 log("Noctalia is gone, exiting")
-                stop.set()
                 return 0
             continue
         away = 0
@@ -643,6 +715,9 @@ def main(argv):
         ok, out = noctalia_msg("wallpaper-favorite", argv[1], path)
         print(out, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
+    if argv and argv[0] == "nudge":
+        nudge()                                          # nobody listening is fine: then there's nothing to wake
+        return 0
     fx = load_wallfx(wallfx_path())
     if argv and argv[0] == "library":
         print(len(build_library(fx)) // 2, "videos and Workshop items in", LIB)
