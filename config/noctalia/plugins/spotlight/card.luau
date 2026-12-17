@@ -39,6 +39,32 @@ function M.retarget(a, to, ms, ease, now)
   return true
 end
 
+-- This monitor's size in logical px: { w, h }, as screenWidth below.
+function M.screenSize(outputName)
+  local outs = noctalia.outputs() or {}
+  local focused = noctalia.focusedOutputName and noctalia.focusedOutputName() or nil
+  local out
+  for _, o in outs do
+    if outputName and (o.name == outputName or o.connector == outputName) then out = o end
+  end
+  if out == nil then
+    for _, o in outs do
+      if focused and (o.name == focused or o.connector == focused) then out = o end
+    end
+  end
+  out = out or outs[1]
+  if out == nil then return { w = 1920, h = 1080 } end
+  local function logical(px, l)
+    if px and out.scaleFactor and out.scaleFactor > 0 then return px / out.scaleFactor end
+    return l
+  end
+  local w = logical(out.pixelWidth, out.width) or 1920
+  local h = logical(out.pixelHeight, out.height) or 1080
+  if w <= 0 then w = 1920 end
+  if h <= 0 then h = 1080 end
+  return { w = math.floor(w + 0.5), h = math.floor(h + 0.5) }
+end
+
 -- This monitor's width in logical px (the layer's own units). noctalia.outputs() gives width and pixelWidth (both after
 -- rotation: the portrait monitor here reads 1440 wide); pixelWidth / scaleFactor is logical whatever width turns out
 -- to be, so that comes first. The layer's output not listed: the focused one (the layer opens there), then the first;
@@ -66,6 +92,59 @@ M.BAR_EDGE = Geom.barBottom(noctalia.getSetting)   -- the card hangs from here (
 -- desk/rules.lua's blur on `search` skips pixels at 0.32 alpha or less (to keep the dim sharp).
 M.GLASS = string.format("surface/%.2f",
   math.max(0.33, math.min(1, tonumber(noctalia.getSetting("bar.default.background_opacity")) or 0.45)))
+
+-- Floating, the card is more opaque: it sits over anything (a game, a video), with no bar beside it to match.
+M.SOLID = "surface/0.86"
+
+-- The floating card at time `now` (o as for frame, plus screenH): a card with four round corners in the upper part
+-- of the screen, unfolding downwards from its top edge the same way, the screen around it dimmed.
+function M.floating(o, now)
+  local R = M.RADIUS
+  local p = M.valueOf(o.open, now)
+  local w = math.floor(M.valueOf(o.w, now) + 0.5)
+  local fullH = math.floor(M.valueOf(o.h, now) + 0.5)
+  local h = math.max(0, math.floor(fullH * p + 0.5))
+  local r = math.min(R, math.floor(h / 2))
+  local fill = o.fill
+  local dim = o.dim and string.format("#000000%02x", math.floor(0x4d * p + 0.5)) or "#00000000"
+  local swallow = o.content and function() end or nil
+  local function cut(rr, g, inside, outside)
+    return ui.column({ width = rr, height = rr, clip = true, onClick = swallow }, {
+      ui.row({ height = g.size }, {
+        ui.column({ width = g.size, height = g.size, radius = g.radius, fill = inside, border = outside,
+                    borderWidth = g.border, translateX = g.x, translateY = g.y }, {}),
+      }),
+    })
+  end
+  -- glass with each corner cut round (the dim outside the curve), so nothing dims the glass and no corner is left bare
+  local glass = {}
+  if r > 0 then
+    table.insert(glass, ui.row({ height = r, align = "stretch" }, {
+      cut(r, Geom.cut(r, r, r), fill, dim), ui.box({ flexGrow = 1, fill = fill }), cut(r, Geom.cut(r, 0, r), fill, dim),
+    }))
+  end
+  if h > 2 * r then table.insert(glass, ui.box({ height = h - 2 * r, fill = fill })) end
+  if r > 0 then
+    table.insert(glass, ui.row({ height = r, align = "stretch" }, {
+      cut(r, Geom.cut(r, r, 0), fill, dim), ui.box({ flexGrow = 1, fill = fill }), cut(r, Geom.cut(r, 0, 0), fill, dim),
+    }))
+  end
+  local cardKids = { ui.column({ height = h, align = "stretch" }, glass) }
+  if o.content then
+    table.insert(cardKids, ui.column({ height = fullH, align = "stretch", opacity = p, translateY = -h }, o.content))
+  end
+  local card = ui.column({ key = "card", width = w, height = h, clip = true, align = "stretch", onClick = swallow },
+                         cardKids)
+  local top = Geom.floatTop(o.screenH or 1080)
+  local left = math.max(0, math.floor((o.screenW - w) / 2))
+  return ui.column({ flexGrow = 1, align = "stretch", onClick = o.onClose }, {
+    ui.box({ height = top, fill = dim }),
+    ui.row({ height = h, align = "stretch" }, {
+      ui.box({ width = left, fill = dim }), card, ui.box({ flexGrow = 1, fill = dim }),
+    }),
+    ui.box({ flexGrow = 1, fill = dim }),
+  })
+end
 
 -- The whole layer at time `now`: the bar's strip left alone, then dim | flare | card | flare | dim. The card's top
 -- corners are square where it meets the bar and its bottom ones round; the flares beside its top corners curve it into

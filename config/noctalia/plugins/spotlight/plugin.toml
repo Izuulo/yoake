@@ -1,9 +1,9 @@
 id = "yoake/spotlight"
 name = "Spotlight"
-version = "1.0.0"
+version = "2.0.0"
 plugin_api = 60
 icon = "search"
-description = "yoake's launcher, looking like tsukiyo's Spotlight: a search bar that unfolds out of the top bar and grows into results and a preview. = @ > / ! ~ ? ,"
+description = "yoake's launcher, Raycast-style: a search bar that unfolds out of the top bar (or floats) and grows into results, a preview and actions. Aliases, hotkeys, favourites, quicklinks, snippets, script commands and fallbacks in its own Settings window. = @ > / ! ~ ? , ; $"
 
 # Super / Super+Space: `noctalia msg plugin yoake/spotlight:svc all open` (svc.luau shows the layer and enters
 # Hyprland's "spotlight" submap, which sends Escape / ↑ / ↓ / Ctrl+Enter to the layer: layers get no keys of their own).
@@ -24,15 +24,31 @@ exclusive_zone = -1
 keyboard = "exclusive"
 output = "focused"
 
-# Settings -> Plugins -> Spotlight. Shortcuts: the first word typed, then what follows it ("gh noctalia").
-# A URL or command may hold %s: what's typed after the shortcut goes there (URL-encoded for a website,
-# shell-quoted for a command). Without %s the words after it are ignored.
+# Spotlight Settings (Ctrl+, in Spotlight, `> Spotlight Settings`, or `noctalia msg panel-toggle yoake/spotlight:settings`):
+# a Raycast-style window for where Spotlight opens, aliases, hotkeys, favourites, quicklinks, snippets, script folders
+# and fallbacks. They live in prefs.json in the plugin's data folder (prefs.luau), not in config.toml.
+[[panel]]
+id = "settings"
+entry = "settings.luau"
+width = 900
+height = 620
+placement = "floating"
+position = "center"
+open_near_click = false
+keyboard_focus = "exclusive"
+# a misclick outside mustn't throw away an alias half typed
+dismiss_on_outside_click = false
+layer = "overlay"
+
+# Before Spotlight Settings, quicklinks were these two settings. Their values are imported into prefs.json the first
+# time Spotlight runs without one, and then not read again: edit quicklinks in Spotlight Settings.
 [[setting]]
 key = "web_shortcuts"
 type = "string_map"
 default = { gh = "https://github.com/search?q=%s", yt = "https://www.youtube.com/results?search_query=%s", aur = "https://aur.archlinux.org/packages?K=%s", wiki = "https://wiki.archlinux.org/index.php?search=%s" }
 label_key = "web_shortcuts.label"
 description_key = "web_shortcuts.description"
+advanced = true
 
 [[setting]]
 key = "command_shortcuts"
@@ -40,6 +56,7 @@ type = "string_map"
 default = { dots = "kitty --directory ~/yoake" }
 label_key = "command_shortcuts.label"
 description_key = "command_shortcuts.description"
+advanced = true
 
 [[setting]]
 key = "search_engine"
@@ -47,3 +64,4 @@ type = "string"
 default = "https://search.brave.com/search?q=%s"
 label_key = "search_engine.label"
 description_key = "search_engine.description"
+advanced = true

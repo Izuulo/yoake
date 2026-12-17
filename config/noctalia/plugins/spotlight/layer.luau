@@ -1,23 +1,36 @@
 --!nonstrict
--- Spotlight (yoake's launcher), drawn whole as a layer: a card that unfolds out of the top bar's bottom edge, the way
--- Noctalia's attached panels do, with the screen under the bar dimmed. Just the search bar when it opens; typing grows it into sections (Top Hit first) and the preview of the selected row.
--- A symbol first searches one thing: = @ > / ! ~ ? ,. ↑ ↓ pick a row, Enter runs it, Ctrl+Enter runs its other action,
--- Escape or a click outside closes. Each kind of result is a module next to this one (apps.luau, windows.luau, ...);
--- rank.luau turns their answers into sections.
+-- Spotlight (yoake's launcher), drawn whole as a layer. Attached, a card that unfolds out of the top bar's bottom edge
+-- the way Noctalia's attached panels do; floating (Spotlight Settings → Position, and always over a fullscreen window
+-- in Auto), a card in the upper part of the screen. The screen around it is dimmed. Just the search bar when it opens
+-- (or favourites and suggestions: Settings → When opened); typing grows it into sections (Top Hit first), the
+-- preview of the selected row and a footer naming what Enter and Ctrl+K do.
+-- A symbol first searches one thing: = @ > / ! ~ ? , ; $. ↑ ↓ pick a row, Enter runs it, Ctrl+Enter its other
+-- action, Ctrl+K lists all its actions, Tab types an argument for it (a quicklink's search, a script's arguments),
+-- Ctrl+, opens Spotlight Settings, Escape or a click outside closes. Each kind of result is a module next to this
+-- one (apps.luau, windows.luau, ...); rank.luau turns their answers into sections, commands.luau applies aliases,
+-- frecency and disabled commands.
 -- Open: `noctalia msg plugin yoake/spotlight:svc all open` (svc.luau).
 local Rank = require("./rank.luau")
 local Face = require("./face.luau")
-local TkP = require("./tkpanel.luau")
 local Card = require("./card.luau")
+local Ctx = require("./ctx.luau")
+local Prefs = require("./prefs.luau")
+local Commands = require("./commands.luau")
+local TkPreview = require("./tkpreview.luau")
+local Scripts = require("./scripts.luau")
+local Apps = require("./apps.luau")
+local Web = require("./web.luau")
 
 -- Display order of the sections.
 local SOURCES = {
-  require("./shortcuts.luau"),
-  require("./apps.luau"),
+  require("./quicklinks.luau"),
+  Apps,
   require("./windows.luau"),
   require("./actions.luau"),
+  Scripts,
+  require("./snippets.luau"),
   require("./files.luau"),
-  require("./web.luau"),
+  Web,
   require("./tankobon.luau"),
   require("./lumen.luau"),
   require("./calc.luau"),
@@ -29,19 +42,38 @@ for _, s in SOURCES do
   if s.symbol then SYMBOLS[s.symbol] = s.id end
 end
 
+-- What Enter does, per source: the footer's words (Raycast's action bar).
+local PRIMARY = {
+  apps = "Open Application", windows = "Switch to Window", actions = "Run", quicklinks = "Open Quicklink",
+  snippets = "Paste Snippet", scripts = "Run Script", files = "Open", web = "Open in Browser", calc = "Copy Answer",
+  lumen = "Ask Lumen", tankobon = "Open", fallback = "Search",
+}
+
+Ctx.refresh()
+local P = Ctx.prefs
+Rank.PER_SECTION = P.perSection
+
 -- The look inside the card, from tsukiyo's Spotlight (Panel.qml, SearchBar.qml, ResultList.qml, ResultRow.qml,
 -- DefaultPreview.qml) with its settings: textSize 0.94, dim 0.3. The card itself is the bar's: see paint.
 local SCALE = 0.94
 local function px(n) return math.floor(n * SCALE + 0.5) end
 local FONT = "Adwaita Sans"   -- the old one's; Noctalia's own is sans-serif (Noto Sans)
+local MONO = "monospace"
 local BAR_H = 56
 local ROW_H = 44
 local HEADER_H = 28
-local LIST_W = 680
+local FOOTER_H = 34
+local LIST_W = Prefs.WIDTHS[P.width] or 680
 local PREVIEW_W = 380
 local PREVIEW_MIN_H = 240
 local BODY_MAX_H = 440
 local LIST_MARGIN = 8   -- Noctalia's scroll pads its content 8 px top and bottom (tsukiyo's list had 6)
+local CONFIRM_SECS = 4
+
+-- How this open was asked for (svc.luau): over a fullscreen window, with text, or straight into a command's argument.
+local req = noctalia.state.get("openRequest") or {}
+if type(req) ~= "table" then req = {} end
+local FLOATING = P.placement == "floating" or (P.placement == "auto" and req.fullscreen == true)
 
 local text = ""                              -- what's in the search field
 local parsed = { source = nil, term = "" }
@@ -57,19 +89,29 @@ local touched = -1
 local HOVER_QUIET = 0.4
 local icons = {}                             -- "size:name" -> file path, or false when there's none
 
-local render, run, activate, paint
+-- Nested states, each left with Escape (or Backspace on an empty argument):
+local argRow = nil                           -- Tab on a row that takes an argument: the bar is its argument field
+local argFrom = ""                           -- the search to go back to
+local actionsOn = false                      -- Ctrl+K: the right column lists the selected row's actions
+local actList = {}
+local actSel = 1
+local output = nil                           -- a fullOutput script's run: { title, text, running, failed }
+local confirm = nil                          -- { key, at }: Enter once more runs it
+local crashed = nil                          -- an error caught in a handler (shown instead of the results)
+
+local render, run, activate, activateRow, paint
 
 -- Tankobon's face (face.luau): `~` typed into an empty search, or Ctrl+Enter on a Tankobon show, grows the card into
 -- it; the bar is its search box. Back (Escape, Backspace on an empty bar, the arrow) leaves it for the text it was
 -- opened from.
 local faceOn = false
 local faceFrom = ""
--- The Hyprland submap holding the keyboard (svc.luau entered "spotlight"); the face has its own (desk/binds.lua):
--- "spotlight-face" with nothing typed (←/→ the tabs, Backspace goes back), "spotlight-face-typing" while typing in
--- the list (←/→ and Backspace edit the text), "spotlight-face-show" while typing with the keys on the show.
--- Dispatches go one at a time (the next from the last one's callback), always to the latest wanted submap, so two
--- hyprctl calls can never land out of order. close() makes "reset" the last one; nothing changes it after that.
-local submap = "spotlight"                   -- what Hyprland was last told (or is being told)
+-- The Hyprland submap holding the keyboard (svc.luau entered "spotlight"): "spotlight" (Escape closes, from
+-- Hyprland, so it closes even if this runtime is stuck), "spotlight-nested" (Escape comes here: back out of the
+-- argument field, the actions, the output), "spotlight-nested-empty" (also Backspace: leaves the empty argument field),
+-- and the face's own (desk/binds.lua). Dispatches go one at a time (the next from the last one's callback), always to
+-- the latest wanted submap, so two hyprctl calls can never land out of order. close() makes "reset" the last one.
+local submap = "spotlight"
 local wantSubmap = "spotlight"
 local submapBusy = false
 local submapLocked = false
@@ -120,9 +162,10 @@ local function iconPath(name, size)
   return icons[k] or nil
 end
 
--- The keyboard is given back at once; the card folds back into the bar and the layer hides when that ends (paint). Should frame
+-- The keyboard is given back at once; the card folds back and the layer hides when that ends (paint). Should frame
 -- ticks stop coming, a timer a little longer than the animation (at least 0.4 s) hides it anyway; a hidden runtime's
--- callbacks never fire, so it can't hide a newer one. A new open while this runs is svc's hide + show: a new runtime.
+-- callbacks never fire, so it can't hide a newer one. The service (svc.luau) is told too, and hides the layer itself
+-- if it's still up 0.7 s later: a runtime too broken to finish its own close can't keep the keyboard.
 local function hideAll()
   noctalia.layer.hide("search")
 end
@@ -140,52 +183,97 @@ local function close()
   if closing then return end
   closing = true
   wantMap("reset", true)
+  -- the search, for "Keep last search" (Settings → General) on the next open
+  pcall(noctalia.state.set, "lastSearch", { text = argRow and argFrom or text, at = noctalia.nowMs() })
+  pcall(noctalia.state.set, "closing", noctalia.nowMs())
   after(math.max(0.4, 0.2 / Card.SPEED + 0.3), hideAll)
   retarget(openP, 0, 200, "inOutQuad", noctalia.nowMs())
   paint()
 end
 
+-- Every way in (typing, Enter, IPC keys, frame ticks) goes through this: an error shows on the card instead of
+-- leaving a Spotlight that answers nothing, and an error while showing it closes Spotlight.
+local function guarded(name, fn)
+  return function(...)
+    local ok, err = pcall(fn, ...)
+    if ok then return end
+    noctalia.log("spotlight: " .. name .. ": " .. tostring(err))
+    if crashed or closing then
+      pcall(close)
+      return
+    end
+    crashed = name .. ": " .. tostring(err)
+    local ok2 = pcall(render)
+    if not ok2 then pcall(close) end
+  end
+end
+
 -- Once: a layer runtime lives on one output, from show to hide.
-local SCREEN_W = Card.screenWidth(layer.outputName())
+local SCREEN = Card.screenSize(layer.outputName())
+local SCREEN_W = SCREEN.w
 
 local function failRow(s, err)
+  pcall(noctalia.log, "spotlight: " .. s.id .. ": " .. tostring(err))
   return { id = "", title = s.section .. " couldn't answer", subtitle = tostring(err), glyph = "alert-triangle" }
 end
 
--- One result (ResultRow.qml): the icon (or a glyph) and the title; the dim subtitle only on the selected row.
+local function keyOf(r)
+  return Commands.key(r)
+end
+
+local function lookupable(r)
+  local s = BY_ID[r.source]
+  return s ~= nil and s.lookup ~= nil and r.id ~= ""
+end
+
+-- One result (ResultRow.qml): the icon (or a glyph, or a script's emoji) and the title; the dim subtitle only on the
+-- selected row; the command's alias as a small tag on the right.
 local function row(r, index)
   local selected = index == sel
   local hint = r.id == ""
   local fg = selected and "on_primary" or (hint and "on_surface_variant" or "on_surface")
   local path = iconPath(r.icon)
-  -- the subtitle shows on the selected row only, and only then does the title make room for it (160 px, as tsukiyo)
   local showSub = selected and r.subtitle ~= nil and r.subtitle ~= ""
   local listW = LIST_W - 16
+  local tag = r.alias
   local labels = {
     ui.label({ text = r.title or "", fontSize = px(15), fontFamily = FONT, color = fg, maxLines = 1,
-               maxWidth = listW - 64 - (showSub and 160 or 0) }),
+               maxWidth = listW - 64 - (showSub and 160 or 0) - (tag and 60 or 0) }),
   }
   if showSub then
     table.insert(labels, ui.label({ text = r.subtitle, fontSize = px(12), fontFamily = FONT, color = fg, opacity = 0.6,
                                   maxLines = 1, flexGrow = 1 }))
   end
+  local icon
+  if path then
+    icon = ui.image({ path = path, width = 28, height = 28, fit = "contain" })
+  elseif r.emoji then
+    icon = ui.row({ width = 28, height = 28, align = "center", justify = "center" },
+                  { ui.label({ text = r.emoji, fontSize = px(18) }) })
+  else
+    icon = ui.row({ width = 28, height = 28, align = "center", justify = "center" },
+                  { ui.glyph({ name = r.glyph or "file", size = px(20), color = fg }) })
+  end
+  local kids = { icon, ui.row({ gap = 10, align = "center", flexGrow = 1 }, labels) }
+  if tag then
+    table.insert(kids, ui.row({ paddingH = 7, height = 20, radius = 6, align = "center",
+                                fill = selected and "on_primary/0.18" or "on_surface/0.08" }, {
+      ui.label({ text = tag, fontSize = px(11), fontFamily = FONT, color = fg, opacity = 0.8, maxLines = 1 }),
+    }))
+  end
   return ui.row({
     key = "row:" .. index, height = ROW_H, radius = 10, paddingH = 12, gap = 12, align = "center",
     fill = selected and "primary/0.9" or nil,
-    onClick = function() activate(index, false) end,
-    onHover = function(hovered)
-      if hovered ~= false and not closing and sel ~= index and os.clock() - touched > HOVER_QUIET then
+    onClick = guarded("click", function() activate(index, false) end),
+    onHover = guarded("hover", function(hovered)
+      if hovered ~= false and not closing and not actionsOn and sel ~= index and os.clock() - touched > HOVER_QUIET then
         sel = index
         picked = true
+        confirm = nil
         render()
       end
-    end,
-  }, {
-    path and ui.image({ path = path, width = 28, height = 28, fit = "contain" })
-      or ui.row({ width = 28, height = 28, align = "center", justify = "center" },
-                { ui.glyph({ name = r.glyph or "file", size = px(20), color = fg }) }),
-    ui.row({ gap = 10, align = "center", flexGrow = 1 }, labels),
-  })
+    end),
+  }, kids)
 end
 
 -- A section's header (ResultList.qml): uppercase, small and dim, at the foot of its 28 px.
@@ -197,161 +285,177 @@ local function header(title)
   })
 end
 
--- The selected row, big (DefaultPreview.qml): its icon at 96 px and its title under it.
--- ---- Tankobon's preview (yomichi's plugins/tankobon/Preview.qml) ----
--- A library show: cover, names, progress, what's next, the MyAnimeList score and status, the airing countdown, genres
--- and the synopsis (from `tankobon-query detail`, fetched once per show). A MyAnimeList result: its picture (downloaded
--- once to the plugin's data folder), type, year and score.
-local TK_BIN = noctalia.getenv("TANKOBON_QUERY") or noctalia.expandPath("~/.local/bin/tankobon-query")
-local tkDetails = {}                         -- "kind:id" -> the detail item, { error }, or false while it's asked for
-local malPics = {}                           -- malId -> local path, or false while it downloads
+local tankobonPreview = TkPreview.make({
+  after = after, render = function() render() end, current = function() return flat[sel] end, font = FONT,
+  width = PREVIEW_W,
+})
 
--- The fetch waits 90 ms (as yomichi's Preview did) so moving through the rows doesn't ask for every show passed.
-local detailWait = nil                       -- the show whose fetch is waiting
-local function tkDetail(r)
-  local dk = r.kind == "anime" and "anime" or "series"
-  local k = dk .. ":" .. TkP.num(r.itemId)
-  if tkDetails[k] == nil and detailWait ~= k then
-    detailWait = k
-    after(0.09, function()
-      if detailWait ~= k or tkDetails[k] ~= nil then return end
-      detailWait = nil
-      local cur = flat[sel]
-      if not cur or cur.itemId == nil or (cur.kind == "anime" and "anime" or "series") .. ":" .. TkP.num(cur.itemId) ~= k then
-        render()   -- moved on: the row now shown asks for its own
-        return
-      end
-      tkDetails[k] = false
-      noctalia.runAsync({ TK_BIN, "detail", dk, TkP.num(r.itemId) }, function(result)
-        local ok, v = pcall(noctalia.json.decode, result and result.stdout or "")
-        local res = TkP.parse(ok and v or nil)
-        tkDetails[k] = res.error and { error = res.error } or (res.item or {})
-        render()
-      end)
-    end)
-  end
-  return tkDetails[k] or nil
-end
-
-local function malPicture(r)
-  local pic = r.picture or ""
-  if pic:sub(1, 1) == "/" then return pic end
-  if not pic:match("^https?://") or r.malId == nil then return nil end
-  local id = TkP.num(r.malId)
-  if malPics[id] == nil then
-    local dir = (noctalia.pluginDataDir() or "/tmp") .. "/mal"
-    local dest = dir .. "/" .. id .. (pic:match("%.%a+$") or ".jpg")
-    if noctalia.fileExists(dest) then
-      malPics[id] = dest
-    else
-      -- into a .part first, renamed when whole; a failed download is forgotten so the next query tries again
-      malPics[id] = false
-      noctalia.mkdirAll(dir)
-      local part = dest .. ".part"
-      noctalia.download(pic, part, function(ok)
-        if not ok then
-          malPics[id] = nil
-          return
-        end
-        noctalia.runAsync({ "mv", "-f", part, dest }, function(result)
-          if result and result.exitCode ~= nil and result.exitCode ~= 0 then
-            malPics[id] = nil
-            return
-          end
-          malPics[id] = dest
-          render()
-        end)
-      end)
-    end
-  end
-  return malPics[id] or nil
-end
-
-local function tankobonPreview(r)
-  local info
-  if r.itemId ~= nil then
-    local d = tkDetail(r)
-    if d and not d.error then info = d end
-  end
-  local art = (info and type(info.coverLarge) == "string" and info.coverLarge ~= "" and info.coverLarge)
-    or (r.icon and r.icon:sub(1, 1) == "/" and noctalia.fileExists(r.icon) and r.icon)
-    or (r.malId ~= nil and malPicture(r)) or nil
-  local w = PREVIEW_W - 40
-  local function line(t, size, color, extra)
-    local p = { text = t, fontSize = size, fontFamily = FONT, color = color, maxWidth = w, textAlign = "center", maxLines = 4 }
-    for k, v in (extra or {}) do p[k] = v end
-    return ui.label(p)
-  end
-  local kids = {
-    ui.box({ height = 19 - 10 }),
-    art and ui.image({ path = art, width = math.min(w, 180), height = 260, fit = "contain" })
-      or ui.glyph({ name = r.glyph or "device-tv", size = 64, color = "on_surface_variant" }),
-    line(info and info.title or r.title or "", 18, "on_surface", { fontWeight = "semibold" }),
-  }
-  local alt = info and info.subtitle or r.alt
-  if alt and alt ~= "" then table.insert(kids, line(alt, 13, "on_surface_variant")) end
-  local lines = {}
-  if info then
-    local p = info.progress
-    if type(p) == "table" and p.total and p.total ~= 0 then
-      table.insert(lines, (r.kind == "anime" and "Watched " or "Read ") .. TkP.num(p.done or 0) .. " / " .. TkP.num(p.total))
-    end
-    if type(info.next) == "table" and info.next.label then table.insert(lines, "Next: " .. info.next.label) end
-    local mal = {}
-    if type(info.score) == "number" then table.insert(mal, string.format("MAL ★ %.2f", info.score)) end
-    if info.myStatus and info.myStatus ~= "" then table.insert(mal, (tostring(info.myStatus):gsub("_", " "))) end
-    if type(info.myScore) == "number" and info.myScore > 0 then table.insert(mal, "your score " .. TkP.num(info.myScore)) end
-    if #mal > 0 then table.insert(lines, table.concat(mal, " · ")) end
-    if type(info.airing) == "table" and info.airing.at then
-      table.insert(lines, (info.airing.episode and ("E" .. TkP.num(info.airing.episode)) or "Next episode") .. " airs "
-                          .. TkP.untilText(info.airing.at, os.time()))
-    end
-    if info.onServer then table.insert(lines, "On server") end
-    if type(info.genres) == "table" and #info.genres > 0 then
-      local g = {}
-      for k = 1, math.min(5, #info.genres) do g[k] = info.genres[k] end
-      table.insert(lines, table.concat(g, ", "))
-    end
-  elseif r.subtitle and r.subtitle ~= "" then
-    table.insert(lines, r.subtitle)
-  end
-  for _, l in lines do table.insert(kids, line(l, 13, "on_surface")) end
-  if info and type(info.synopsis) == "string" and info.synopsis ~= "" then
-    table.insert(kids, ui.label({ text = info.synopsis, fontSize = 12, fontFamily = FONT, color = "on_surface_variant",
-                                  maxWidth = w, maxLines = 6 }))
-  end
+local function column(kids, key)
   return ui.row({ width = PREVIEW_W, align = "stretch" }, {
     ui.box({ width = 1, fill = "outline/0.25" }),
-    -- Preview.qml's Flickable, as a clipped column (a ui.scroll would show its bar, the original none): the cover 19 px
-    -- down, as on the old one
-    ui.column({ key = "tk-preview", flexGrow = 1, paddingH = 20, gap = 10, align = "center", clip = true }, kids),
+    ui.column({ key = key, flexGrow = 1, padding = 20, gap = 12, align = "center", justify = "center", clip = true }, kids),
   })
 end
 
+-- The selected row, big (DefaultPreview.qml): its icon at 96 px and its title under it; a snippet's text, a
+-- quicklink's link, a script's description; the alias and the hotkey when it has them.
 local function preview(r)
   if r.source == "tankobon" and (r.itemId ~= nil or r.malId ~= nil) then return tankobonPreview(r) end
   local path = iconPath(r.icon, 192)
+  local w = PREVIEW_W - 40
+  local kids = {}
+  if path then
+    table.insert(kids, ui.image({ path = path, width = 96, height = 96, fit = "contain" }))
+  elseif r.emoji then
+    table.insert(kids, ui.label({ text = r.emoji, fontSize = 56 }))
+  else
+    table.insert(kids, ui.glyph({ name = r.glyph or "file", size = 64, color = "on_surface_variant" }))
+  end
+  table.insert(kids, ui.label({ text = r.argName or r.title or "", fontSize = 20, fontFamily = FONT,
+                                fontWeight = "semibold", color = "on_surface", maxLines = 2, maxWidth = w,
+                                textAlign = "center" }))
+  local detail = r.previewText or (r.link and r.link) or (r.script and (r.script.description or r.script.path)) or nil
+  if detail then
+    table.insert(kids, ui.label({ text = detail, fontSize = 12, fontFamily = r.previewText and MONO or FONT,
+                                  color = "on_surface_variant", maxLines = 8, maxWidth = w,
+                                  textAlign = r.previewText and "start" or "center" }))
+  end
+  local key = keyOf(r)
+  local bits = {}
+  if P.aliases[key] then table.insert(bits, "Alias  " .. P.aliases[key]) end
+  if P.hotkeys[key] then table.insert(bits, "Hotkey  " .. P.hotkeys[key]) end
+  if Commands.isFavorite(P, key) then table.insert(bits, "★ Favourite") end
+  if r.takesArgs then table.insert(bits, "Tab  " .. (r.argHint or "type a search for it")) end
+  if #bits > 0 then
+    table.insert(kids, ui.label({ text = table.concat(bits, "   ·   "), fontSize = 11, fontFamily = FONT,
+                                  color = "on_surface_variant", opacity = 0.8, maxWidth = w, textAlign = "center",
+                                  maxLines = 3 }))
+  end
+  return column(kids, "preview")
+end
+
+-- ---- Ctrl+K: the action panel ----
+
+-- The selected row's actions: what Enter and Ctrl+Enter do, the source's own, then what every command has.
+local function buildActions(r)
+  local s = BY_ID[r.source]
+  local out = { { id = "@run", title = PRIMARY[r.source] or "Open", glyph = "corner-down-left", key = "Enter" } }
+  if s and s.actions then
+    for _, a in s.actions(r) do table.insert(out, a) end
+  end
+  if r.takesArgs then
+    table.insert(out, { id = "@arg", title = "Type " .. (r.argHint or "a Search") .. "…", glyph = "forms", key = "Tab" })
+  end
+  if lookupable(r) then
+    local key = keyOf(r)
+    local fav = Commands.isFavorite(P, key)
+    table.insert(out, { id = "@fav", title = fav and "Remove from Favourites" or "Add to Favourites",
+                        glyph = fav and "star-off" or "star" })
+    table.insert(out, { id = "@alias", title = P.aliases[key] and "Change Alias or Hotkey…" or "Set Alias or Hotkey…",
+                        glyph = "keyboard" })
+    if Ctx.usage[key] then table.insert(out, { id = "@reset", title = "Reset Ranking", glyph = "arrow-back-up" }) end
+    table.insert(out, { id = "@hide", title = "Hide from Search", glyph = "eye-off" })
+  end
+  return out
+end
+
+local function actionPanel()
+  local kids = {
+    ui.row({ height = 30, align = "center", paddingH = 6 }, {
+      ui.label({ text = "ACTIONS", fontSize = px(11), fontFamily = FONT, fontWeight = "semibold",
+                 color = "on_surface_variant", opacity = 0.7 }),
+    }),
+  }
+  for i, a in actList do
+    local selected = i == actSel
+    local fg = selected and "on_primary" or "on_surface"
+    table.insert(kids, ui.row({
+      key = "act:" .. i, height = 36, radius = 8, paddingH = 10, gap = 10, align = "center",
+      fill = selected and "primary/0.9" or nil,
+      onClick = guarded("action", function() actSel = i; activate(sel, false) end),
+    }, {
+      ui.glyph({ name = a.glyph or "point", size = 16, color = fg }),
+      ui.label({ text = a.title, fontSize = px(14), fontFamily = FONT, color = fg, maxLines = 1, flexGrow = 1 }),
+      a.key and ui.label({ text = a.key, fontSize = px(11), fontFamily = FONT, color = fg, opacity = 0.6 }) or nil,
+    }))
+  end
   return ui.row({ width = PREVIEW_W, align = "stretch" }, {
     ui.box({ width = 1, fill = "outline/0.25" }),
-    ui.column({ flexGrow = 1, padding = 20, gap = 12, align = "center", justify = "center" }, {
-      path and ui.image({ path = path, width = 96, height = 96, fit = "contain" })
-        or ui.glyph({ name = r.glyph or "file", size = 64, color = "on_surface_variant" }),
-      ui.label({ text = r.title or "", fontSize = 20, fontFamily = FONT, fontWeight = "semibold", color = "on_surface",
-                 maxLines = 2, maxWidth = PREVIEW_W - 40, textAlign = "center" }),
-    }),
+    ui.column({ key = "actions", flexGrow = 1, paddingH = 10, paddingV = 6, gap = 2, clip = true }, kids),
   })
 end
+
+local function saveHere()
+  if Prefs.save(P) then return true end
+  noctalia.notifyError("Spotlight", "Couldn't save its settings to " .. Prefs.dir())
+  return false
+end
+
+local function openSettings(focusKey)
+  noctalia.state.set("settingsFocus", focusKey and { key = focusKey, at = noctalia.nowMs() } or nil)
+  -- detached, so it runs after this runtime is gone; the panel opens once Spotlight has given the keyboard back
+  noctalia.runAsync({ "sh", "-c", "sleep 0.25; noctalia msg panel-open yoake/spotlight:settings" })
+  close()
+end
+
+local function runAction(r, a)
+  local key = keyOf(r)
+  if a.id == "@run" then
+    actionsOn = false
+    activateRow(r, false, nil)
+  elseif a.id == "@arg" then
+    actionsOn = false
+    argRow, argFrom = r, text
+    text = ""
+    inputGen += 1
+    render()
+  elseif a.id == "@fav" then
+    Commands.toggleFavorite(P, key)
+    saveHere()
+    actList = buildActions(r)
+    render()
+  elseif a.id == "@alias" then
+    openSettings(key)
+  elseif a.id == "@reset" then
+    Ctx.usage[key] = nil
+    Prefs.saveUsage(Ctx.usage)
+    actionsOn = false
+    run()
+  elseif a.id == "@hide" then
+    P.disabled[key] = true
+    saveHere()
+    actionsOn = false
+    run()
+  else
+    local s = BY_ID[r.source]
+    if s and s.runAction then s.runAction(r, a.id) end
+    close()
+  end
+end
+
+-- ---- submaps and text ----
 
 local function setSubmap()
   if closing then return end
   local want = "spotlight"
   if faceOn then
     want = text == "" and "spotlight-face" or (Face.arrowsOurs() and "spotlight-face-show" or "spotlight-face-typing")
+  elseif argRow then
+    want = text == "" and "spotlight-nested-empty" or "spotlight-nested"
+  elseif actionsOn or output or confirm or crashed then
+    want = "spotlight-nested"
   end
   wantMap(want)
 end
 
 local openFace, closeFace
+
+local function leaveArg()
+  argRow = nil
+  text = argFrom
+  inputGen += 1
+  run()
+end
 
 local function onChange(newText)
   if closing then return end
@@ -362,6 +466,13 @@ local function onChange(newText)
     setSubmap()
     return
   end
+  if argRow or output then
+    render()
+    setSubmap()
+    return
+  end
+  actionsOn = false
+  confirm = nil
   -- "~" typed into an empty search opens Tankobon's face (backspacing down to "~" lists Continue as rows)
   if text == "~" and previous == "" and BY_ID.tankobon then
     openFace("", "")
@@ -376,6 +487,26 @@ local function onSubmit(_text)
     Face.enter(false)
     return
   end
+  if output then
+    if not output.running then
+      noctalia.copyToClipboard(output.text or "", "text/plain")
+      close()
+    end
+    return
+  end
+  if crashed then
+    close()
+    return
+  end
+  if argRow then
+    activateRow(argRow, false, text)
+    return
+  end
+  if actionsOn then
+    local r, a = flat[sel], actList[actSel]
+    if r and a then runAction(r, a) end
+    return
+  end
   activate(sel, false)
 end
 
@@ -383,15 +514,22 @@ local function faceBack()
   if faceOn then closeFace() end
 end
 
+local function searchBar(placeholder, lead)
+  -- 18 / 0 / -4 put the glyph and the text where tsukiyo's were (20 px in, text 14 px after the glyph): Noctalia's
+  -- input has its own inner padding.
+  return ui.row({ key = "bar", height = BAR_H, gap = 0, align = "center", paddingH = 18 }, {
+    lead,
+    ui.input({ key = "search:" .. inputGen, value = text, placeholder = placeholder, fontSize = px(22),
+               frameVisible = false, focus = true, flexGrow = 1, translateX = -4,
+               onChange = guarded("change", onChange), onSubmit = guarded("submit", onSubmit) }),
+  })
+end
+
 local function renderFace()
   content = {
-    ui.row({ key = "bar", height = BAR_H, gap = 0, align = "center", paddingH = 18 }, {
-      ui.row({ onClick = faceBack, align = "center" }, {
-        ui.glyph({ name = "arrow-left", size = px(22), color = "on_surface_variant" }),
-      }),
-      ui.input({ key = "search:" .. inputGen, value = text, placeholder = Face.HINT, fontSize = px(22),
-                 frameVisible = false, focus = true, flexGrow = 1, translateX = -4, onChange = onChange, onSubmit = onSubmit }),
-    }),
+    searchBar(Face.HINT, ui.row({ onClick = faceBack, align = "center" }, {
+      ui.glyph({ name = "arrow-left", size = px(22), color = "on_surface_variant" }),
+    })),
     ui.box({ height = 1, fill = "outline/0.25" }),
     Face.view(),
   }
@@ -402,17 +540,171 @@ local function renderFace()
   setSubmap()
 end
 
+-- Raycast's action bar: what the selected row is, what Enter does, Ctrl+K. A pending confirmation asks for Enter here.
+local function footer(r)
+  local left, right
+  if confirm then
+    left = "Press Enter again to " .. (r and (r.argName or r.title) or "run it")
+    right = "Esc cancels"
+  elseif actionsOn then
+    left = r and (r.argName or r.title) or ""
+    right = "Enter  run   ·   Esc  back"
+  else
+    left = r and r.id ~= "" and (r.subtitle and r.source ~= "fallback" and r.subtitle or BY_ID[r.source] and BY_ID[r.source].section)
+      or "Spotlight"
+    local primary = r and r.id ~= "" and (PRIMARY[r.source] or "Open") or nil
+    right = (primary and (primary .. "  ↵   ·   ") or "") .. "Actions  Ctrl K"
+  end
+  return ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center", gap = 10 }, {
+    ui.glyph({ name = confirm and "alert-triangle" or "search", size = 14,
+               color = confirm and "error" or "on_surface_variant" }),
+    ui.label({ text = left or "", fontSize = px(12), fontFamily = FONT, color = confirm and "error" or "on_surface_variant",
+               maxLines = 1, flexGrow = 1, maxWidth = LIST_W - 260 }),
+    ui.label({ text = right, fontSize = px(12), fontFamily = FONT, color = "on_surface_variant", opacity = 0.8,
+               maxLines = 1 }),
+  })
+end
+
+-- A fullOutput script's run (scripts.luau): its output in the card, Enter copies it, Escape goes back.
+local function renderOutput()
+  local o = output
+  local body = o.running and "Running…" or ((o.text ~= "" and o.text) or "(no output)")
+  local lead = ui.glyph({ name = "script", size = px(22), color = "on_surface_variant" })
+  content = {
+    ui.row({ key = "bar", height = BAR_H, gap = 14, align = "center", paddingH = 20 }, {
+      lead,
+      ui.label({ text = o.title, fontSize = px(20), fontFamily = FONT, color = "on_surface", maxLines = 1, flexGrow = 1 }),
+      o.failed and ui.label({ text = "exit " .. tostring(o.failed), fontSize = px(12), color = "error" }) or nil,
+    }),
+    ui.box({ height = 1, fill = "outline/0.25" }),
+    ui.scroll({ key = "output", flexGrow = 1, paddingH = 20, paddingV = 12 }, {
+      ui.label({ text = body, fontSize = 13, fontFamily = MONO, color = "on_surface", maxWidth = LIST_W + 120 - 40 }),
+    }),
+    ui.box({ height = 1, fill = "outline/0.25" }),
+    ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center" }, {
+      ui.label({ text = o.running and "" or "Copy Output  ↵   ·   Back  Esc", fontSize = px(12), fontFamily = FONT,
+                 color = "on_surface_variant", flexGrow = 1, textAlign = "end" }),
+    }),
+  }
+  local now = noctalia.nowMs()
+  retarget(cardW, LIST_W + 120, 180, "outQuart", now)
+  retarget(cardH, BAR_H + 1 + BODY_MAX_H + 1 + FOOTER_H, 180, "outQuart", now)
+  paint()
+  setSubmap()
+end
+
+local function renderCrash()
+  content = {
+    searchBar("Spotlight Search", ui.glyph({ name = "alert-triangle", size = px(22), color = "error" })),
+    ui.box({ height = 1, fill = "outline/0.25" }),
+    ui.column({ key = "crash", paddingH = 20, paddingV = 14, gap = 6 }, {
+      ui.label({ text = "Spotlight hit an error", fontSize = px(15), fontFamily = FONT, color = "error" }),
+      ui.label({ text = crashed, fontSize = 12, fontFamily = MONO, color = "on_surface_variant", maxLines = 6,
+                 maxWidth = LIST_W - 40 }),
+      ui.label({ text = "Enter or Esc closes it. Details are in Noctalia's log.", fontSize = px(12), fontFamily = FONT,
+                 color = "on_surface_variant" }),
+    }),
+  }
+  local now = noctalia.nowMs()
+  retarget(cardW, LIST_W, 180, "outQuart", now)
+  retarget(cardH, BAR_H + 1 + 130, 180, "outQuart", now)
+  paint()
+  setSubmap()
+end
+
+-- ---- what the list shows ----
+
+local function homeSections()
+  local out = {}
+  local favs, shown = {}, {}
+  for _, key in P.favorites do
+    local src, id = key:match("^([^:]+):(.*)$")
+    local s = src and BY_ID[src]
+    if s and s.lookup and not P.disabled[key] then
+      local r = s.lookup(id)
+      if r then
+        r.source, r.cmd, r.alias = src, key, P.aliases[key]
+        table.insert(favs, r)
+        shown[key] = true
+      end
+    end
+  end
+  if #favs > 0 then table.insert(out, { key = "favorites", title = "Favourites", rows = favs }) end
+  local sugg = {}
+  for _, key in Commands.suggestions(Ctx.usage, os.time(), 8, shown, P.disabled) do
+    local src, id = key:match("^([^:]+):(.*)$")
+    local s = src and BY_ID[src]
+    if s and s.lookup and #sugg < 5 then
+      local r = s.lookup(id)
+      if r then
+        r.source, r.cmd, r.alias = src, key, P.aliases[key]
+        table.insert(sugg, r)
+      end
+    end
+  end
+  if #sugg > 0 then table.insert(out, { key = "suggestions", title = "Suggestions", rows = sugg }) end
+  return out
+end
+
+-- Raycast's fallback commands: the search handed to the web, the files search or Lumen (Settings → Advanced), and
+-- quicklinks marked as fallbacks. Never the Top Hit; when nothing else matched, the first is selected.
+local function fallbackSection(term)
+  local rows = {}
+  for _, f in P.fallbacks do
+    if f == "web" then
+      local q = noctalia.string.urlEncode(term)
+      table.insert(rows, { source = "web", id = Web.engine():gsub("%%s", function() return q end),
+                           title = "Search the web for “" .. term .. "”", glyph = "world-search", noTop = true,
+                           subtitle = "Web" })
+    elseif f == "files" and BY_ID.files then
+      table.insert(rows, { source = "fallback", id = "files", title = "Search files for “" .. term .. "”",
+                           glyph = "file-search", noTop = true, subtitle = "Files" })
+    elseif f == "lumen" and BY_ID.lumen then
+      table.insert(rows, { source = "lumen", id = term, title = "Ask Lumen: “" .. term .. "”", glyph = "sparkles",
+                           noTop = true, subtitle = "Lumen" })
+    end
+  end
+  for _, q in P.quicklinks do
+    if q.fallback then
+      local r = BY_ID.quicklinks.row(q, term, nil)
+      r.source, r.noTop = "quicklinks", true
+      table.insert(rows, r)
+    end
+  end
+  if #rows == 0 then return nil end
+  return { key = "fallbacks", title = "Use “" .. term .. "” with…", rows = rows }
+end
+
 render = function()
   if closing then return end   -- answers arriving during the close don't regrow the card
+  if crashed then
+    renderCrash()
+    return
+  end
   if faceOn then
     renderFace()
     return
   end
-  local sections = Rank.merge(answers, SOURCES, parsed.source)
+  if output then
+    renderOutput()
+    return
+  end
+  local sections
+  if argRow then
+    sections = {}
+  elseif parsed.source == nil and parsed.term == "" and P.onOpen == "home" then
+    sections = homeSections()
+  else
+    sections = Rank.merge(answers, SOURCES, parsed.source)
+    if parsed.source == nil and parsed.term ~= "" then
+      local fb = fallbackSection(parsed.term)
+      if fb then table.insert(sections, fb) end
+    end
+  end
   flat = Rank.flatten(sections)
   if not picked then
-    -- start on the first row Enter may run without a second look: never a session action (noTop) that only
-    -- leads because nothing else matched. If every row is one, the first is still selected.
+    -- start on the first row Enter may run without a second look: never a session action or fallback (noTop) that
+    -- only leads because nothing else matched. If every row is one, the first is still selected.
     sel = 1
     for i, r in ipairs(flat) do
       if r.id ~= "" and not r.noTop then
@@ -425,7 +717,7 @@ render = function()
   local body = {}
   local rowsH = 2 * LIST_MARGIN
   local src = parsed.source and BY_ID[parsed.source]
-  if src and parsed.term == "" and not src.emptyLists then
+  if not argRow and src and parsed.term == "" and not src.emptyLists then
     table.insert(body, ui.row({ key = "hint", height = ROW_H, paddingH = 14, align = "center" }, {
       ui.label({ text = src.symbol .. " " .. src.hint, fontSize = px(13), fontFamily = FONT,
                  color = "on_surface_variant", opacity = 0.7 }),
@@ -446,41 +738,67 @@ render = function()
     end
   end
   local selected = flat[sel]
-  local showPreview = selected ~= nil and selected.id ~= ""
+  local real = selected ~= nil and selected.id ~= ""
+  if actionsOn and not real then actionsOn = false end
+  local showSide = real and (actionsOn or P.preview)
   local targetH = BAR_H
-  local cardList = {
-    -- 18 / 0 / -4 put the glyph and the text where tsukiyo's were (20 px in, text 14 px after the glyph): Noctalia's
-    -- input has its own inner padding.
-    ui.row({ key = "bar", height = BAR_H, gap = 0, align = "center", paddingH = 18 }, {
-      ui.glyph({ name = "search", size = px(22), color = "on_surface_variant" }),
-      ui.input({ key = "search:" .. inputGen, value = text, placeholder = "Spotlight Search", fontSize = px(22),
-                 frameVisible = false, focus = true, flexGrow = 1, translateX = -4, onChange = onChange, onSubmit = onSubmit }),
-    }),
-  }
+  local lead
+  if argRow then
+    -- the argument field: the command as a chip before it (Raycast's argument boxes)
+    lead = ui.row({ gap = 8, align = "center" }, {
+      ui.row({ paddingH = 10, height = 28, radius = 8, align = "center", gap = 6, fill = "primary/0.9" }, {
+        ui.glyph({ name = argRow.glyph or "forms", size = 14, color = "on_primary" }),
+        ui.label({ text = argRow.argName or argRow.title, fontSize = px(14), fontFamily = FONT, color = "on_primary",
+                   maxLines = 1, maxWidth = 260 }),
+      }),
+      ui.box({ width = 10 }),
+    })
+  else
+    lead = ui.glyph({ name = "search", size = px(22), color = "on_surface_variant" })
+  end
+  local cardList = { searchBar(argRow and (argRow.argHint or "Search") or "Spotlight Search", lead) }
   if #body > 0 then
-    local bodyH = math.min(math.max(rowsH, showPreview and PREVIEW_MIN_H or 0), BODY_MAX_H)
+    local bodyH = math.min(math.max(rowsH, showSide and PREVIEW_MIN_H or 0), BODY_MAX_H)
+    if actionsOn then bodyH = math.max(bodyH, math.min(BODY_MAX_H, 30 + 12 + 38 * #actList)) end
     table.insert(cardList, ui.box({ height = 1, fill = "outline/0.25" }))
     -- paddingH 4: the scroll adds 4 of its own, so rows sit 8 px in (and headers 22) as on tsukiyo; LIST_MARGIN is
     -- its own top and bottom padding
     local list = ui.scroll({ key = "results", paddingH = 4, paddingV = 0, gap = 0, flexGrow = 1,
                              revealKey = #flat > 0 and ("row:" .. sel) or "" }, body)
-    table.insert(cardList, ui.row({ key = "body", height = bodyH, align = "stretch" },
-                                  showPreview and { list, preview(selected) } or { list }))
-    targetH += 1 + bodyH
+    local side = showSide and (actionsOn and actionPanel() or preview(selected)) or nil
+    table.insert(cardList, ui.row({ key = "body", height = bodyH, align = "stretch" }, side and { list, side } or { list }))
+    table.insert(cardList, ui.box({ height = 1, fill = "outline/0.25" }))
+    table.insert(cardList, footer(selected))
+    targetH += 1 + bodyH + 1 + FOOTER_H
+  elseif argRow then
+    table.insert(cardList, ui.box({ height = 1, fill = "outline/0.25" }))
+    table.insert(cardList, ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center" }, {
+      ui.label({ text = (PRIMARY[argRow.source] or "Run") .. "  ↵   ·   Back  Esc", fontSize = px(12),
+                 fontFamily = FONT, color = "on_surface_variant", flexGrow = 1, textAlign = "end" }),
+    }))
+    targetH += 1 + FOOTER_H
   end
   content = cardList
   local now = noctalia.nowMs()
-  retarget(cardW, showPreview and LIST_W + PREVIEW_W or LIST_W, 180, "outQuart", now)
+  retarget(cardW, showSide and LIST_W + PREVIEW_W or LIST_W, 180, "outQuart", now)
   retarget(cardH, targetH, 180, "outQuart", now)
   paint()
+  setSubmap()
 end
 
 -- Draws the card at the tweens' current values: only the outer frame changes from frame to frame. The layer covers the
--- monitor (over the bar), so it draws the dim itself, under the bar's edge and around the card (card.luau).
+-- monitor (over the bar), so it draws the dim itself, around the card (card.luau).
 paint = function()
   local now = noctalia.nowMs()
-  layer.render(Card.frame({ open = openP, w = cardW, h = cardH, screenW = SCREEN_W, fill = Card.GLASS, dim = true,
-                            content = content, onClose = close }, now))
+  local o = { open = openP, w = cardW, h = cardH, screenW = SCREEN_W, screenH = SCREEN.h, dim = P.dim,
+              content = content, onClose = guarded("outside", close) }
+  if FLOATING then
+    o.fill = Card.SOLID
+    layer.render(Card.floating(o, now))
+  else
+    o.fill = Card.GLASS
+    layer.render(Card.frame(o, now))
+  end
   if closing and not moving(openP, now) then
     hideAll()
     return
@@ -492,8 +810,9 @@ paint = function()
   end
 end
 
+local frameTick = guarded("frame", function() paint() end)
 function onFrameTick(_deltaMs)
-  paint()
+  frameTick()
 end
 
 run = function()
@@ -503,6 +822,8 @@ run = function()
   answers = {}
   sel = 1
   picked = false
+  actionsOn = false
+  confirm = nil
   parsed = Rank.parse(text, SYMBOLS)
   local targets = {}
   if parsed.source then
@@ -510,17 +831,26 @@ run = function()
     if parsed.term ~= "" or s.emptyLists then targets = { s } end
   elseif parsed.term ~= "" then
     for _, s in SOURCES do
-      if s.global then table.insert(targets, s) end
+      if s.global and P.root[s.id] ~= false then table.insert(targets, s) end
     end
   end
-  for _, s in targets do
+  local now = os.time()
+  -- Answers that come while the loop below runs are drawn once, at its end, not once per source.
+  local inLoop = false
+  local function show()
+    if not inLoop then render() end
+  end
+  local function ask(s)
     local function done(rows)
       if mine ~= seq then return end
       rows = rows or {}
       for _, r in rows do r.source = s.id end
+      rows = Commands.adjust(rows, parsed.term, P, Ctx.usage, now)
+      -- with a term, best first (an alias or frecency can move a row up); a bare prefix keeps the source's order
+      if parsed.term ~= "" then rows = Rank.sortStable(rows) end
       answers[s.id] = rows
       touched = os.clock()
-      render()
+      show()
     end
     -- pcall only covers the part of query that runs right now. A source wraps its runAsync callbacks in guard(fn):
     -- an error in one becomes this source's "couldn't answer" row (if the search is still the current one).
@@ -529,34 +859,113 @@ run = function()
         local ok, e = pcall(fn, ...)
         if not ok and mine == seq then
           answers[s.id] = { failRow(s, e) }
-          render()
+          show()
         end
       end
     end
-    local ok, err = pcall(s.query, parsed.term, done, parsed.source ~= nil, guard)
+    local ok, err = pcall(s.query, parsed.term, guard(done), parsed.source ~= nil, guard)
     if not ok then answers[s.id] = { failRow(s, err) } end
   end
-  render()
+  -- Noctalia gives each callback 25 ms of CPU and stops a script that goes over. A cold first search (indexes still
+  -- being built) can cost more than that across all sources, so after ~8 ms the rest go on in a callback of their
+  -- own; a warm search never gets there.
+  local function from(i)
+    if mine ~= seq then return end
+    local start = os.clock()
+    inLoop = true
+    while i <= #targets do
+      ask(targets[i])
+      i += 1
+      if i <= #targets and noctalia.ext and os.clock() - start > 0.008 then
+        local nexti = i
+        after(0, guarded("search", function() from(nexti) end))
+        break
+      end
+    end
+    inLoop = false
+    render()
+  end
+  from(1)
 end
 
-activate = function(index, alt)
-  if closing then return end
-  local r = flat[index]
-  if r == nil or r.id == "" then return end
-  local s = BY_ID[r.source]
-  if s == nil then return end
-  local ok, err = pcall(s.activate, r, alt)
-  if not ok then
-    answers[s.id] = { failRow(s, err) }
+-- A fullOutput script: run it here and show what it prints. ANSI colour codes are taken out.
+local function runOutput(o)
+  output = { title = o.title, text = "", running = true }
+  text = ""
+  inputGen += 1
+  render()
+  noctalia.runAsync(o.argv, guarded("script", function(result)
+    if output == nil or closing then return end
+    local out = (result.stdout or "") .. ((result.stderr or "") ~= "" and ("\n" .. result.stderr) or "")
+    out = out:gsub("\27%[[%d;]*[A-Za-z]", ""):gsub("%s+$", "")
+    output.text = out
+    output.running = false
+    output.failed = (result.exitCode ~= nil and result.exitCode ~= 0) and result.exitCode or nil
+    render()
+  end), 30000)
+end
+
+-- Runs a row: asks for the second Enter first when it's dangerous, for its argument when one is required and not
+-- given, then counts the run (frecency) and closes, unless the source wants Spotlight to stay (Tankobon's face, a
+-- script's output).
+activateRow = function(r, alt, args)
+  if closing or r == nil or r.id == "" then return end
+  local key = keyOf(r)
+  if not alt and P.confirmDanger and (r.danger or r.confirm) then
+    local now = noctalia.nowMs()
+    if not (confirm and confirm.key == key and now - confirm.at < CONFIRM_SECS * 1000) then
+      confirm = { key = key, at = now }
+      render()
+      return
+    end
+  end
+  confirm = nil
+  if r.script and args == nil and r.args == nil and Scripts.missing(r.script, nil) then
+    argRow, argFrom = r, text
+    text = ""
+    inputGen += 1
     render()
     return
   end
+  if r.source == "fallback" then   -- "Search files for …": the files search, typed
+    text = "/" .. parsed.term
+    inputGen += 1
+    run()
+    return
+  end
+  local s = BY_ID[r.source]
+  if s == nil then return end
+  local ok, res = pcall(s.activate, r, alt, args)
+  if not ok then
+    answers[s.id] = { failRow(s, res) }
+    argRow = nil
+    render()
+    return
+  end
+  if lookupable(r) then
+    Commands.record(Ctx.usage, key, args ~= nil and argFrom or parsed.term, os.time())
+    pcall(Prefs.saveUsage, Ctx.usage)
+  end
   -- a source may answer { face = arg }: Tankobon's face on that show (Ctrl+Enter on a show) instead of closing
-  if type(err) == "table" and err.face ~= nil then
-    openFace(err.face, text)
+  if type(res) == "table" and res.face ~= nil then
+    openFace(res.face, text)
+    return
+  end
+  if type(res) == "table" and res.output ~= nil then
+    argRow = nil
+    runOutput(res.output)
     return
   end
   close()
+end
+
+activate = function(index, alt)
+  if actionsOn then
+    local a = actList[actSel]
+    if a and flat[sel] then runAction(flat[sel], a) end
+    return
+  end
+  activateRow(flat[index], alt, nil)
 end
 
 local OPEN = noctalia.pluginDir() .. "/../tankobon/open.sh"
@@ -603,12 +1012,37 @@ closeFace = function()
   run()
 end
 
--- Keys come from Hyprland's "spotlight" submap (desk/binds.lua): a layer gets none of its own. "text" sets the
--- search as if it was typed (for scripted checks: `noctalia msg plugin yoake/spotlight:search all text kit`).
-function onIpc(event, payload)
+-- Escape inside a nested state: one step back out.
+local function back()
+  if crashed then
+    close()
+  elseif confirm then
+    confirm = nil
+    render()
+  elseif actionsOn then
+    actionsOn = false
+    render()
+  elseif output then
+    output = nil
+    run()
+  elseif argRow then
+    leaveArg()
+  else
+    close()
+  end
+end
+
+-- Keys come from Hyprland's spotlight submaps (desk/binds.lua): a layer gets none of its own. "text" sets the search
+-- as if it was typed (for scripted checks: `noctalia msg plugin yoake/spotlight:search all text kit`).
+local ipc = guarded("ipc", function(event, payload)
   if closing then return end
   if event == "close" then          -- Super, Super+Space: close from anywhere, the face included
     close()
+    return
+  end
+  if event == "settings" then       -- Ctrl+,
+    local r = flat[sel]
+    openSettings(r and r.id ~= "" and lookupable(r) and keyOf(r) or nil)
     return
   end
   if event == "faceWith" then       -- open the face on a show: `… faceWith anime:-42` (or manga:7)
@@ -633,24 +1067,59 @@ function onIpc(event, payload)
     setSubmap()
     return
   end
-  if event == "down" or event == "up" then
-    if #flat == 0 then return end
-    sel = Rank.step(sel, #flat, event == "down" and 1 or -1)
-    picked = true
+  if event == "escape" or event == "backspace" then
+    if event == "backspace" and not argRow then return end
+    back()
+  elseif event == "down" or event == "up" then
+    local dir = event == "down" and 1 or -1
+    if actionsOn then
+      actSel = Rank.step(actSel, #actList, dir)
+    else
+      if #flat == 0 then return end
+      sel = Rank.step(sel, #flat, dir)
+      picked = true
+      confirm = nil
+    end
     touched = os.clock()
     render()
   elseif event == "alt" then
-    activate(sel, true)
-  elseif event == "escape" then
-    close()
+    if argRow then
+      activateRow(argRow, true, text)
+    else
+      activate(sel, true)
+    end
+  elseif event == "actions" then   -- Ctrl+K
+    local r = flat[sel]
+    if actionsOn or output or argRow then
+      actionsOn = false
+    elseif r and r.id ~= "" then
+      actList = buildActions(r)
+      actSel = 1
+      actionsOn = true
+    end
+    render()
+  elseif event == "tab" then
+    local r = flat[sel]
+    if not argRow and r and r.takesArgs then
+      argRow, argFrom = r, text
+      text = ""
+      inputGen += 1
+      actionsOn = false
+      render()
+    end
   elseif event == "text" then
     inputGen += 1
     onChange(payload ~= nil and tostring(payload) or "")
   end
+end)
+
+function onIpc(event, payload)
+  ipc(event, payload)
 end
 
--- Every show starts a new runtime, so this runs on each open: an empty search, the sources told, just the bar,
--- unfolding out of the top bar.
+-- Every show starts a new runtime, so this runs on each open: the sources told, just the bar (or the home view),
+-- unfolding out of the top bar or into the floating card. The search the last close left, if Settings → Keep last
+-- search says to; a request from svc.luau (a hotkey for a command with an argument) goes straight to its field.
 -- The keyboard first: Noctalia doesn't give a shown layer the manifest's keyboard = "exclusive", so without this the
 -- search field shows a caret but every key goes to the focused window.
 pcall(noctalia.layer.configure, "search", { keyboard = "exclusive" })
@@ -660,5 +1129,48 @@ for _, s in SOURCES do
     if not ok then answers[s.id] = { failRow(s, err) } end
   end
 end
+if P.onOpen == "home" and P.favorites[1] then
+  Apps.whenLoaded(function()
+    if not closing and text == "" and not argRow then render() end
+  end)
+end
 retarget(openP, 1, 200, "outCubic", noctalia.nowMs())
-render()
+local start = guarded("open", function()
+  local last = noctalia.state.get("lastSearch")
+  local keep = P.keepSearch
+  if type(last) == "table" and type(last.text) == "string" and keep ~= 0
+     and (keep < 0 or noctalia.nowMs() - (last.at or 0) < keep * 1000) then
+    text = last.text
+  end
+  if type(req.text) == "string" then text = req.text end
+  inputGen += 1
+  run()
+  -- a hotkey (svc.luau) for a command that takes an argument (arg: straight into its field) or shows its output
+  -- (run: run here), once its source knows it
+  local want = type(req.arg) == "string" and req.arg or (type(req.run) == "string" and req.run or nil)
+  if want then
+    local src, id = want:match("^([^:]+):(.*)$")
+    local s = src and BY_ID[src]
+    local tries = 0
+    local function enter()
+      tries += 1
+      local r = s and s.lookup and s.lookup(id)
+      if closing then return end
+      if not r then
+        if tries < 10 then after(0.2, guarded("arg", enter)) end
+        return
+      end
+      r.source, r.cmd = src, want
+      if req.arg then
+        argRow, argFrom = r, ""
+        text = ""
+        inputGen += 1
+        render()
+      else
+        activateRow(r, false, nil)
+      end
+    end
+    enter()
+  end
+end)
+start()

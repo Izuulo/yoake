@@ -13,46 +13,8 @@ local files    = "luciole"
 local SIDE     = ws.side
 
 -- ## Shell (Noctalia)
--- Spotlight over a fullscreen window (KDE's Super): the bar and Spotlight are on the top layer, which a fullscreen window
--- hides. The window is left as it is (resizing it made a YouTube video in Brave flash black): instead the bar and its
--- glass are lifted over it. Hyprland decides on each map and each layer change whether a top layer may draw over a
--- fullscreen window (layers:allow_new_top_layers_over_existing_fullscreen), so a trip to the overlay layer and back
--- lifts them with that on; Spotlight is shown afresh each time, so it's over the window anyway. Once Spotlight leaves
--- its submap the same trip with it off puts the bar back under the window (the bar is still showing until then, so the
--- overlay step can't flash it).
-local FS_FULLSCREEN = 2   -- Hyprland's internal mode for a real fullscreen (1 is maximised)
-local function over_fullscreen(on)
-    hl.config({ layers = { allow_new_top_layers_over_existing_fullscreen = on } })
-end
-local function relayer(mon)   -- the bar (yoake's is "default") and its glass (desk/rules.lua) through overlay and back
-    return "noctalia msg bar-layer-set overlay default " .. mon .. "; noctalia msg bar-layer-set top default " .. mon
-        .. "; noctalia msg plugin yoake/glass:svc all relayer"
-end
-local lifted = nil   -- { mon, seen }: the monitor whose bar Spotlight lifted over a fullscreen window
-local function spotlight()
-    if lifted and not lifted.seen then lifted = nil end   -- the last open never reached Spotlight (Noctalia down)
-    over_fullscreen(true)
-    local open = "noctalia msg plugin yoake/spotlight:svc all open"
-    local w = hl.get_active_window()
-    if not lifted and w and w.fullscreen == FS_FULLSCREEN and w.monitor then
-        lifted = { mon = w.monitor.name, seen = false }
-        open = relayer(lifted.mon) .. "; " .. open
-    end
-    hl.dispatch(exec(open))
-end
-hl.on("keybinds.submap", function(name)
-    if not lifted then return end
-    if name:match("^spotlight") then lifted.seen = true return end
-    if not lifted.seen then return end   -- Spotlight never got as far as its submap: nothing to put back yet
-    local mon = lifted.mon
-    lifted = nil
-    -- off until Noctalia has made the layer changes, then on again for the next Spotlight
-    over_fullscreen(false)
-    hl.dispatch(exec(relayer(mon) .. "; sleep 0.3; hyprctl eval "
-        .. "'hl.config({ layers = { allow_new_top_layers_over_existing_fullscreen = true } })'"))
-end)
-bind("SUPER + SUPER_L", spotlight, { release = true })   -- tap Super: Spotlight
-bind("SUPER + Space", spotlight)   -- Spotlight (search apps, windows, actions, …)
+-- Spotlight (Super tap, Super+Space), its submaps, window commands and Settings hotkeys: desk/spotlight.lua
+require("desk.spotlight")
 bind("SUPER + Period", nmsg("panel-toggle launcher /emo"))   -- emoji picker
 bind("SUPER + Slash", nmsg("panel-toggle launcher /keys"))   -- this list of keys (type to filter)
 bind("SUPER + V", nmsg("panel-toggle clipboard"))   -- clipboard history
@@ -70,50 +32,6 @@ local restart_shell = exec("hyprctl dispatch 'hl.dsp.submap(\"reset\")'; pkill -
 bind("CTRL + SUPER + ALT + R", restart_shell, { release = true })   -- restart the shell
 bind("CTRL + SHIFT + ALT + Delete", hl.dsp.exit())   -- leave Hyprland right away (if the shell is gone)
 bind("SUPER + CTRL + ALT + T", exec("kigae switch tsukiyo"))   -- back to the tsukiyo desktop (kigae)
--- Spotlight (yoake/spotlight, open: `noctalia msg plugin yoake/spotlight:svc all open`) enters this submap while it's
--- open: its layer gets no keys of its own, so these send them. Every close also leaves the submap here, so the keyboard
--- is never stuck in it if Noctalia is down.
-local spot = function(ev) return "noctalia msg plugin yoake/spotlight:search all " .. ev end
--- "close" closes from anywhere (the face included); the reset is the backstop should Noctalia not answer
-local spot_close = exec(spot("close") .. "; hyprctl dispatch 'hl.dsp.submap(\"reset\")'")
--- Every Spotlight submap: the close keys (they leave the submap by themselves), ↑ ↓, Ctrl+Enter, the shell restart;
--- then its own keys.
-local function spot_submap(name, own)
-  hl.define_submap(name, function()
-    hl.bind("SUPER + SUPER_L", spot_close, { release = true })   -- tap Super again: close
-    hl.bind("SUPER + Space", spot_close)   -- Super+Space again: close
-    hl.bind("Up", exec(spot("up")), rep)   -- previous row
-    hl.bind("Down", exec(spot("down")), rep)   -- next row
-    hl.bind("CTRL + Return", exec(spot("alt")))   -- the selected row's other action
-    hl.bind("CTRL + SUPER + ALT + R", restart_shell, { release = true })   -- restart the shell (also from in here)
-    own()
-  end)
-end
-spot_submap("spotlight", function()
-  hl.bind("Escape", spot_close)   -- close
-end)
--- Tankobon's face (`~` in Spotlight): the layer moves between these as it changes. Escape goes back (out of the show,
--- a folder, then the face) without leaving the submap: the layer does that once it's back in the search (the close
--- keys above still always leave it).
-local function face_keys(arrows, backspace)
-  return function()
-    hl.bind("Escape", exec(spot("escape")))   -- back
-    hl.bind("Tab", exec(spot("tab")))   -- the list <-> the show
-    hl.bind("SHIFT + Tab", exec(spot("tab")))
-    for i = 1, 5 do hl.bind("CTRL + " .. i, exec(spot("tab" .. i))) end   -- Continue, Anime, Manga, Folders, Calendar
-    hl.bind("CTRL + O", exec(spot("folder")))   -- the show's folder
-    hl.bind("CTRL + G", exec(spot("get")))   -- Get… (Tankobon's Get sheet)
-    hl.bind("CTRL + M", exec(spot("mal")))   -- MyAnimeList
-    if arrows then
-      hl.bind("Left", exec(spot("left")), rep)   -- the tabs, or seasons and chapters on the show
-      hl.bind("Right", exec(spot("right")), rep)
-    end
-    if backspace then hl.bind("BackSpace", exec(spot("backspace"))) end   -- on an empty bar: back
-  end
-end
-spot_submap("spotlight-face", face_keys(true, true))   -- nothing typed
-spot_submap("spotlight-face-typing", face_keys(false, false))   -- typing, keys in the list: ←/→ and Backspace edit the text
-spot_submap("spotlight-face-show", face_keys(true, false))   -- typing, keys on the show
 
 -- ## Apps
 bind("SUPER + T", exec(terminal))   -- terminal (kitty)
