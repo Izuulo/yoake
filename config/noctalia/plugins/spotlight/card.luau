@@ -105,7 +105,9 @@ function M.glass() return M.neutralFill("surface", M.GLASS_ALPHA) end
 
 -- Floating, the card is more opaque: it sits over anything (a game, a video), with no bar beside it to match. A step
 -- up from the surface, or it would vanish into the dim (the same surface at nearly the same opacity).
-function M.solid() return M.neutralFill("surface_container", 0.9) end
+-- Settings → Appearance → Card opacity sets it (M.configure).
+M.SOLID = 0.9
+function M.solid() return M.neutralFill("surface_container", M.SOLID) end
 
 -- The dim around the card is glass like a kitty window's (btop's): a palette grey, made neutral (Geom.neutral), over the
 -- screen blurred (desk/rules.lua). Lighter and clearer than kitty's (owner, 2026-12-17): surface_container_high, a
@@ -130,6 +132,7 @@ M.line = Geom.LINE   -- its width, px; 0: no outline (Settings → Appearance �
 -- Settings → Appearance: the fade's opacity and the outline. layer.luau calls this before it paints.
 function M.configure(p)
   M.DIM = math.max(0, math.min(1, (tonumber(p.fadeOpacity) or 35) / 100))
+  M.SOLID = math.max(0, math.min(1, (tonumber(p.cardOpacity) or 90) / 100))
   M.line = p.border == false and 0 or math.max(1, math.floor(tonumber(p.borderWidth) or Geom.LINE))
 end
 
