@@ -747,6 +747,7 @@ void Application::initStyleThemeAndWayland() {
 
   scripting::ext::setFileWatcher(&m_fileWatcher); // yoake: noctalia.ext.watchFile
   scripting::ext::setWindowSource(scripting::ext::compositorWindowSource(m_compositorPlatform)); // yoake: ext.windows
+  scripting::ext::setBarGeometrySource([this] { return m_bar.extGeometry(); }); // yoake: ext.barGeometry
   m_scriptApi.setIdleWatchHook([this](
                                    std::uint64_t hostId, int watchId, std::uint32_t timeoutMs, bool ignoreInhibitors,
                                    scripting::ScriptApiContext::IdleWatchDelivery delivery

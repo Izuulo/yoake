@@ -51,6 +51,9 @@ namespace noctalia::theme {
 }
 namespace scripting {
   class ScriptApiContext;
+  namespace ext {
+    struct BarGeometry; // yoake
+  }
 }
 struct PointerEvent;
 struct wl_surface;
@@ -235,4 +238,11 @@ private:
   bool m_overlayDisplaySuppressed = false;
   bool m_wasVisibleBeforeOverlaySuppress = false;
   bool m_smartAutoHideReevalQueued = false;
+
+  // yoake: noctalia.ext.barGeometry / ext.watchBar (bar_ext_geometry.cpp)
+public:
+  std::vector<scripting::ext::BarGeometry> extGeometry() const;
+
+private:
+  void extNoteGeometry() const;
 };
