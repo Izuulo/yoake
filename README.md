@@ -55,33 +55,62 @@ screen, window switcher, screenshots and session menu. Nothing from Caelestia or
 
 ### Spotlight as the launcher
 <kbd>Super</kbd> or <kbd>Super</kbd>+<kbd>Space</kbd> opens tsukiyo's Spotlight look, rebuilt as a Noctalia plugin
-([`config/noctalia/plugins/spotlight`](config/noctalia/plugins/spotlight)): just a search bar that unfolds out of the
-top bar's bottom edge (like Noctalia's own attached panels, in the bar's glass) and grows into results as you type (Top Hit, then apps, windows and actions). <kbd>↑</kbd> <kbd>↓</kbd> pick,
-<kbd>Enter</kbd> runs, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs a row's other action (on a Tankobon show: its face),
-<kbd>Esc</kbd> or a click outside closes.
-Over a fullscreen window (a video, a game) Super works too, like KDE's: the bar and Spotlight come up over it, and the
-window stays fullscreen and untouched underneath, so a video doesn't flash or resize.
+([`config/noctalia/plugins/spotlight`](config/noctalia/plugins/spotlight)) and grown into a port of what
+[Raycast](https://www.raycast.com) does: a search bar that unfolds out of the top bar's bottom edge (like Noctalia's
+own attached panels, in the bar's glass), or floats in the upper part of the screen, and grows into results as you
+type: Top Hit, then quicklinks, apps, windows, actions, script commands, snippets, and "Use … with" fallbacks
+(search the web, search files, ask Lumen), with a preview of the selected row and a footer naming what
+<kbd>Enter</kbd> and <kbd>Ctrl</kbd>+<kbd>K</kbd> do. A sum or a conversion (`5 ft to cm`) answers inline.
+
+| Key | Does |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> (or <kbd>Ctrl</kbd>+<kbd>P</kbd> <kbd>N</kbd>) | pick a row |
+| <kbd>Enter</kbd> | run it (Restart, Shut Down, Log Out and scripts that ask: press it twice) |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | its other action (copy a quicklink, reveal a file, a Tankobon show's face) |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> | all its actions: favourite it, set its alias or hotkey, hide it, reset its ranking, copy, reveal, close a window… |
+| <kbd>Tab</kbd> | type an argument for a quicklink or script (the bar becomes its field; <kbd>Backspace</kbd> on it empty goes back) |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Spotlight Settings |
+| <kbd>Esc</kbd> | one step back (actions, argument, output), else close; a click outside closes |
+
+It learns: what you open most, and the letters you open it with, rank first next time (frecency, as Raycast). An
+alias typed exactly is the Top Hit (`ff` → Firefox). Over a fullscreen window (a game, a video) it comes up on the
+overlay layer, which Hyprland draws and focuses over the window, floating rather than hanging from the bar, and the
+window stays fullscreen and untouched underneath.
+
 Start with a symbol to search one thing:
 
 | Type | Searches |
 |---|---|
 | `=` | calculator (qalc: sums, units, currencies); Enter copies |
 | `@` | open windows; Enter focuses |
-| `>` | actions: lock, sleep, log out, restart, wallpaper, screenshot, … |
+| `>` | actions: lock, sleep, log out, restart, wallpaper, screenshot, clipboard, emoji, Spotlight Settings, and window commands (left / right half, center, almost maximize, fullscreen, float, pin, close) |
 | `/` | files in `~` (tsukiyo's plocate index) |
-| `!` | the web (Brave Search unless you change the engine), or opens a URL |
+| `!` | the web (the engine in Spotlight Settings), or opens a URL |
 | `~` | [Tankobon](https://github.com/Izuulo/tankobon): `~` alone grows the card into yomichi's Tankobon face (Continue · Anime · Manga · Folders · Calendar, the show with its seasons and episodes or volumes; type to search or filter: `tv`, `completed`, `airing`, …); `~frieren`, `~mal …`, `~> …` search as rows; a plain search also lists up to 3 library matches (never the Top Hit) |
 | `?` | asks Lumen |
-| `,` | your shortcuts, all of them |
+| `,` | your quicklinks, all of them |
+| `;` | your snippets |
+| `$` | script commands |
 
-**Shortcuts** are your own words for websites and commands, set in Settings → Plugins → Spotlight (gear icon):
-`gh` → `https://github.com/search?q=%s` makes `gh noctalia` search GitHub (the Top Hit) and `gh` alone open
-github.com; `dots` → `kitty --directory ~/yoake` runs it. `%s` is what you type after the shortcut, URL-encoded for a
-website and shell-quoted for a command. The same page sets the web search engine. Noctalia keeps them in its
-`settings.toml`, so they're yours, not this repo's.
+**Spotlight Settings** (<kbd>Ctrl</kbd>+<kbd>,</kbd> in Spotlight, or `> Spotlight Settings`) is its own window, laid
+out like Raycast's: **General** (attached to the bar, floating, or Auto: floating over a fullscreen window; width;
+preview; dim; what an empty open shows, just the bar or your favourites and suggestions; how long it keeps your last
+search; the web engine), **Commands** (every app, action, quicklink, snippet and script in one table: give any of them
+an alias or a global hotkey, star it, hide it), **Quicklinks** (a link or command with `{query}` where the search
+goes: `gh noctalia`, or <kbd>Tab</kbd> on it), **Snippets** (text with `{clipboard}`, `{date}`, … pasted into the
+window you were in), and **Advanced** (which kinds of results answer a plain search, the fallbacks, ranking, script
+folders, reset). Everything is saved as you change it, in `~/.local/state/noctalia/plugins/data/yoake/spotlight/`
+(`prefs.json`, `usage.json`, and `hotkeys.lua`, which [`desk/spotlight.lua`](config/hypr/desk/spotlight.lua) binds).
+The old "Website shortcuts" and "Command shortcuts" settings were imported as quicklinks the first time.
+
+**Script commands** use Raycast's format, so scripts from
+[raycast/script-commands](https://github.com/raycast/script-commands) work as they are (if they don't need macOS):
+see [`config/noctalia/spotlight-scripts`](config/noctalia/spotlight-scripts) for yoake's (local IP, weather, disk
+usage, kill a process).
 
 Noctalia's own launcher is still there for emoji (<kbd>Super</kbd>+<kbd>.</kbd>) and the desktop's keys
-(<kbd>Super</kbd>+<kbd>/</kbd>). Design: [`docs/specs/2026-12-13-spotlight-launcher-design.md`](docs/specs/2026-12-13-spotlight-launcher-design.md).
+(<kbd>Super</kbd>+<kbd>/</kbd>). Design: [`docs/specs/2026-12-13-spotlight-launcher-design.md`](docs/specs/2026-12-13-spotlight-launcher-design.md),
+and the Raycast port: [`docs/specs/2026-12-17-spotlight-raycast-design.md`](docs/specs/2026-12-17-spotlight-raycast-design.md).
 
 ### Every wallpaper in one picker
 Noctalia's picker (<kbd>Alt</kbd>+<kbd>X</kbd>) shows my pictures, video wallpapers and Steam Workshop subscriptions.
