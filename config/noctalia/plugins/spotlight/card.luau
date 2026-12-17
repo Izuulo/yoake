@@ -110,16 +110,20 @@ end
 -- so Spotlight reads as the focused window. Inside the glass, along its sides, round its corners and up its flares.
 M.LINE_COLOR = "#c6c6c6"
 
--- A ring corner (Geom.ring): `inside` out to the inner circle, the line, `outside` beyond. Two circles laid side by side
--- in a row, each moved back onto the corner; the inner one, later, draws over the outer.
+-- A ring corner (Geom.ring): `inside` out to the line, the line, `outside` beyond. Two circles laid side by side in a
+-- row, each moved back onto the corner: a clear one painting only `outside` (its border), and in its hole one whose
+-- border is the line and whose fill is `inside`. Nothing overlaps, so no see-through colour is drawn twice.
 local function ring(s, g, inside, outside, swallow)
+  local i = g.inner
   local kids = {
-    ui.column({ width = g.size, height = g.size, radius = g.radius, fill = M.LINE_COLOR, border = outside,
+    ui.column({ width = g.size, height = g.size, radius = g.radius, fill = "#00000000", border = outside,
                 borderWidth = g.border, translateX = g.x, translateY = g.y }, {}),
   }
-  if g.inner.size > 0 then
-    table.insert(kids, ui.column({ width = g.inner.size, height = g.inner.size, radius = g.inner.size / 2,
-                                   fill = inside, translateX = g.inner.x - g.size, translateY = g.inner.y }, {}))
+  if i.size > 0 then
+    table.insert(kids, ui.column({ width = i.size, height = i.size, radius = i.radius,
+                                   fill = i.border < i.radius and inside or M.LINE_COLOR, border = M.LINE_COLOR,
+                                   borderWidth = math.min(i.border, i.radius), translateX = i.x - g.size,
+                                   translateY = i.y }, {}))
   end
   return ui.column({ width = s, height = s, clip = true, onClick = swallow }, {
     ui.row({ height = g.size, align = "start" }, kids),

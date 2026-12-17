@@ -76,13 +76,14 @@ function M.bottomCorner(r, side)
 end
 
 -- A corner with a line along its curve: a square s x s, around (cx, cy) the colour `inside` out to radius a, the line
--- from a to b, the colour `outside` beyond b. As M.cut (a circle 4s across whose border paints everything past b, its
--- fill the line), with a second circle of radius a, the inside, on top of it. Returns the outer circle as M.cut does and
--- `inner`, the second circle's size and its top-left offset from the square's.
+-- from a to b, the colour `outside` beyond b. Two circles that never overlap (the colours are see-through, so one
+-- over another shows as a lighter patch): a clear one 4s across whose border paints everything past b, as M.cut, and
+-- `inner`, radius b, its border the line (a to b) and its fill the inside. Returns the outer circle as M.cut does and
+-- `inner`'s size, radius, border width and top-left offset from the square's.
 function M.ring(s, cx, cy, a, b)
   return {
     size = 4 * s, radius = 2 * s, border = 2 * s - b, x = cx - 2 * s, y = cy - 2 * s,
-    inner = { size = 2 * a, x = cx - a, y = cy - a },
+    inner = { size = 2 * b, radius = b, border = b - a, x = cx - b, y = cy - b },
   }
 end
 

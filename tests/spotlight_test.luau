@@ -411,14 +411,18 @@ do
     local g = Geom.flareRing(r, side, L)
     local cx, cy = g.x + g.size / 2, g.y + g.size / 2
     local ix, iy = g.inner.x + g.inner.size / 2, g.inner.y + g.inner.size / 2
+    check(side .. " flare ring's circles meet, never overlap", g.inner.radius == g.radius - g.border)
     check(side .. " flare ring centred like the flare", cy == r and cx == (side == "left" and 0 or r) and ix == cx and iy == cy)
-    check(side .. " flare ring: dim to r, the line just past it", g.inner.size / 2 == r and g.radius - g.border == r + L)
+    check(side .. " flare ring: dim to r, the line just past it",
+          g.inner.radius - g.inner.border == r and g.inner.radius == r + L)
     local fx = side == "left" and r or 0
     check(side .. " flare ring covers the square", math.sqrt((fx - cx) ^ 2 + (0 - cy) ^ 2) < g.radius)
     local c = Geom.cornerRing(r, side == "left" and r or 0, 0, L)
-    check(side .. " corner ring: glass to r - line, the line to r", c.inner.size / 2 == r - L and c.radius - c.border == r)
+    check(side .. " corner ring: glass to r - line, the line to r",
+          c.inner.radius - c.inner.border == r - L and c.inner.radius == r and c.radius - c.border == r)
   end
-  check("a corner smaller than the line has no glass circle", Geom.cornerRing(1, 1, 0, L).inner.size == 0)
+  local tiny = Geom.cornerRing(1, 1, 0, L)
+  check("a corner smaller than the line is all line", tiny.inner.radius - tiny.inner.border == 0)
 end
 
 if failures > 0 then error(failures .. " check(s) failed") end
