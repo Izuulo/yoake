@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# The checks in shell/YOAKE.md that need no eyes: run after tools/shell-build and a shell restart (an upstream update,
+# a new tweak). Talks to the running shell over `noctalia msg` and never opens a panel, so it's safe while typing.
+# What's left to check by hand (badges, the trash card, the plugins' looks) is printed at the end.
+#
+#   tools/shell-check           the live checks
+#   tools/shell-check --unit    also Noctalia's unit tests, yoake's plugin_ext among them (tools/shell-build --test)
+set -uo pipefail
+R=$(cd "$(dirname "$0")/.." && pwd)
+fails=0 warns=0
+pass() { echo "ok    $*"; }
+fail() { echo "FAIL  $*"; fails=$((fails + 1)); }
+warn() { echo "warn  $*"; warns=$((warns + 1)); }
+skip() { echo "skip  $*"; }
+
+# The build: installed from this checkout's shell/, and the running shell is that build
+if out=$("$R/tools/shell-build" --status 2>&1); then pass "build: $out"; else fail "build: ${out//$'\n'/; }"; fi
+
+want="v$(cat "$R/shell/VERSION")"
+ver=$("$R/config/noctalia/bin/noctalia" --version 2>&1)
+[[ $ver == *"$want"* ]] && pass "version: $ver" || fail "version: $ver, shell/VERSION says $want"
+
+pid=$(pgrep -xo noctalia)
+if [ -z "$pid" ] || ! noctalia msg status >/dev/null 2>&1; then
+    fail "the shell isn't running or doesn't answer noctalia msg: the remaining checks need it"
+    echo "$fails failed"; exit 1
+fi
+pass "the shell (pid $pid) answers noctalia msg"
+
+# The environment yoake's launcher (config/noctalia/bin/noctalia) gives the shell: the picker's trash and info hooks
+env_of() { tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n "s/^$1=//p"; }
+for v in NOCTALIA_WALLPAPER_TRASH_COMMAND NOCTALIA_WALLPAPER_TRASH_DESCRIBE_COMMAND NOCTALIA_WALLPAPER_INFO_COMMAND; do
+    [ -n "$(env_of "$v")" ] && pass "env: $v" || fail "env: the shell has no $v (started outside config/noctalia/bin/noctalia?)"
+done
+
+# Plugins: every one in config/noctalia/plugins is loaded and enabled
+list=$(noctalia msg plugins list 2>&1)
+for d in "$R"/config/noctalia/plugins/*/; do
+    id="yoake/$(basename "$d")"
+    grep -qE "^$id .* enabled$" <<<"$list" && pass "plugin: $id enabled" || fail "plugin: $id isn't enabled (noctalia msg plugins list)"
+done
+
+# Wallpaper favourites over IPC: a picture that isn't a favourite goes on and off again (leaves the favourites as found)
+walls=$(noctalia msg config-get wallpaper.directory 2>/dev/null | tr -d "'\"")
+favs=$(noctalia msg wallpaper-favorites 2>&1) || fail "favourites: wallpaper-favorites failed: $favs"
+pic=$(find -L "$walls" -maxdepth 2 -type f \( -name '*.jpg' -o -name '*.png' -o -name '*.webp' \) 2>/dev/null \
+      | grep -vxF -f <(printf '%s\n' "$favs") | head -1)
+if [ -z "$pic" ]; then
+    skip "favourites: no picture in $walls that isn't a favourite already"
+else
+    on=$(noctalia msg wallpaper-favorite toggle "$pic" 2>&1)
+    listed=$(noctalia msg wallpaper-favorites | grep -cxF "$pic")
+    off=$(noctalia msg wallpaper-favorite off "$pic" 2>&1)
+    gone=$(noctalia msg wallpaper-favorites | grep -cxF "$pic")
+    if [ "$on" = on ] && [ "$listed" = 1 ] && [ "$off" = off ] && [ "$gone" = 0 ]; then
+        pass "favourites: toggle on, listed, off, gone"
+    else
+        fail "favourites: toggle gave '$on' (listed $listed), off gave '$off' (still listed $gone)"
+    fi
+fi
+
+# The picker's info command (badges and reveal targets): well-formed lines for the Videos/ and Workshop/ folders
+info=$(env_of NOCTALIA_WALLPAPER_INFO_COMMAND)
+if [ -n "$info" ]; then
+    for sub in Videos Workshop; do
+        dir="$walls/$sub"
+        [ -d "$dir" ] || { skip "info: no $dir"; continue; }
+        out=$(timeout 5 sh -c "$info \"\$1\"" sh "$dir" 2>&1) || { fail "info $sub: the command failed: $out"; continue; }
+        n=$(grep -c . <<<"$out")
+        bad=$(awk -F'\t' 'NF != 3 || $2 == "" { print; exit }' <<<"$out")
+        missing=$(cut -f3 <<<"$out" | while IFS= read -r p; do [ -z "$p" ] || [ -e "$p" ] || { echo "$p"; break; }; done)
+        if [ "$n" = 0 ]; then warn "info $sub: no lines (no badges in $sub/)"
+        elif [ -n "$bad" ]; then fail "info $sub: malformed line: $bad"
+        elif [ -n "$missing" ]; then fail "info $sub: reveal target doesn't exist: $missing"
+        else pass "info $sub: $n tiles with a badge and a reveal target"; fi
+    done
+fi
+
+# The lock screen widgets: no automatic copy of the layout in settings.toml (yoake's lockscreen change)
+st="${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/settings.toml"
+if grep -q '^\[lockscreen_widgets' "$st" 2>/dev/null; then
+    warn "lock screen: settings.toml has [lockscreen_widgets]: fine if you saved the editor, else the shell wrote it" \
+         "(delete it, restart the shell, run this again)"
+else
+    pass "lock screen: no [lockscreen_widgets] copy in settings.toml"
+fi
+
+if [ "${1:-}" = "--unit" ]; then
+    if "$R/tools/shell-build" --test >/dev/null 2>&1; then pass "unit tests (tools/shell-build --test)"
+    else fail "unit tests: tools/shell-build --test"; fi
+fi
+
+cat <<'EOF'
+
+By hand (shell/YOAKE.md): Alt+X, right-click a picture → Open containing folder and Move to trash… (Esc closes the
+card); the Videos/ and Workshop/ tiles show their badges; Spotlight lists apps; the Claude rings follow a reply.
+EOF
+echo "$fails failed, $warns warnings"
+[ "$fails" = 0 ]

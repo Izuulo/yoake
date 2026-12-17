@@ -7,6 +7,9 @@ as upstream wrote it.
 - Based on: the release in `VERSION` (`tools/shell-update --check` compares it with upstream's newest).
 - Every change yoake made: `tools/shell-diff` (`--stat` for the file list).
 - Build and install: `tools/shell-build` (into `~/.local/opt/noctalia-yoake`; `config/noctalia/bin/noctalia` runs it).
+- Check: `tools/shell-check` runs the checks below that need no eyes against the running shell (build, version,
+  environment, plugins, favourites IPC, the info command, the lock-screen copy; `--unit` adds the unit tests) and
+  lists what's left to look at by hand. Add a scriptable check there with each new change.
 
 Keep each change small and self-contained, so upstream merges stay easy. Add a line here for each one: what it does,
 which files it touches, and how to check it still works after an update.
