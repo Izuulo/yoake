@@ -88,13 +88,22 @@ function M.screenWidth(outputName)
 end
 
 M.BAR_EDGE = Geom.barBottom(noctalia.getSetting)   -- the card hangs from here (geom.luau)
--- The card is the bar's glass: its surface colour at the bar's opacity, so the two read as one piece. Not below 0.33:
--- desk/rules.lua's blur on `search` skips pixels at 0.32 alpha or less (to keep the dim sharp).
+-- The card is the bar's glass: its surface colour at the bar's opacity, so the two read as one piece. Not below 0.06:
+-- desk/rules.lua's blur on `search` skips pixels at 0.05 alpha or less.
 M.GLASS = string.format("surface/%.2f",
-  math.max(0.33, math.min(1, tonumber(noctalia.getSetting("bar.default.background_opacity")) or 0.45)))
+  math.max(0.06, math.min(1, tonumber(noctalia.getSetting("bar.default.background_opacity")) or 0.45)))
 
--- Floating, the card is more opaque: it sits over anything (a game, a video), with no bar beside it to match.
-M.SOLID = "surface/0.86"
+-- Floating, the card is more opaque: it sits over anything (a game, a video), with no bar beside it to match. A step
+-- up from the surface, or it would vanish into the dim (the same surface at nearly the same opacity).
+M.SOLID = "surface_container/0.9"
+
+-- The dim around the card is a terminal's (kitty's, btop's): the surface colour (kitty's background) at kitty's
+-- background_opacity, 0.82, over the screen blurred (desk/rules.lua). Times `p`, how far the card has unfolded.
+M.DIM = 0.82
+function M.dimFill(on, p)
+  if not on then return "#00000000" end
+  return string.format("surface/%.3f", math.max(0, math.min(1, M.DIM * p)))
+end
 
 -- The floating card at time `now` (o as for frame, plus screenH): a card with four round corners in the upper part
 -- of the screen, unfolding downwards from its top edge the same way, the screen around it dimmed.
@@ -106,7 +115,7 @@ function M.floating(o, now)
   local h = math.max(0, math.floor(fullH * p + 0.5))
   local r = math.min(R, math.floor(h / 2))
   local fill = o.fill
-  local dim = o.dim and string.format("#000000%02x", math.floor(0x4d * p + 0.5)) or "#00000000"
+  local dim = M.dimFill(o.dim, p)
   local swallow = o.content and function() end or nil
   local function cut(rr, g, inside, outside)
     return ui.column({ width = rr, height = rr, clip = true, onClick = swallow }, {
@@ -150,8 +159,8 @@ end
 -- corners are square where it meets the bar and its bottom ones round; the flares beside its top corners curve it into
 -- the bar (Noctalia's concave corners). geom.luau cuts both kinds of corner out of plain rounded boxes, since a plugin
 -- box only has one radius. No outline: the bar has none (border_width 0), and one would draw a line across the join.
--- o: { open, w, h = the tweens; screenW; fill = the card's colour; dim = true to dim around it (30% black, times
--- `open`); content = the card's children (drawn over its glass at full height, clipped as it unfolds, fading in) or
+-- o: { open, w, h = the tweens; screenW; fill = the card's colour; dim = true to dim around it (the surface at 0.82,
+-- times `open`, blurred); content = the card's children (drawn over its glass at full height, clipped as it unfolds, fading in) or
 -- nil; onClose = a click outside }
 function M.frame(o, now)
   local R = M.RADIUS
@@ -161,9 +170,8 @@ function M.frame(o, now)
   local h = math.floor(fullH * p + 0.5)   -- unfolded so far
   local rf = Geom.flareRadius(h, R)
   local fill = o.fill
-  -- the dim: 0x4d (0.30). desk/rules.lua's ignore_alpha (0.32) must stay just above it, or the whole screen blurs.
-  -- Nothing under the card's glass: dim there would make it darker than the bar.
-  local dim = o.dim and string.format("#000000%02x", math.floor(0x4d * p + 0.5)) or "#00000000"
+  -- the dim (M.dimFill). Nothing under the card's glass: dim there would make it darker than the bar.
+  local dim = M.dimFill(o.dim, p)
   local cols = Geom.columns(o.screenW, w, R)
   local swallow = o.content and function() end or nil
   -- a corner cut (geom.luau): `inside` in the quarter circle, `outside` around it; the row lets the circle be wider
