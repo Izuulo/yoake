@@ -425,5 +425,13 @@ do
   check("a corner smaller than the line is all line", tiny.inner.radius - tiny.inner.border == 0)
 end
 
+-- geom.luau: the fade's neutral grey
+do
+  check("a bluish surface goes neutral at its brightness", Geom.neutral("#1c1e21") == "#1e1e1e")
+  check("a warm one too", Geom.neutral("#211d1c") == "#1e1e1e")
+  check("grey stays grey", Geom.neutral("#808080") == "#808080")
+  check("not a colour: nil", Geom.neutral("surface") == nil and Geom.neutral(nil) == nil)
+end
+
 if failures > 0 then error(failures .. " check(s) failed") end
 print("OK")

@@ -104,4 +104,14 @@ function M.cornerRing(r, cx, cy, line)
   return M.ring(r, cx, cy, math.max(0, r - line), r)
 end
 
+-- A colour's brightness with none of its hue: "#RRGGBB" in, "#GGGGGG" out (Rec. 709 luma); nil for anything else.
+-- Spotlight's fade (card.luau) is the surface made neutral this way.
+function M.neutral(hex)
+  if type(hex) ~= "string" then return nil end
+  local r, g, b = hex:match("^#(%x%x)(%x%x)(%x%x)")
+  if r == nil then return nil end
+  local y = math.floor(0.2126 * tonumber(r, 16) + 0.7152 * tonumber(g, 16) + 0.0722 * tonumber(b, 16) + 0.5)
+  return string.format("#%02x%02x%02x", y, y, y)
+end
+
 return M

@@ -97,13 +97,22 @@ M.GLASS = string.format("surface/%.2f",
 -- up from the surface, or it would vanish into the dim (the same surface at nearly the same opacity).
 M.SOLID = "surface_container/0.9"
 
--- The dim around the card is glass like a kitty window's (btop's): the surface colour (kitty's background) over the
--- screen blurred (desk/rules.lua). Lighter than kitty's 0.82: Spotlight usually opens over windows, kitty's own among
--- them, and 0.82 on top of those stacked into a flat grey. Times `p`, how far the card has unfolded.
+-- The dim around the card is glass like a kitty window's (btop's): the surface colour (kitty's background), made a
+-- neutral grey (Geom.neutral), over the screen blurred (desk/rules.lua). Lighter than kitty's 0.82: Spotlight usually opens
+-- over windows, kitty's own among them, and 0.82 on top of those stacked into a flat grey. Times `p`, how far the card
+-- has unfolded.
 M.DIM = 0.55
+
+-- The fade's colour: the surface's brightness with none of its hue (Geom.neutral), so a bluish (or any) wallpaper
+-- doesn't tint the screen around Spotlight (owner, 2026-12-17). The palette follows the wallpaper, so it's read on
+-- every paint; unreadable, the surface itself.
 function M.dimFill(on, p)
   if not on then return "#00000000" end
-  return string.format("surface/%.3f", math.max(0, math.min(1, M.DIM * p)))
+  local a = math.max(0, math.min(1, M.DIM * p))
+  local ok, hex = pcall(noctalia.getColor, "surface")
+  local grey = ok and Geom.neutral(hex) or nil
+  if grey == nil then return string.format("surface/%.3f", a) end
+  return string.format("%s%02x", grey, math.floor(a * 255 + 0.5))
 end
 
 -- The outline round the card: Hyprland's border colour on the focused window (desk/look.lua: its primary, #c6c6c6),
