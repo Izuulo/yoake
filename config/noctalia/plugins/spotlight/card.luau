@@ -106,6 +106,39 @@ function M.dimFill(on, p)
   return string.format("surface/%.3f", math.max(0, math.min(1, M.DIM * p)))
 end
 
+-- The outline round the card: Hyprland's border on the focused window (desk/look.lua: 2 px of its primary, #c6c6c6),
+-- so Spotlight reads as the focused window. Inside the glass, along its sides, round its corners and up its flares.
+M.LINE_COLOR = "#c6c6c6"
+
+-- A ring corner (Geom.ring): `inside` out to the inner circle, the line, `outside` beyond. Two circles laid side by side
+-- in a row, each moved back onto the corner; the inner one, later, draws over the outer.
+local function ring(s, g, inside, outside, swallow)
+  local kids = {
+    ui.column({ width = g.size, height = g.size, radius = g.radius, fill = M.LINE_COLOR, border = outside,
+                borderWidth = g.border, translateX = g.x, translateY = g.y }, {}),
+  }
+  if g.inner.size > 0 then
+    table.insert(kids, ui.column({ width = g.inner.size, height = g.inner.size, radius = g.inner.size / 2,
+                                   fill = inside, translateX = g.inner.x - g.size, translateY = g.inner.y }, {}))
+  end
+  return ui.column({ width = s, height = s, clip = true, onClick = swallow }, {
+    ui.row({ height = g.size, align = "start" }, kids),
+  })
+end
+
+-- Glass with the line down both sides (lineRow), or along its top or bottom ("t" or "b": lineEdge).
+local function lineRow(height, fill)
+  return ui.row({ height = height, align = "stretch" }, {
+    ui.box({ width = Geom.LINE, fill = M.LINE_COLOR }), ui.box({ flexGrow = 1, fill = fill }),
+    ui.box({ width = Geom.LINE, fill = M.LINE_COLOR }),
+  })
+end
+local function lineEdge(fill, where)
+  local line = ui.box({ height = Geom.LINE, fill = M.LINE_COLOR })
+  local glass = ui.box({ flexGrow = 1, fill = fill })
+  return ui.column({ flexGrow = 1, align = "stretch" }, where == "t" and { line, glass } or { glass, line })
+end
+
 -- The floating card at time `now` (o as for frame, plus screenH): a card with four round corners in the upper part
 -- of the screen, unfolding downwards from its top edge the same way, the screen around it dimmed.
 function M.floating(o, now)
@@ -118,25 +151,21 @@ function M.floating(o, now)
   local fill = o.fill
   local dim = M.dimFill(o.dim, p)
   local swallow = o.content and function() end or nil
-  local function cut(rr, g, inside, outside)
-    return ui.column({ width = rr, height = rr, clip = true, onClick = swallow }, {
-      ui.row({ height = g.size }, {
-        ui.column({ width = g.size, height = g.size, radius = g.radius, fill = inside, border = outside,
-                    borderWidth = g.border, translateX = g.x, translateY = g.y }, {}),
-      }),
-    })
-  end
-  -- glass with each corner cut round (the dim outside the curve), so nothing dims the glass and no corner is left bare
+  -- glass with each corner cut round (the dim outside the curve), so nothing dims the glass and no corner is left bare,
+  -- and the outline just inside its edge
+  local L = Geom.LINE
   local glass = {}
   if r > 0 then
     table.insert(glass, ui.row({ height = r, align = "stretch" }, {
-      cut(r, Geom.cut(r, r, r), fill, dim), ui.box({ flexGrow = 1, fill = fill }), cut(r, Geom.cut(r, 0, r), fill, dim),
+      ring(r, Geom.cornerRing(r, r, r, L), fill, dim, swallow), lineEdge(fill, "t"),
+      ring(r, Geom.cornerRing(r, 0, r, L), fill, dim, swallow),
     }))
   end
-  if h > 2 * r then table.insert(glass, ui.box({ height = h - 2 * r, fill = fill })) end
+  if h > 2 * r then table.insert(glass, lineRow(h - 2 * r, fill)) end
   if r > 0 then
     table.insert(glass, ui.row({ height = r, align = "stretch" }, {
-      cut(r, Geom.cut(r, r, 0), fill, dim), ui.box({ flexGrow = 1, fill = fill }), cut(r, Geom.cut(r, 0, 0), fill, dim),
+      ring(r, Geom.cornerRing(r, r, 0, L), fill, dim, swallow), lineEdge(fill, "b"),
+      ring(r, Geom.cornerRing(r, 0, 0, L), fill, dim, swallow),
     }))
   end
   local cardKids = { ui.column({ height = h, align = "stretch" }, glass) }
@@ -159,7 +188,8 @@ end
 -- The whole layer at time `now`: the bar's strip left alone, then dim | flare | card | flare | dim. The card's top
 -- corners are square where it meets the bar and its bottom ones round; the flares beside its top corners curve it into
 -- the bar (Noctalia's concave corners). geom.luau cuts both kinds of corner out of plain rounded boxes, since a plugin
--- box only has one radius. No outline: the bar has none (border_width 0), and one would draw a line across the join.
+-- box only has one radius. The outline (M.LINE_COLOR) runs up the flares into the bar and stops there: none across the
+-- join, so the card still reads as the bar's.
 -- o: { open, w, h = the tweens; screenW; fill = the card's colour; dim = true to dim around it (the surface at M.DIM,
 -- times `open`, blurred); content = the card's children (drawn over its glass at full height, clipped as it unfolds, fading in) or
 -- nil; onClose = a click outside }
@@ -188,7 +218,7 @@ function M.frame(o, now)
   local function flare(side)
     local kids = {}
     if rf > 0 then
-      local top = { cut(rf, Geom.flare(rf, side), dim, fill) }
+      local top = { ring(rf, Geom.flareRing(rf, side, Geom.LINE), dim, fill, swallow) }
       if rf < R then
         table.insert(top, side == "left" and 1 or 2, ui.box({ width = R - rf, height = rf, fill = dim }))
       end
@@ -198,12 +228,12 @@ function M.frame(o, now)
     return ui.column({ width = R, height = h, align = "stretch" }, kids)
   end
   local glass = {}
-  if h > rf then table.insert(glass, ui.box({ height = h - rf, fill = fill })) end
+  if h > rf then table.insert(glass, lineRow(h - rf, fill)) end
   if rf > 0 then
     table.insert(glass, ui.row({ height = rf, align = "stretch" }, {
-      cut(rf, Geom.bottomCorner(rf, "left"), fill, dim),
-      ui.box({ flexGrow = 1, fill = fill }),
-      cut(rf, Geom.bottomCorner(rf, "right"), fill, dim),
+      ring(rf, Geom.cornerRing(rf, rf, 0, Geom.LINE), fill, dim, swallow),
+      lineEdge(fill, "b"),
+      ring(rf, Geom.cornerRing(rf, 0, 0, Geom.LINE), fill, dim, swallow),
     }))
   end
   -- The strip the bar sits in (BAR_EDGE tall): dim everywhere but the bar's own shape (Geom.barShape: its body, round

@@ -399,6 +399,23 @@ do
     check(side .. " bottom corner centre", by == 0 and bx == (side == "left" and r or 0))
     check(side .. " bottom corner radius", b.radius - b.border == r)
   end
+
+  -- the outline's rings: the outer circle's hole and the inner circle share the corner's centre; the line runs from the
+  -- inner circle's edge to the hole's, and the outer circle still covers the whole square
+  local L = Geom.LINE
+  for _, side in { "left", "right" } do
+    local r = 18
+    local g = Geom.flareRing(r, side, L)
+    local cx, cy = g.x + g.size / 2, g.y + g.size / 2
+    local ix, iy = g.inner.x + g.inner.size / 2, g.inner.y + g.inner.size / 2
+    check(side .. " flare ring centred like the flare", cy == r and cx == (side == "left" and 0 or r) and ix == cx and iy == cy)
+    check(side .. " flare ring: dim to r, the line just past it", g.inner.size / 2 == r and g.radius - g.border == r + L)
+    local fx = side == "left" and r or 0
+    check(side .. " flare ring covers the square", math.sqrt((fx - cx) ^ 2 + (0 - cy) ^ 2) < g.radius)
+    local c = Geom.cornerRing(r, side == "left" and r or 0, 0, L)
+    check(side .. " corner ring: glass to r - line, the line to r", c.inner.size / 2 == r - L and c.radius - c.border == r)
+  end
+  check("a corner smaller than the line has no glass circle", Geom.cornerRing(1, 1, 0, L).inner.size == 0)
 end
 
 if failures > 0 then error(failures .. " check(s) failed") end
