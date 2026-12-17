@@ -106,7 +106,7 @@ function M.dimFill(on, p)
   return string.format("surface/%.3f", math.max(0, math.min(1, M.DIM * p)))
 end
 
--- The outline round the card: Hyprland's border on the focused window (desk/look.lua: 2 px of its primary, #c6c6c6),
+-- The outline round the card: Hyprland's border colour on the focused window (desk/look.lua: its primary, #c6c6c6),
 -- so Spotlight reads as the focused window. Inside the glass, along its sides, round its corners and up its flares.
 M.LINE_COLOR = "#c6c6c6"
 
