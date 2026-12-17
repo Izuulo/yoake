@@ -50,6 +50,7 @@ tests/run.sh                 # before every commit: config, Lua, wallsync, plugi
 tools/shell-build            # build shell/ and install it (incremental; the first build takes ~10 min)
 tools/shell-build --test     # Noctalia's own unit tests (debug build in shell/build-test)
 tools/shell-build --status   # is the installed build (and the running shell) this checkout's shell/?
+tools/shell-check [--unit]   # after a build + restart: yoake's tweaks still work (shell/YOAKE.md's scriptable checks)
 tools/shell-diff [--stat]    # yoake's changes to upstream Noctalia
 tools/shell-update --check   # shell/'s version vs upstream's newest release
 tools/shell-update [vX.Y.Z]  # merge a newer upstream release into shell/ (newest by default)
@@ -61,9 +62,9 @@ hyprctl reload && hyprctl configerrors   # after editing config/hypr/
 Upstream releases every few days. `tools/shell-update` merges a release into `shell/` with `git subtree pull --squash`
 on a branch of its own (`shell-update-vX.Y.Z`). Conflicts are normal merge conflicts in yoake's changed files (see
 `tools/shell-diff --stat`): keep upstream's new code and re-apply yoake's change on top. Then `tools/shell-build`,
-restart the shell, run through each check in `shell/YOAKE.md`, `tests/run.sh`, and open the PR. Never edit `shell/`
-to "fix" upstream code for any other reason than a yoake change; an upstream bug that bites yoake is fixed here as a
-yoake change (listed in `shell/YOAKE.md`, like the lock-screen one), nowhere else.
+restart the shell, `tools/shell-check`, run through the checks it leaves for the eyes, `tests/run.sh`, and open the
+PR. Never edit `shell/` to "fix" upstream code for any other reason than a yoake change; an upstream bug that bites
+yoake is fixed here as a yoake change (listed in `shell/YOAKE.md`, like the lock-screen one), nowhere else.
 
 ## Git
 
