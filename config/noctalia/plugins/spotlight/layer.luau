@@ -73,6 +73,8 @@ local PREVIEW_MIN_H = 240
 local BODY_MAX_H = 440
 local ANSWER_MAX_H = 520   -- Lumen's answer under the bar grows to this, then scrolls
 local PROMPT_LINE_H = 30   -- a wrapped line of the search field (px(22) text)
+local PROMPT_PAD_V = 8     -- Noctalia's multiline input pads its text this much above and below (Style::spaceSm)
+local CHIP_W = 132         -- the "Ask Lumen" chip before the field, with its gap
 local PROMPT_MAX_LINES = 6
 local LIST_MARGIN = 8   -- Noctalia's scroll pads its content 8 px top and bottom (tsukiyo's list had 6)
 local CONFIRM_SECS = 4
@@ -99,6 +101,7 @@ local icons = {}                             -- "size:name" -> file path, or fal
 
 -- Nested states, each left with Escape (or Backspace on an empty argument):
 local argRow = nil                           -- Tab on a row that takes an argument: the bar is its argument field
+local asking = false                         -- "?" typed first: the bar asks Lumen; the "?" becomes the chip before it
 local argFrom = ""                           -- the search to go back to
 local actionsOn = false                      -- Ctrl+K: the right column lists the selected row's actions
 local actList = {}
@@ -202,7 +205,7 @@ local function close()
   closing = true
   wantMap("reset", true)
   -- the search, for "Keep last search" (Settings → General) on the next open
-  pcall(noctalia.state.set, "lastSearch", { text = argRow and argFrom or text, at = noctalia.nowMs() })
+  pcall(noctalia.state.set, "lastSearch", { text = argRow and argFrom or (asking and ("?" .. text) or text), at = noctalia.nowMs() })
   pcall(noctalia.state.set, "closing", noctalia.nowMs())
   after(math.max(0.4, 0.2 / Card.SPEED + 0.3), hideAll)
   retarget(openP, 0, 200, "inOutQuad", noctalia.nowMs())
@@ -468,7 +471,7 @@ local function setSubmap()
   local want = "spotlight"
   if faceOn then
     want = text == "" and "spotlight-face" or (Face.arrowsOurs() and "spotlight-face-show" or "spotlight-face-typing")
-  elseif argRow then
+  elseif argRow or (asking and not lumen) then
     want = text == "" and "spotlight-nested-empty" or "spotlight-nested"
   elseif timerOn and TimerSet.state().unit ~= TimerSet.NAME then
     want = "spotlight-timer"   -- ← → move between the fields
@@ -479,6 +482,13 @@ local function setSubmap()
 end
 
 local openFace, closeFace
+
+local function leaveAsk()
+  asking = false
+  text = ""
+  inputGen += 1
+  run()
+end
 
 local function leaveArg()
   argRow = nil
@@ -604,40 +614,97 @@ end
 -- A question for Lumen ("? …", or a follow-up in its chat) wraps instead of scrolling sideways: the field turns
 -- multiline (Enter still submits) and the bar grows a line at a time, up to PROMPT_MAX_LINES.
 local function prompting()
-  return lumen ~= nil or (not faceOn and not argRow and not output and not timerOn and text:sub(1, 1) == "?")
+  return lumen ~= nil or (asking and not faceOn and not argRow and not output and not timerOn)
 end
 
--- Lines the search text wraps to in the bar's field (LIST_W less the glyph and padding).
+-- The text's width at the field's size, in the shell's font (what the field draws with), or estimated from its length.
+local function fieldTextWidth(str: string): number
+  if noctalia.ext and noctalia.ext.measureText then
+    local ok, w = pcall(noctalia.ext.measureText, str, { fontSize = px(22) })
+    if ok and w then return w end
+  end
+  return (utf8.len(str) or #str) * px(22) * 0.52
+end
+
+-- Width the field wraps its text at: the bar less its padding (18 a side) and the chip, less the input's own insets
+-- (Input::textViewportWidth: 12 padding + 3 inner, both sides), and 4 to spare so a borderline word counts a line too
+-- many rather than too few (too few and the field scrolls its first line out of sight).
+local function promptWrapWidth(): number
+  local chip = CHIP_W
+  if noctalia.ext and noctalia.ext.measureText then
+    local ok, w = pcall(noctalia.ext.measureText, "Ask Lumen", { fontSize = px(14) })
+    if ok and w then chip = 10 + 14 + 6 + w + 10 + 10 end
+  end
+  return LIST_W - 18 * 2 - chip - (12 + 3) * 2 - 4
+end
+
+-- Lines one paragraph wraps to at `avail`: word by word, as the field's text layout breaks it (a word wider than a
+-- whole line breaks within itself).
+local function wrapParagraph(para: string, avail: number): number
+  if para == "" then return 1 end
+  local lines, line = 1, ""
+  for space, word in para:gmatch("(%s*)(%S+)") do
+    local candidate = line == "" and word or (line .. space .. word)
+    if line ~= "" and fieldTextWidth(candidate) > avail then
+      lines += 1
+      line = word
+    else
+      line = candidate
+    end
+    local w = fieldTextWidth(line)
+    if w > avail then   -- one long word: it fills whole lines and carries on into the next
+      local extra = math.ceil(w / avail) - 1
+      lines += extra
+      line = ""
+    end
+  end
+  return lines
+end
+
+-- Lines the search text wraps to in the bar's field.
 local function promptLines()
   if not prompting() or text == "" then return 1 end
-  local avail = LIST_W - 18 * 2 - 22 - 24
+  local avail = promptWrapWidth()
   local n = 0
   for para in (text .. "\n"):gmatch("([^\n]*)\n") do
-    n += wrapLines(para, px(22), avail)
+    n += wrapParagraph(para, avail)
+    if n >= PROMPT_MAX_LINES then break end
   end
   return math.clamp(n, 1, PROMPT_MAX_LINES)
 end
 
 local function barHeight()
-  local n = promptLines()
-  if n <= 1 then return BAR_H end
-  return BAR_H + (n - 1) * PROMPT_LINE_H + 8
+  if not prompting() then return BAR_H end
+  return BAR_H + (promptLines() - 1) * PROMPT_LINE_H
+end
+
+-- Lumen's mark before the field while asking: a chip, so it's plain the bar now asks the AI instead of searching.
+local function askChip()
+  return ui.row({ gap = 0, align = "center" }, {
+    ui.row({ paddingH = 10, height = 28, radius = 8, align = "center", gap = 6, fill = "primary/0.9" }, {
+      ui.glyph({ name = "sparkles", size = 14, color = "on_primary" }),
+      ui.label({ text = "Ask Lumen", fontSize = px(14), fontFamily = FONT, color = "on_primary", maxLines = 1 }),
+    }),
+    ui.box({ width = 10 }),
+  })
 end
 
 local function searchBar(placeholder, lead)
   -- 18 / 0 / -4 put the glyph and the text where tsukiyo's were (20 px in, text 14 px after the glyph): Noctalia's
   -- input has its own inner padding.
+  -- A multiline field always gets a height that holds its lines plus its own padding: shorter, and it scrolls its
+  -- text to follow the caret, so the line jumped up and down as each character was typed.
   local multi = prompting()
   local lines = promptLines()
   local h = barHeight()
-  return ui.row({ key = "bar", height = h, gap = 0, align = lines > 1 and "start" or "center", paddingH = 18,
-                  paddingV = lines > 1 and (BAR_H - PROMPT_LINE_H) // 2 or 0 }, {
-    ui.row({ height = lines > 1 and PROMPT_LINE_H or nil, align = "center" }, { lead }),
+  return ui.row({ key = "bar", height = h, gap = 0, align = multi and "start" or "center", paddingH = 18,
+                  paddingV = multi and (BAR_H - PROMPT_LINE_H) // 2 - PROMPT_PAD_V or 0 }, {
+    ui.row({ height = multi and PROMPT_LINE_H + 2 * PROMPT_PAD_V or nil, align = "center" }, { lead }),
     ui.input({ key = "search:" .. inputGen, value = text, placeholder = placeholder, fontSize = px(22),
                frameVisible = false, focus = not (timerOn and TimerSet.state().unit ~= TimerSet.NAME), flexGrow = 1,
                translateX = -4,
                multiline = multi, submitOnEnter = multi or nil,
-               height = (multi and lines > 1) and (lines * PROMPT_LINE_H + 8) or nil,
+               height = multi and (lines * PROMPT_LINE_H + 2 * PROMPT_PAD_V) or nil,
                onChange = guarded("change", onChange), onSubmit = guarded("submit", onSubmit) }),
   })
 end
@@ -727,6 +794,7 @@ end
 startLumen = function(question)
   question = noctalia.string.trim(question or "")
   if question == "" then return end
+  asking = false
   if lumen == nil then
     lumen = { turns = {}, bodyH = 0 }
     seq += 1   -- answers still coming for the search are dropped
@@ -766,6 +834,7 @@ startLumen = function(question)
 end
 
 local function lumenLeave()
+  asking = false
   lumen = nil
   lumenGen += 1   -- a stream still running is ignored from here on
   text = ""
@@ -828,9 +897,8 @@ renderLumen = function()
     right = "Copy answer  ↵   ·   Lumen's window  Ctrl ↵   ·   Back  Esc"
   end
   content = {
-    searchBar(chat.busy and "Lumen is answering…" or "Ask a follow-up…",
-              ui.glyph({ name = "sparkles", size = px(22), color = "primary" })),
-    ui.box({ height = 1, fill = "outline/0.25" }),
+    searchBar(chat.busy and "Lumen is answering…" or "Ask a follow-up…", askChip()),
+    ui.box({ height = 1, fill = "primary/0.5" }),
     ui.scroll({ key = "answer", flexGrow = 1, paddingH = 20, paddingV = 12, gap = 10, stickToBottom = true },
               kids),
     ui.box({ height = 1, fill = "outline/0.25" }),
@@ -1088,11 +1156,13 @@ render = function()
       }),
       ui.box({ width = 10 }),
     })
+  elseif composing then
+    lead = askChip()
   else
-    lead = ui.glyph({ name = composing and "sparkles" or "search", size = px(22),
-                      color = composing and "primary" or "on_surface_variant" })
+    lead = ui.glyph({ name = "search", size = px(22), color = "on_surface_variant" })
   end
-  local cardList = { searchBar(argRow and (argRow.argHint or "Search") or "Spotlight Search", lead) }
+  local cardList = { searchBar(argRow and (argRow.argHint or "Search")
+                               or (composing and "Ask anything…" or "Spotlight Search"), lead) }
   if #body > 0 then
     local bodyH = math.min(math.max(rowsH, showSide and PREVIEW_MIN_H or 0), BODY_MAX_H)
     if actionsOn then bodyH = math.max(bodyH, math.min(BODY_MAX_H, 30 + 12 + 38 * #actList)) end
@@ -1106,14 +1176,27 @@ render = function()
     table.insert(cardList, ui.box({ height = 1, fill = "outline/0.25" }))
     table.insert(cardList, footer(selected))
     targetH += 1 + bodyH + 1 + FOOTER_H
-  elseif argRow or (composing and parsed.term ~= "") then
-    local hint = argRow and ((PRIMARY[argRow.source] or "Run") .. "  ↵   ·   Back  Esc")
-      or (Lumen.installed() and "Ask  ↵   ·   In Lumen's window  Ctrl ↵" or "Lumen isn't installed (~/.local/bin/lumen)")
-    table.insert(cardList, ui.box({ height = 1, fill = "outline/0.25" }))
-    table.insert(cardList, ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center" }, {
-      ui.label({ text = hint, fontSize = px(12), fontFamily = FONT, color = "on_surface_variant", flexGrow = 1,
-                 textAlign = "end" }),
-    }))
+  elseif argRow or composing then
+    local hint
+    if argRow then
+      hint = (PRIMARY[argRow.source] or "Run") .. "  ↵   ·   Back  Esc"
+    elseif not Lumen.installed() then
+      hint = "Lumen isn't installed (~/.local/bin/lumen)"
+    elseif parsed.term == "" then
+      hint = "Back to search  ⌫"
+    else
+      hint = "Ask  ↵   ·   In Lumen's window  Ctrl ↵   ·   Back  Esc"
+    end
+    table.insert(cardList, ui.box({ height = 1, fill = composing and "primary/0.5" or "outline/0.25" }))
+    local kids = {}
+    if composing then
+      table.insert(kids, ui.glyph({ name = "sparkles", size = 14, color = "primary" }))
+      table.insert(kids, ui.label({ text = "AI answer from Lumen", fontSize = px(12), fontFamily = FONT,
+                                    color = "on_surface_variant", maxLines = 1 }))
+    end
+    table.insert(kids, ui.label({ text = hint, fontSize = px(12), fontFamily = FONT, color = "on_surface_variant",
+                                  flexGrow = 1, textAlign = "end" }))
+    table.insert(cardList, ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center", gap = 10 }, kids))
     targetH += 1 + FOOTER_H
   end
   content = cardList
@@ -1164,7 +1247,12 @@ run = function()
   homeShown = false
   actionsOn = false
   confirm = nil
-  parsed = Rank.parse(text, SYMBOLS)
+  if not asking and text:sub(1, 1) == "?" and BY_ID.lumen and not argRow then
+    asking = true
+    text = (text:sub(2):gsub("^%s+", ""))
+    inputGen += 1   -- the field, made anew, shows the question without its "?"
+  end
+  parsed = Rank.parse(asking and ("?" .. text) or text, SYMBOLS)
   local targets = {}
   if parsed.source then
     local s = BY_ID[parsed.source]
@@ -1379,6 +1467,8 @@ local function back()
     closeTimer()
   elseif argRow then
     leaveArg()
+  elseif asking then
+    leaveAsk()
   else
     close()
   end
@@ -1436,7 +1526,7 @@ local ipc = guarded("ipc", function(event, payload)
     return
   end
   if event == "escape" or event == "backspace" then
-    if event == "backspace" and not argRow then return end
+    if event == "backspace" and not argRow and not asking then return end
     back()
   elseif event == "down" or event == "up" then
     local dir = event == "down" and 1 or -1
