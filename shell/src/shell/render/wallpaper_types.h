@@ -24,6 +24,14 @@ struct TransitionParams {
   float cellSize = 0.04F;     // honeycomb
   float smoothness = 0.5F;    // wipe, disc, stripes
   float aspectRatio = 1.777F; // disc, stripes, honeycomb (computed at render time)
+  // yoake: the outline transition's maps (shell/render/programs/wallpaper_outline_program.h)
+  TextureId outlineField;
+  TextureId outlineLine;
+  float outlineFieldWidth = 0.0F;
+  float outlineFieldHeight = 0.0F;
+  float outlineLineWidth = 0.0F;
+  float outlineLineHeight = 0.0F;
+  Color outlineInk = rgba(1.0F, 1.0F, 1.0F, 1.0F);
 };
 
 // Geometry for the Span fill mode: a single wallpaper stretched across the whole

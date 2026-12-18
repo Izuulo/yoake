@@ -531,6 +531,7 @@ enum class WallpaperTransition : std::uint8_t {
   Golden = 9,
   Melt = 10,
   Crt = 11,
+  Outline = 12, // yoake: shell/YOAKE.md, "Outline wallpaper transition"
 };
 
 enum class LockscreenTransition : std::uint8_t {
@@ -1031,6 +1032,7 @@ constexpr EnumOption<WallpaperTransition> kWallpaperTransitions[] = {
     {WallpaperTransition::Golden, "golden", "settings.options.wallpaper.transition.golden"},
     {WallpaperTransition::Honeycomb, "honeycomb", "settings.options.wallpaper.transition.honeycomb"},
     {WallpaperTransition::Melt, "melt", "settings.options.wallpaper.transition.melt"},
+    {WallpaperTransition::Outline, "trace", "settings.options.wallpaper.transition.outline"},
     {WallpaperTransition::Pixel, "pixel", "settings.options.wallpaper.transition.pixel"},
     {WallpaperTransition::Stripes, "stripes", "settings.options.wallpaper.transition.stripes"},
     {WallpaperTransition::Vortex, "vortex", "settings.options.wallpaper.transition.vortex"},
