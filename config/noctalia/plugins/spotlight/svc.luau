@@ -120,7 +120,7 @@ local function runCommand(key)
       open({ arg = key })
       return
     end
-    if src == "scripts" and r.script.mode == "fullOutput" then
+    if (src == "scripts" and r.script.mode == "fullOutput") or key == "actions:timer" then
       open({ run = key })   -- its output shows in Spotlight
       return
     end

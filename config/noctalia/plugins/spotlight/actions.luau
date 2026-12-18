@@ -18,6 +18,8 @@ local ACTIONS = {
   { "logout", "Log Out", "logout sign out exit", "logout", "noctalia msg session logout" },
   { "reboot", "Restart", "reboot", "refresh", "noctalia msg session reboot" },
   { "shutdown", "Shut Down", "power off poweroff", "power", "noctalia msg session shutdown" },
+  -- grows the card into the timer setter (timerset.luau) instead of running a command
+  { "timer", "Timer", "countdown alarm remind stopwatch minutes", "hourglass", nil },
   { "theme", "Toggle Dark / Light", "theme mode colours colors appearance", "contrast", "noctalia msg theme-mode-toggle" },
   { "wall-random", "Random Wallpaper", "wallpaper background", "photo", "noctalia msg wallpaper-random" },
   { "wall-picker", "Wallpaper Picker", "wallpaper background", "photo", "noctalia msg panel-open wallpaper" },
@@ -51,7 +53,8 @@ M.ACTIONS = ACTIONS
 
 local function row(a, s, prefixed)
   return { id = a[1], title = a[2], subtitle = a[1]:sub(1, 4) == "win-" and "Window" or "Action", glyph = a[4],
-           score = s, noTop = (not prefixed and NO_TOP[a[1]]) or nil, danger = DANGER[a[1]] or nil }
+           score = s, noTop = (not prefixed and NO_TOP[a[1]]) or nil, danger = DANGER[a[1]] or nil,
+           primary = a[1] == "timer" and "Set Timer" or nil }
 end
 
 function M.query(term, done, prefixed)
@@ -78,9 +81,11 @@ function M.query(term, done, prefixed)
 end
 
 function M.activate(row0)
+  if row0.id == "timer" then return { timer = true } end
   for _, a in ACTIONS do
     if a[1] == row0.id then noctalia.runAsync(a[5]) end
   end
+  return nil
 end
 
 function M.lookup(id)

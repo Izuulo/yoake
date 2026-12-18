@@ -3,6 +3,7 @@
 -- (plugins/timers/store.luau), with the plain luau binary. Run: tests/luau-run.sh tests/timers_test.luau
 local T = require("../config/noctalia/plugins/spotlight/timers")
 local Store = require("../config/noctalia/plugins/timers/store")
+local Set = require("../config/noctalia/plugins/spotlight/timerset")
 
 local failures = 0
 local function check(name, cond)
@@ -78,6 +79,33 @@ check("name", Store.name(b) == "tea" and Store.name(a) == "10 minutes timer")
 local n = Store.normalize({ a, { id = "x" }, { id = 4, total = 0, ends = 1 }, c, "junk" })
 check("normalize keeps good ones", #n == 2 and n[1].id == 1 and n[2].left == 10)
 check("normalize non-table", #Store.normalize(nil) == 0)
+
+-- the "> Timer" setter's state
+do
+  Set.start()
+  check("setter starts at 5 min on minutes", Set.state().secs == 300 and Set.state().unit == 2)
+  Set.adjust(1); Set.adjust(1)
+  check("up twice on minutes", Set.state().secs == 420)
+  Set.nextUnit(1)
+  Set.adjust(-1)
+  check("tab to seconds, down 5 s", Set.state().unit == 3 and Set.state().secs == 415)
+  Set.nextUnit(1)
+  check("tab wraps to hours", Set.state().unit == 1)
+  Set.adjust(-1)
+  check("never below 0", Set.state().secs == 0)
+  Set.setText("25m tea", now)
+  check("typed length sets it", Set.state().secs == 1500 and Set.state().label == "tea" and Set.state().typed == 1500)
+  Set.setText("laundry", now)
+  check("plain text is the name", Set.state().label == "laundry" and Set.state().typed == nil and Set.state().secs == 1500)
+  Set.preset(3600)
+  check("preset", Set.state().secs == 3600)
+  local p = Set.parts(3723)
+  check("parts", p[1] == 1 and p[2] == 2 and p[3] == 3)
+  check("short", Set.short(3600) == "1h" and Set.short(1500) == "25m" and Set.short(5400) == "1h30")
+  Set.start(Set.MAX)
+  Set.adjust(1, 1)
+  check("never past 99:59:59", Set.state().secs == Set.MAX)
+end
 
 if failures > 0 then error(failures .. " failure(s)") end
 print("timers: ok")

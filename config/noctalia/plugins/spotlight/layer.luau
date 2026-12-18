@@ -21,6 +21,8 @@ local Scripts = require("./scripts.luau")
 local Apps = require("./apps.luau")
 local Web = require("./web.luau")
 local Lumen = require("./lumen.luau")
+local TimerSet = require("./timerset.luau")
+local Timers = require("./timers.luau")
 
 -- Display order of the sections.
 local SOURCES = {
@@ -35,7 +37,7 @@ local SOURCES = {
   require("./tankobon.luau"),
   Lumen,
   require("./calc.luau"),
-  require("./timers.luau"),
+  Timers,
 }
 
 local BY_ID, SYMBOLS = {}, {}
@@ -111,8 +113,12 @@ local lumenPaintQueued = false
 -- The preview column, once shown, stays for the rest of that search (seq), so moving between rows doesn't make the
 -- card jump in width; it only opens for a row with something to show (hasDetail).
 local sideSeq = -1
+-- "> Timer": the card is the timer setter (timerset.luau); timerFrom is the search to go back to
+local timerOn = false
+local timerFrom = ""
+local timerTick = 0
 
-local render, run, activate, activateRow, paint, renderLumen, startLumen
+local render, run, activate, activateRow, paint, renderLumen, startLumen, renderTimer, openTimer, closeTimer
 
 -- Tankobon's face (face.luau): `~` typed into an empty search, or Ctrl+Enter on a Tankobon show, grows the card into
 -- it; the bar is its search box. Back (Escape, Backspace on an empty bar, the arrow) leaves it for the text it was
@@ -465,7 +471,7 @@ local function setSubmap()
     want = text == "" and "spotlight-face" or (Face.arrowsOurs() and "spotlight-face-show" or "spotlight-face-typing")
   elseif argRow then
     want = text == "" and "spotlight-nested-empty" or "spotlight-nested"
-  elseif actionsOn or output or confirm or crashed or lumen then
+  elseif actionsOn or output or confirm or crashed or lumen or timerOn then
     want = "spotlight-nested"
   end
   wantMap(want)
@@ -486,6 +492,12 @@ local function onChange(newText)
   text = newText or ""
   if faceOn then
     Face.setText(text)
+    setSubmap()
+    return
+  end
+  if timerOn then
+    TimerSet.setText(text)
+    render()
     setSubmap()
     return
   end
@@ -519,6 +531,10 @@ local function onSubmit(_text)
   end
   if crashed then
     close()
+    return
+  end
+  if timerOn then
+    if TimerSet.submit() then close() end
     return
   end
   if lumen then
@@ -587,7 +603,7 @@ end
 -- A question for Lumen ("? …", or a follow-up in its chat) wraps instead of scrolling sideways: the field turns
 -- multiline (Enter still submits) and the bar grows a line at a time, up to PROMPT_MAX_LINES.
 local function prompting()
-  return lumen ~= nil or (not faceOn and not argRow and not output and text:sub(1, 1) == "?")
+  return lumen ~= nil or (not faceOn and not argRow and not output and not timerOn and text:sub(1, 1) == "?")
 end
 
 -- Lines the search text wraps to in the bar's field (LIST_W less the glyph and padding).
@@ -831,6 +847,98 @@ renderLumen = function()
   setSubmap()
 end
 
+-- ---- "> Timer": the timer setter (timerset.luau) ----
+
+local function runningTimers()
+  local now = os.time()
+  local list = {}
+  for _, t in Timers.running() do
+    if type(t) == "table" and type(t.id) == "number" then table.insert(list, t) end
+  end
+  local function left(t)
+    if type(t.left) == "number" then return 1e9 + t.left end   -- paused ones last
+    return (t.ends or now) - now
+  end
+  table.sort(list, function(a, b) return left(a) < left(b) end)
+  return list
+end
+
+local timerEnv = {
+  font = FONT,
+  running = runningTimers,
+  now = os.time(),
+  click = function(fn)
+    return guarded("timer", function()
+      fn()
+      touched = os.clock()
+      render()
+    end)
+  end,
+}
+
+renderTimer = function()
+  TimerSet.W = LIST_W
+  timerEnv.now = os.time()
+  local body, bodyH = TimerSet.view(timerEnv)
+  local st = TimerSet.state()
+  local lead = ui.row({ gap = 8, align = "center" }, {
+    ui.row({ paddingH = 10, height = 28, radius = 8, align = "center", gap = 6, fill = "primary/0.9" }, {
+      ui.glyph({ name = "hourglass", size = 14, color = "on_primary" }),
+      ui.label({ text = "Timer", fontSize = px(14), fontFamily = FONT, color = "on_primary" }),
+    }),
+    ui.box({ width = 10 }),
+  })
+  content = {
+    searchBar("Name it, or type a length: 10m tea", lead),
+    ui.box({ height = 1, fill = "outline/0.25" }),
+    ui.column({ key = "timerbody", flexGrow = 1, align = "stretch" }, { body }),
+    ui.box({ height = 1, fill = "outline/0.25" }),
+    ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center", gap = 10 }, {
+      ui.glyph({ name = "hourglass", size = 14, color = "on_surface_variant" }),
+      ui.label({ text = st.secs > 0 and ("Start " .. Timers.words(st.secs) .. " timer") or "Timer", fontSize = px(12),
+                 fontFamily = FONT, color = "on_surface_variant", maxLines = 1, flexGrow = 1 }),
+      ui.label({ text = "Start  ↵   ·   ↑ ↓  adjust   ·   Tab  next unit   ·   Back  Esc", fontSize = px(12),
+                 fontFamily = FONT, color = "on_surface_variant", opacity = 0.8, maxLines = 1 }),
+    }),
+  }
+  local now = noctalia.nowMs()
+  retarget(cardW, LIST_W, 180, "outQuart", now)
+  retarget(cardH, barHeight() + 1 + bodyH + 1 + FOOTER_H, 180, "outQuart", now)
+  paint()
+  setSubmap()
+end
+
+-- While the setter is open, its running timers count down: a redraw each second.
+local function tickTimer(mine)
+  after(1, guarded("timer", function()
+    if not timerOn or closing or mine ~= timerTick then return end
+    if #runningTimers() > 0 then render() end
+    tickTimer(mine)
+  end))
+end
+
+openTimer = function(from)
+  timerOn = true
+  timerFrom = from or ""
+  seq += 1   -- answers still coming for the search are dropped
+  answers, flat = {}, {}
+  actionsOn, confirm = false, nil
+  text = ""
+  inputGen += 1
+  TimerSet.start()
+  timerTick += 1
+  tickTimer(timerTick)
+  render()
+end
+
+closeTimer = function()
+  timerOn = false
+  timerTick += 1
+  text = timerFrom
+  inputGen += 1
+  run()
+end
+
 local function renderCrash()
   content = {
     searchBar("Spotlight Search", ui.glyph({ name = "alert-triangle", size = px(22), color = "error" })),
@@ -929,6 +1037,10 @@ render = function()
   end
   if lumen then
     renderLumen()
+    return
+  end
+  if timerOn then
+    renderTimer()
     return
   end
   local sections
@@ -1200,6 +1312,10 @@ activateRow = function(r, alt, args)
     openFace(res.face, text)
     return
   end
+  if type(res) == "table" and res.timer then
+    openTimer(text)
+    return
+  end
   if type(res) == "table" and res.lumen ~= nil then
     startLumen(res.lumen)
     return
@@ -1280,6 +1396,8 @@ local function back()
     run()
   elseif lumen then
     lumenLeave()
+  elseif timerOn then
+    closeTimer()
   elseif argRow then
     leaveArg()
   else
@@ -1321,6 +1439,19 @@ local ipc = guarded("ipc", function(event, payload)
       closeFace()
     end
     setSubmap()
+    return
+  end
+  if timerOn and (event == "up" or event == "down" or event == "tab" or event == "alt") then
+    if event == "tab" then
+      TimerSet.nextUnit(1)
+    elseif event == "alt" then
+      if TimerSet.submit() then close() end
+      return
+    else
+      TimerSet.adjust(event == "up" and 1 or -1)
+    end
+    touched = os.clock()
+    render()
     return
   end
   if event == "escape" or event == "backspace" then

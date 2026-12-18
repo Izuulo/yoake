@@ -36,6 +36,21 @@ plugin yoake/timers:svc all add …`, so the two plugins share no code.
 The bar layout lives in `settings.toml` once Noctalia's Settings window has saved it (it wins over `config.toml`), so
 the widget was added there too, after the workspaces; `config.toml` has it in `start` for a fresh state.
 
+### The timer setter (`> Timer`)
+
+Added the same day: a **Timer** action (`actions.luau`, so it has an alias, a hotkey and a favourite like any other)
+whose Enter grows the card into a setter instead of running a command, the way `~` grows it into Tankobon's face
+(`timerset.luau` holds the state and builds the body; `layer.luau`'s `renderTimer` draws it):
+
+- A big H:MM:SS (5:00 to start), each unit a tile with chevrons above and below; the selected one is lit. ↑ ↓ change
+  it (an hour, a minute, 5 seconds), Tab moves to the next, a click selects one. Presets: 1m 3m 5m 10m 15m 25m 30m
+  45m 1h.
+- The bar is a "Timer" chip and the timer's name. A length typed there (`10m tea`, `3pm`) sets the time too ("From
+  what you typed: …"); anything else is just the name.
+- Under it, the running timers (soonest first, paused last) with pause / resume and cancel, counting down.
+- Enter (or Ctrl+Enter) starts it and closes; Esc goes back to the search. The submap is `spotlight-nested`, so ↑ ↓,
+  Tab and Esc reach the card. A hotkey on Timer opens Spotlight straight in the setter (`svc.luau`).
+
 ## Lumen in the card
 
 `lumen ask <question>` (and `ask --in <id>` for a follow-up) prints JSON lines: `searching`, `sources`, `chunk`s,
