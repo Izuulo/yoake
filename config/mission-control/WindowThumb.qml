@@ -212,6 +212,18 @@ Item {
             }
         }
 
+        // outline (tsukiyo's): thin and faint, the primary colour when hovered or held. Inside the body, before the
+        // close button, so the button draws over it (drawn after the body, it covered the button)
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -2
+            radius: 14
+            color: "transparent"
+            opacity: Math.max(0, Math.min(1, thumb.p))
+            border.width: thumb.hl > 0.5 ? 3 : 1
+            border.color: Qt.tint(Qt.alpha(thumb.c.outline, 0.4), Qt.alpha(thumb.c.primary, thumb.hl))
+        }
+
         // close window (hover)
         Rectangle {
             visible: thumb.hovered && !thumb.dragging && thumb.p > 0.95
@@ -234,18 +246,6 @@ Item {
                 onTapped: thumb.win.ov.closeWindow(thumb.address)
             }
         }
-    }
-
-    // outline (tsukiyo's): thin and faint, the primary colour when hovered or held
-    Rectangle {
-        x: body.x - 2; y: body.y - 2
-        width: body.width + 4; height: body.height + 4
-        scale: body.scale
-        radius: 14
-        color: "transparent"
-        opacity: Math.max(0, Math.min(1, thumb.p)) * body.opacity
-        border.width: thumb.hl > 0.5 ? 3 : 1
-        border.color: Qt.tint(Qt.alpha(thumb.c.outline, 0.4), Qt.alpha(thumb.c.primary, thumb.hl))
     }
 
     // title under the window, in a pill, on hover
