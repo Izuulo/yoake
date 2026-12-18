@@ -30,9 +30,9 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("sh -c 'printf %s \"$1\" > \"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/skwd-favourites\"' sh '"
         .. home .. "/.config/hypr/scripts/wallsync'")
 
-    -- Exposé (Super+Tab) and Switch Magic (Alt+Tab), Omarchy plugins in yoake's own Quickshell host. It leaves with
-    -- Noctalia, like wallsync (scripts/plugins-host; tools/plugins-host-install fetches the plugins)
-    hl.exec_cmd(home .. "/.config/hypr/scripts/plugins-host")
+    -- Mission Control (Super+Tab, the top-left hot corner): a Quickshell daemon with live window previews. It leaves
+    -- with Noctalia, like wallsync (scripts/mission-control)
+    hl.exec_cmd(home .. "/.config/hypr/scripts/mission-control")
 
     -- kigae's "Switching to ..." overlay right after a switch, until Noctalia's bar is up (does nothing otherwise)
     hl.exec_cmd("command -v kigae >/dev/null && kigae splash in")

@@ -51,17 +51,19 @@ them. It is two things in one repo:
 
 ### One shell for everything
 Noctalia is the bar, launcher, notifications, OSD, clipboard history, emoji picker, control centre, wallpaper, lock
-screen, screenshots and session menu. Nothing from Caelestia runs. The one outside piece: Exposé and Switch Magic
-(below), two Omarchy plugins in a small Quickshell host of their own (`config/plugins-host`).
+screen, screenshots and session menu. Nothing from Caelestia runs. The one outside piece: Mission Control (below), a
+small Quickshell daemon of its own (`config/mission-control`), because Noctalia's plugins can't show live window
+previews.
 
-### Exposé and Switch Magic
-<kbd>Super</kbd>+<kbd>Tab</kbd> (or the top-left corner) shows every window as a live preview, macOS-style: type to
-filter, <kbd>Space</kbd> for Quick Look, <kbd>Tab</kbd> for this workspace only, drag a window onto a workspace to move
-it ([Exposé](https://github.com/kristofferr/omarchy-expose) by Kristoffer Risanger).
-<kbd>Alt</kbd>+<kbd>Tab</kbd> is [Switch Magic](https://github.com/renanmt/switch-magic) by Renan Tonheiro: a grid of
-every window, a fan of this monitor's (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd>), or the workspaces
-(<kbd>Alt</kbd>+<kbd>Super</kbd>+<kbd>Tab</kbd>). Both take Noctalia's wallpaper colours and follow every change.
-Taken from [batou-shell](https://github.com/garpu-ng/batou-shell); `tools/plugins-host-install` fetches them.
+### Mission Control, grown out of the bar
+<kbd>Super</kbd>+<kbd>Tab</kbd> (or the pointer resting in the top-left corner) unfolds the top bar down into a sheet of
+the same glass, on every monitor: that monitor's five desktops along the top as live minis, and the current desktop's
+windows spread out below as live previews that fly out of the windows themselves. Click a window to go to it, drag it
+onto a desktop to move it there, onto another window to swap the two, or onto the other monitor; drag a desktop along
+the row to reorder the desktops (both monitors' halves while they're linked, <kbd>Super</kbd>+<kbd>K</kbd>). Scroll,
+<kbd>←</kbd>/<kbd>→</kbd> or <kbd>1</kbd>–<kbd>5</kbd> slide between desktops; <kbd>Esc</kbd> or a click on nothing
+folds it back into the bar. It takes Noctalia's wallpaper colours, the bar's opacity and Noctalia's animation settings.
+Taken from yomichi's Mission Control (`scripts/mission-control` starts it).
 
 ### Spotlight as the launcher
 <kbd>Super</kbd> or <kbd>Super</kbd>+<kbd>Space</kbd> opens tsukiyo's Spotlight look, rebuilt as a Noctalia plugin
@@ -238,8 +240,8 @@ it isn't committed. Linked workspaces pair a main and a side monitor (DP-3 and D
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd> | skwd's full picker (views, Wallhaven and Workshop downloads) |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> · <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>,</kbd> | control centre · Noctalia's settings |
 | <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> | dark ⇄ light |
-| <kbd>Super</kbd>+<kbd>Tab</kbd> | Exposé: every window (type to filter, <kbd>Space</kbd> Quick Look) |
-| <kbd>Alt</kbd>+<kbd>Tab</kbd> · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> · <kbd>Alt</kbd>+<kbd>Super</kbd>+<kbd>Tab</kbd> | Switch Magic: every window · this monitor · workspaces |
+| <kbd>Super</kbd>+<kbd>Tab</kbd> · top-left corner | Mission Control: every window and the desktops |
+| <kbd>Alt</kbd>+<kbd>Tab</kbd> | window switcher (Noctalia's) |
 | <kbd>Super</kbd>+<kbd>T</kbd> / <kbd>N</kbd> / <kbd>W</kbd> / <kbd>C</kbd> / <kbd>E</kbd> | kitty / Neovim / browser / editor / files |
 | <kbd>Super</kbd>+<kbd>Q</kbd> · <kbd>F</kbd> · <kbd>Alt</kbd>+<kbd>Space</kbd> | close · fullscreen · float |
 | <kbd>Super</kbd>+<kbd>1…0</kbd> · <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>1…0</kbd> | go to · move to workspace (1–5 main screen, 6–0 side) |

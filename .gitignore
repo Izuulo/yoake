@@ -5,6 +5,3 @@ __pycache__/
 # tsukiyo's matugen writes these into ~/.config/hypr, which is this folder under yoake; nothing here loads them
 config/hypr/colors.lua
 config/hypr/hyprlock-colors.conf
-
-# the plugin host's plugin checkouts (tools/plugins-host-install)
-config/plugins-host/omarchy/plugins/

@@ -1,6 +1,7 @@
 # Exposé and Switch Magic in yoake
 
-Status: **built 2026-12-17** (branch `expose-switch-magic`).
+Status: **built 2026-12-17** (branch `expose-switch-magic`), **replaced by Mission Control the same day**
+(`2026-12-17-mission-control-design.md`): Exposé and Switch Magic and their plugin host are removed.
 
 ## What I asked for
 

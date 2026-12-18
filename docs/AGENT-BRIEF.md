@@ -203,6 +203,9 @@ include at it).
    **2026-12-17:** Super+Tab and Alt+Tab are done the other way: Exposé + Switch Magic from batou-shell in
    `config/plugins-host` (spec `docs/specs/2026-12-17-expose-switch-magic-design.md`). tsukiyo's Mission Control isn't
    ported. Linked workspaces / page indicator are still open.
+   **2026-12-17 (later):** Exposé and Switch Magic are gone (the whole plugin host). Super+Tab is yomichi's Mission
+   Control after all, ported to `config/mission-control` and grown out of the bar (spec
+   `docs/specs/2026-12-17-mission-control-design.md`); Alt+Tab is Noctalia's window switcher again.
 7. **Lock screen built 2026-12-13** (bold monospace clock + date on DP-3, slim password field low down, wallpaper sharp and darker on both; README "A quiet lock screen"). Greeter still as below.
    **Lock screen + greeter (original ask):** login box only on the main monitor (DP-3), weather/media like tsukiyo. Noctalia has
    `greeter-sync` and its own greeter. **My real login is tsukiyo's greetd greeter. Don't replace it.**
