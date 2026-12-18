@@ -67,6 +67,22 @@ PATCHES = [
     (EX, 'WallpaperSource.qml',
      'property string backgroundLink: Quickshell.env("HOME") + "/.local/state/omarchy/current/background"',
      'property string backgroundLink: Quickshell.env("EXPOSE_BACKGROUND") || (Quickshell.env("HOME") + "/.local/state/omarchy/current/background") /* yoake */'),
+    # Look: a Nerd Font magnifier instead of the tiny ⌕, in the muted text colour (batou-shell does the same)
+    (EX, 'Overview.qml',
+     '''                                text: "⌕"
+                                textFormat: Text.PlainText
+                                color: Commons.Color.menu.text''',
+     '''                                text: String.fromCodePoint(0xF002) /* yoake */
+                                textFormat: Text.PlainText
+                                color: Commons.Color.muted'''),
+    # Display tiles: "ASUS" / "LG" (EXPOSE_DISPLAY_LABELS, "DP-3=ASUS;DP-1=LG", from scripts/plugins-host) instead of
+    # the connector names
+    (EX, 'WorkspaceStrip.qml',
+     'import QtQuick.Effects\n',
+     'import QtQuick.Effects\nimport Quickshell /* yoake */\n'),
+    (EX, 'WorkspaceStrip.qml',
+     'text: displayTile.modelData.name\n',
+     'text: ((";" + (Quickshell.env("EXPOSE_DISPLAY_LABELS") || "") + ";").match(new RegExp(";" + displayTile.modelData.name + "=([^;]+);")) || [0, displayTile.modelData.name])[1] /* yoake */\n'),
 ]
 
 for plugin, rel, old, new in PATCHES:

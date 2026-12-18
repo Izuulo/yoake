@@ -8,8 +8,8 @@ heading = 14
 
 [menu]
 background = "background"
-background-alpha = 0.88
-text = "foreground"
+# glass: Exposé dims and blurs the screen behind it already, so the search field can stay light
+background-alpha = 0.6
 border = "foreground"
 border-alpha = 0.12
 border-width = 1
@@ -22,14 +22,12 @@ selected-text = "foreground"
 [popups]
 background = "background"
 background-alpha = 0.92
-text = "foreground"
 border = "foreground"
 border-alpha = 0.12
 border-width = 1
 
 [tooltip]
 background = "background"
-text = "foreground"
 border = "foreground"
 border-alpha = 0.12
 border-width = 1
