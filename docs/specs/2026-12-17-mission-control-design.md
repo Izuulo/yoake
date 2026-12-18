@@ -53,77 +53,30 @@ Status: **approved and built 2026-12-17** (branch `mission-control`). Brief: `do
   linked versus unlinked scope, and that windows on other monitors are left alone. A launcher test covers `bash -n`,
   the `env -u` order, `qs -n -p`, and the usage text.
 
-## How it looks
+## How it looks (redone 2026-12-17: tsukiyo's Super+Tab)
 
+The first build (a full-height sheet the bar's width, the windows inside it) looked like a blurred block dropped over
+the screen. Finn wanted tsukiyo's Caelestia Super+Tab (`~/tsukiyo/shell/modules/pages/`) with Noctalia's bar in place
+of Caelestia's frame, so it is now that:
 
-```
- ┌╮ 1 2 3 4 5            20:51            ◔◔ … ⏻ ╭┐   ← the bar (unchanged, not dimmed)
- │                                            │   ← the bar's sides carry straight down
- │   [ 1 ][ 2 ][ 3 ][ 4 ][ 5 ]                │      desktop cards (live minis), centred
- │                                            │
- │     ┌──────────┐   ┌──────────┐            │
- │     │  window  │   │  window  │            │      the spread: live previews
- │     └──────────┘   └──────────┘            │
- │       title           title                │
- ╰────────────────────────────────────────────╯   ← rounded bottom corners
-```
-
-- **Size:** the sheet has **exactly the bar's width and x**, from the bar's bottom edge down to 24 px above the screen's
-  bottom. It's the bar growing taller, not a card hung under it.
-  - The bar's straight sides continue down, so there is no join to flare. The bar's own top flares into the screen edge
-    stay, and the sheet's bottom corners take the 18 px Spotlight radius.
-  - On DP-3 that is x 89–2471, y 34–1416. On DP-1 (portrait) it is x 89–1351, y 34–2536.
-  - The thin strips beside and below the sheet get no dim; I'll decide that after the screenshots.
-  - Alternative, if you'd rather: a narrower card with concave flares at the join, as Spotlight has. I'd only do this if
-    the full-width sheet feels too heavy.
-- **Geometry from the bar, not constants.** The daemon reads it itself:
-  - `hyprctl layers -j` gives the `noctalia-bar-default` layer's x, width and height per monitor (the bar has no
-    shadow, so its surface is its shape);
-  - `noctalia msg config-get bar.default.radius` / `background_opacity` give the rest;
-  - these are re-read on `configreloaded`, on monitor changes and on every open.
-- **Glass:** a Hyprland layer rule gives the Mission Control layer `blur`, `ignore_alpha` and **order 1 on the top
-  layer**, as for Spotlight and Noctalia's panels.
-  - Its blur therefore sees the bar's area blurred but untinted (yoake/glass at order 2), so there's no dark band along
-    the join.
-  - The sheet's fill is the palette's `surface` at the bar's `background_opacity` (0.6 now, read live), so the bar and
-    the sheet are one tint.
-  - The sheet has no outline across the join.
-  - Over a fullscreen window the bar is hidden. The layer then goes to Overlay, and the sheet hangs from the screen
-    top with rounded top corners too.
-- **Calm elements:**
-  - No connector names, monitor labels, `+` or `×`, and no near-black text.
-  - Desktop cards are live minis on the monitor's own wallpaper (`noctalia msg wallpaper-get <output>`). There is one
-    radius for every card and thumb (12). The current desktop gets a 2 px `primary` ring. A drop target grows with a
-    `primary` ring, not the old green badge.
-  - Window titles are one line in `on_surface`, under each thumb, in fontconfig `monospace` (FiraCode Nerd Font) at
-    one size.
-- **Colours:** `~/.local/state/yoake/skwd-colors.json` is already hex (`primary`, `surface`, `on_surface`, …) and is
-  watched by a FileView. Any value that isn't `#rrggbb` is ignored, falling back to the defaults, so a role name can
-  never reach a QML colour (the black-text trap from Exposé).
+- **Backdrop:** the monitor's own Noctalia wallpaper, sharp, under a black scrim at 0.35 (Caelestia's), fading in
+  quickly as the windows start to move, so it hides the real windows.
+- **Drawer:** the five desktop cards (live minis on the wallpaper, 120 px tall at the screen's aspect, less on the
+  portrait DP-1 so they fit), padded, centred under the bar. It slides down out of the bar's bottom edge (clipped
+  there) as Caelestia's drawers do, with concave flares into the bar and rounded bottom corners (18).
+- **One glass with the bar:** the layer is at Hyprland order 3, under yoake/glass (2), so the bar's glass blurs this
+  backdrop. The drawer frosts the same picture in QML: blurred wallpaper, the scrim, Hyprland's default blur contrast
+  (0.8916) and brightness (0.8172), then the bar's surface colour at the bar's opacity. Measured at the join: 60 → 60
+  (DP-3), 61 → 61 (DP-1).
+- **Windows:** at most 75% of their real size, in a grid below the drawer; a thin outline, a primary ring when hovered
+  or held, the title in a pill on hover. Current desktop card: a 3 px primary ring.
 
 ## Motion
 
-The timings below scale by `shell.animation.speed`. `shell.animation.enabled = false` makes them all instant. Both are
-read from `noctalia msg config-get` at start and when `settings.toml` changes.
-
-- **Open (≈ 220 ms):** the sheet's height unfolds from 0 to full (OutCubic), with everything inside clipped to it.
-  - The desktop-card row rides the unfolding edge and fades in over the first half.
-  - About 60 ms in, the window thumbs fly from their windows' real positions into the spread (OutQuart, as now).
-  - Because everything is clipped to the sheet, nothing that differs from the real windows is on screen at p = 0.
-    That makes the existing snap rule (no difference between thumb and real window at p = 0) hold by construction.
-    The `opacity: min(1, p*2.5)` ramp stays.
-- **Close (≈ 170 ms):** the reverse. The thumbs fly back to their windows while the sheet folds up into the bar
-  (InOutQuad), uncovering the real windows under its retreating edge.
-  - The `closing` timer still holds off data refreshes until the close is done.
-  - Opening and closing quickly reverses the animation from wherever it is.
-- **Everything else carries over unchanged:**
-  - shared captures through ShaderEffectSource;
-  - sticky last frame;
-  - capture retries;
-  - `pendingSwap` / `reorderHold`;
-  - global drag coordinates across monitors;
-  - the slide between desktops on scroll or ←/→;
-  - Esc, Enter, and 1–5.
+Caelestia's expressive default spatial curve (bezier 0.38, 1.21, 0.22, 1: a slight overshoot), 500 ms, both ways, for
+the drawer and the windows together; scaled by `shell.animation.speed`, instant with `shell.animation.enabled = false`.
+The windows' copies fade in over the first 40% (p × 2.5), the backdrop over the first third. The rest (shared captures,
+sticky frames, pendingSwap / reorderHold, global drag coordinates, desktop slide) is unchanged.
 
 ## Removing Exposé and Switch Magic
 

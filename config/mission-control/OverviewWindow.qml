@@ -1,6 +1,8 @@
-// One monitor's Mission Control: Noctalia's top bar unfolds into a sheet of the same glass, holding the row of this
-// monitor's desktops and the current desktop's windows spread out below it.
+// One monitor's Mission Control, as tsukiyo's Super+Tab on Caelestia: a drawer of this monitor's desktops slides out
+// of Noctalia's top bar, and the current desktop's windows shrink out of where they are into a spread over the
+// monitor's wallpaper (dimmed), which hides the real windows.
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
@@ -17,7 +19,8 @@ PanelWindow {
     readonly property int off: ov.offsetFor(screen?.name ?? "")
     readonly property int activeId: mon?.activeWorkspace?.id ?? -1
     readonly property bool isFocused: Hyprland.focusedMonitor === mon
-    // a fullscreen window hides the bar (and covers the top layer): the sheet goes on the overlay layer and floats
+    // a fullscreen window hides the bar (and covers the top layer): Mission Control goes on the overlay layer and the
+    // drawer hangs from the screen's top edge
     readonly property bool fullscreen: mon?.activeWorkspace?.lastIpcObject?.hasfullscreen === true
 
     // 0 = closed, 1 = fully open. `go` flips a moment after the surface is mapped, so the animation never runs while
@@ -31,16 +34,18 @@ PanelWindow {
     }
     // true once the open animation is done: expensive capture work waits for it
     property bool settled: false
-    Timer { id: settleTimer; interval: win.ov.dur(220) + 120; onTriggered: win.settled = true }
+    Timer { id: settleTimer; interval: win.ov.dur(500) + 60; onTriggered: win.settled = true }
     Connections {
         target: win.ov
         function onOpenChanged() { if (win.ov.open) settleTimer.restart(); else { settleTimer.stop(); win.settled = false } }
     }
-    // the sheet unfolds (OutCubic, as Noctalia's attached panels) and folds back up (InOutQuad)
-    Behavior on p { NumberAnimation { duration: win.ov.dur(win.ov.open ? 220 : 180); easing.type: win.ov.open ? Easing.OutCubic : Easing.InOutQuad } }
-    // the windows' part of the motion: starts a quarter in on the way open (the desktop row comes first), and is done
-    // a quarter before the end on the way closed, so the thumbs are back on their windows while the sheet still folds
-    readonly property real pt: Math.max(0, Math.min(1, (p - 0.25) / 0.75))
+    // Caelestia's motion (its drawers and tsukiyo's spread): Material's expressive default spatial curve, 500 ms, with
+    // a slight overshoot, the same both ways; the drawer and the windows move together on it
+    Behavior on p {
+        NumberAnimation { duration: win.ov.dur(500); easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1, 1, 1] }
+    }
+    readonly property real pt: p
+    readonly property real fade: Math.max(0, Math.min(1, p))   // p overshoots a little: opacities stay in 0..1
 
     visible: ov.open || p > 0.001
     color: "transparent"
@@ -50,15 +55,11 @@ PanelWindow {
     WlrLayershell.namespace: "yoake-mission-control"
     WlrLayershell.keyboardFocus: ov.open && isFocused ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    // ---------- the sheet: the bar, grown down ----------
+    // ---------- the bar the drawer hangs from ----------
+    // Its bottom edge (`hyprctl layers -j`, shell.qml); over a fullscreen window there's no bar: the screen's top edge.
     readonly property var bar: fullscreen ? null : (ov.bars[screen?.name ?? ""] ?? null)
-    readonly property real barR: Math.min(ov.barRadius, (bar?.h ?? 0) / 2)
-    readonly property real sheetX: bar ? bar.x : 89
-    readonly property real sheetW: bar ? bar.w : width - 2 * sheetX
-    readonly property real sheetTop: bar ? bar.y + bar.h : 24
-    readonly property real sheetH: Math.max(0, height - sheetTop - 24)
-    readonly property real radius: 18
-    readonly property real shownH: Math.round(sheetH * p)
+    readonly property real barBottom: bar ? bar.y + bar.h : 0
+    readonly property real radius: 18          // the drawer's bottom corners and its flares into the bar
 
     // ---------- data ----------
     function windowsOn(wsId) {
@@ -75,27 +76,33 @@ PanelWindow {
     readonly property var current: windowsOn(activeId)
 
     // ---------- layout ----------
-    // in monitor coordinates, inside the sheet: the desktop row at its top, the spread below
-    readonly property real stripH: cardH + 56
-    readonly property real cardH: height > width ? 150 : Math.round(Math.min(104, sheetH * 0.08 + 20))   // portrait: taller, as the cards are narrow
-    readonly property real cardW: cardH * width / Math.max(1, height)
-    readonly property rect area: Qt.rect(sheetX + 64, sheetTop + stripH + 16, sheetW - 128, sheetH - stripH - 64)
+    // in monitor coordinates. The drawer: a row of cards (tsukiyo: 120 px tall at the screen's aspect, less on a
+    // portrait screen so five fit), padded; the spread below it, windows at most 75% of their real size.
+    readonly property real cardH: Math.round(Math.min(120, (width - 2 * pad - 4 * 18) / 5 * height / Math.max(1, width)))
+    readonly property real cardW: Math.round(cardH * width / Math.max(1, height))
+    readonly property real pad: 18
+    readonly property real drawerW: 5 * cardW + 4 * 18 + 2 * pad
+    readonly property real drawerH: cardH + 30 + 2 * pad      // 30: the number under each card
+    readonly property real drawerX: Math.round((width - drawerW) / 2)
+    readonly property real stripH: drawerH
+    readonly property rect area: Qt.rect(90, barBottom + drawerH + 45, width - 180, height - barBottom - drawerH - 90)
+    readonly property real maxScale: 0.75
 
     // Pick the row count that lets the windows be as big as possible; never upscale.
     function layout(list) {
         const n = list.length
         if (n === 0) return []
-        const gap = 36
+        const gap = 40
         let best = null
         for (let rows = 1; rows <= n; rows++) {
             const cols = Math.ceil(n / rows)
             const cw = (area.width - gap * (cols - 1)) / cols
-            const ch = (area.height - gap * (rows - 1) - 34 * rows) / rows   // 34 = title under each
+            const ch = (area.height - gap * (rows - 1) - 30 * rows) / rows   // 30 = room for the hover title
             if (cw <= 0 || ch <= 0) continue
             let total = 0
             const sizes = list.map(t => {
                 const g = geom(t)
-                const s = Math.min(1, cw / g.w, ch / g.h)
+                const s = Math.min(win.maxScale, cw / g.w, ch / g.h)
                 total += g.w * s * g.h * s
                 return { w: g.w * s, h: g.h * s }
             })
@@ -103,7 +110,7 @@ PanelWindow {
         }
         if (!best) return list.map(t => geom(t))
         const out = []
-        const rowH = best.ch + 34
+        const rowH = best.ch + 30
         const top = area.y + (area.height - (best.rows * rowH + gap * (best.rows - 1))) / 2
         for (let r = 0; r < best.rows; r++) {
             const items = best.sizes.slice(r * best.cols, (r + 1) * best.cols)
@@ -213,98 +220,122 @@ function step(d) {   // slide to the neighbouring desktop
     if (cur >= 1 && n >= 1 && n <= ov.spaces) ov.gotoWorkspace(off + n, false)
 }
 
-    // ---------- the sheet ----------
-    // Glass like the bar's: the palette's surface colour at the bar's opacity, blurred by Hyprland (desk/rules.lua puts
-    // this layer under the bar's tint, as Spotlight). Its height unfolds from the bar's bottom edge; the corner pieces fill
-    // the bar's rounded bottom corners, so bar and sheet read as one shape.
-    readonly property color glass: Qt.alpha(c.surface, ov.barOpacity)
-    Rectangle {
-        id: sheet
-        x: win.sheetX; y: win.sheetTop
-        width: win.sheetW; height: win.shownH
-        visible: height > 0
-        color: win.glass
-        topLeftRadius: win.bar ? 0 : Math.min(win.radius, height / 2)
-        topRightRadius: topLeftRadius
-        bottomLeftRadius: Math.min(win.radius, height / 2)
-        bottomRightRadius: bottomLeftRadius
+    // ---------- the backdrop: the monitor's wallpaper, dimmed, over the real windows ----------
+    // (tsukiyo's: Caelestia's scrim at 0.35.) It fades in as the windows shrink away from their real spots, so at 0
+    // the copies sit exactly on the real windows. It covers the bar's area too: desk/rules.lua draws this layer under
+    // yoake/glass, so the bar blurs this backdrop, and the drawer below frosts the same picture to match it.
+    Image {
+        id: wall
+        anchors.fill: parent
+        source: win.ov.wallpaperFor(win.screen?.name ?? "")
+        fillMode: Image.PreserveAspectCrop
+        sourceSize: Qt.size(win.width, win.height)
+        asynchronous: true
+        // ahead of the windows' own fade (p * 2.5): the real windows are hidden before their copies have moved far
+        opacity: Math.min(1, win.fade * 3)
+        visible: opacity > 0
     }
-    Repeater {   // left and right: the square beside the bar's bottom corner, less the bar's quarter circle
-        model: win.bar && win.barR > 0 ? 2 : 0
+    Rectangle { anchors.fill: parent; color: "black"; opacity: 0.35 * Math.min(1, win.fade * 3); visible: opacity > 0 }
+
+    // ---------- the drawer: slides out of the bar's bottom edge ----------
+    // Caelestia's drawer motion: it moves down from behind its edge (clipped there) as it fades in. Glass like the
+    // bar: the backdrop blurred, dimmed and tinted with the bar's surface colour at the bar's opacity. Square where it
+    // meets the bar, with concave flares curving into it; rounded at the bottom.
+    readonly property real drawerOff: (-drawerH - 5) * (1 - p)
+    readonly property real shownH: Math.max(0, drawerH + drawerOff)      // how much is out below the bar
+    // the flares and bottom corners shrink while only a few px are out, so a sliver never hangs 18 px curves
+    readonly property real flareR: bar ? Math.min(radius, shownH / 2) : 0
+    readonly property real cornerR: Math.min(radius, shownH / 2)
+    readonly property color glass: Qt.alpha(c.surface, ov.barOpacity)
+    Item {
+        id: drawer
+        x: win.drawerX - win.flareR
+        y: win.barBottom
+        width: win.drawerW + 2 * win.flareR
+        height: win.shownH
+        visible: height > 0.5
+        clip: true
+
+        // glass, cut to the drawer's shape below
+        Item {
+            anchors.fill: parent
+            layer.enabled: true
+            layer.effect: MultiEffect { maskEnabled: true; maskSource: shapeMask }
+            MultiEffect {
+                source: wall
+                x: -drawer.x
+                y: -drawer.y
+                width: win.width
+                height: win.height
+                blurEnabled: true
+                blurMax: 64
+                blur: 1
+                autoPaddingEnabled: false
+            }
+            Rectangle { anchors.fill: parent; color: "black"; opacity: 0.35 }
+            // what Hyprland's blur does to the bar's glass (its defaults, desk/look.lua leaves them): contrast 0.8916
+            // around 0.5, then brightness 0.8172, i.e. x * 0.7286 + 0.0443: black at 0.2376, then white at 0.0443
+            Rectangle { anchors.fill: parent; color: "black"; opacity: 0.2376 }
+            Rectangle { anchors.fill: parent; color: "white"; opacity: 0.0443 }
+            Rectangle { anchors.fill: parent; color: win.glass }
+        }
+        // The shape: the flares (quarter circles cut out beside the top corners), straight sides, rounded bottom.
         Shape {
-            required property int index
-            readonly property real r: win.barR
-            visible: win.shownH > 0
-            x: index === 0 ? win.sheetX : win.sheetX + win.sheetW - r
-            y: win.sheetTop - r
-            width: r; height: r
-            transform: Scale { origin.x: width / 2; xScale: index === 0 ? 1 : -1 }
+            id: shapeMask
+            anchors.fill: parent
+            visible: false
+            layer.enabled: true
             preferredRendererType: Shape.CurveRenderer
+            readonly property real r: win.flareR
+            readonly property real k: win.cornerR
+            readonly property real w: width
+            readonly property real h: height
             ShapePath {
                 strokeWidth: -1
-                fillColor: win.glass
+                fillColor: "white"
                 startX: 0; startY: 0
-                PathLine { x: 0; y: r }
-                PathLine { x: r; y: r }
-                PathArc { x: 0; y: 0; radiusX: r; radiusY: r; direction: PathArc.Clockwise }
+                PathLine { x: shapeMask.w; y: 0 }
+                PathArc { x: shapeMask.w - shapeMask.r; y: shapeMask.r; radiusX: shapeMask.r; radiusY: shapeMask.r; direction: PathArc.Counterclockwise }
+                PathLine { x: shapeMask.w - shapeMask.r; y: shapeMask.h - shapeMask.k }
+                PathArc { x: shapeMask.w - shapeMask.r - shapeMask.k; y: shapeMask.h; radiusX: shapeMask.k; radiusY: shapeMask.k; direction: PathArc.Clockwise }
+                PathLine { x: shapeMask.r + shapeMask.k; y: shapeMask.h }
+                PathArc { x: shapeMask.r; y: shapeMask.h - shapeMask.k; radiusX: shapeMask.k; radiusY: shapeMask.k; direction: PathArc.Clockwise }
+                PathLine { x: shapeMask.r; y: shapeMask.r }
+                PathArc { x: 0; y: 0; radiusX: shapeMask.r; radiusY: shapeMask.r; direction: PathArc.Counterclockwise }
+            }
+        }
+
+        // the desktops, sliding down with the drawer
+        Row {
+            id: cards
+            x: win.flareR + win.pad
+            y: win.drawerOff + win.pad
+            spacing: 18
+            Repeater {
+                id: cardRep
+                model: win.ov.spaces
+                DesktopCard {
+                    required property int index
+                    num: index + 1
+                    wsId: win.off + index + 1
+                    win: ovw
+                }
             }
         }
     }
 
-    // ---------- inside the sheet: clipped to it as it unfolds ----------
-    Item {
-        id: clipBox
-        x: win.sheetX; y: win.sheetTop
-        width: win.sheetW; height: win.shownH
-        clip: true
-        Item {
-            // monitor coordinates inside
-            x: -win.sheetX; y: -win.sheetTop
-            width: win.width; height: win.height
-
-            // ---------- the desktop strip ----------
-            Item {
-                id: strip
-                height: win.stripH
-                x: win.sheetX
-                width: win.sheetW
-                y: win.sheetTop - win.stripH * 0.3 * (1 - win.p)
-                opacity: Math.min(1, win.p * 2)
-
-                Row {
-                    id: cards
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 24
-                    spacing: 22
-
-                    Repeater {
-                        id: cardRep
-                        model: win.ov.spaces
-                        DesktopCard {
-                            required property int index
-                            num: index + 1
-                            wsId: win.off + index + 1
-                            win: ovw
-                        }
-                    }
-                }
-            }
-
-            // the windows, flying from where they really are (WindowThumb, p = win.pt)
-            Spread {
-                win: ovw
-                wsId: win.prevId
-                visible: slideAnim.running
-                x: -win.dir * win.width * win.slide
-            }
-            Spread {
-                id: spreadNow
-                win: ovw
-                wsId: win.shownId
-                x: win.dir * win.width * (1 - win.slide)
-            }
-
-        }
+    // ---------- the windows: shrink out of where they are into the spread (two layers, so desktops slide) ----------
+    Spread {
+        win: ovw
+        wsId: win.prevId
+        visible: slideAnim.running
+        x: -win.dir * win.width * win.slide
+    }
+    Spread {
+        id: spreadNow
+        win: ovw
+        wsId: win.shownId
+        x: win.dir * win.width * (1 - win.slide)
     }
 
     // ---------- drag & drop (state lives in ov: a drag may start on one monitor and end on the other) ----------
