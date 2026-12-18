@@ -280,9 +280,9 @@ QtObject {
   // component follows the fontconfig alias `omarchy-font-set` writes.
   // Themes can override per-token via [font] in shell.toml, but the
   // family stays system-wide.
-  // yoake: Noctalia's font (config/noctalia/config.toml font_family).
-  // "monospace" often resolves to Noto Sans Mono outside Omarchy.
-  property string fontFamily: "JetBrainsMono Nerd Font"
+  // yoake: the system's monospace font, as fontconfig has it (FiraCode Nerd Font here, the bar's family too), so a
+  // change of the system font reaches Exposé and Switch Magic with no edit here.
+  property string fontFamily: "monospace"
 
   // The concrete family `monospace` resolves to right now, e.g.
   // "JetBrainsMono Nerd Font". Bind `font.family` to `fontFamily` (so the
