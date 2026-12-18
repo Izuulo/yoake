@@ -47,7 +47,8 @@ function M.defaults()
     cardOpacity = 90,            -- the floating card's opacity, % (card.luau); attached, it matches the bar
     border = true,               -- the outline round the card (card.luau)
     borderWidth = 1,             -- its width, px, 1 to 4
-    onOpen = "bar",              -- bar: just the search bar; home: favourites and suggestions under it
+    onOpen = "bar",              -- bar: just the search bar; home: favourites and suggestions under it; down: the
+                                 -- bar, and ↓ shows them
     keepSearch = 0,
     engine = M.ENGINES[1].url,
     root = { apps = true, windows = true, actions = true, quicklinks = true, snippets = true, scripts = true,
@@ -141,7 +142,7 @@ function M.normalize(raw)
   p.cardOpacity = math.clamp(math.floor(tonumber(raw.cardOpacity) or d.cardOpacity), 0, 100)
   p.border = raw.border ~= false
   p.borderWidth = math.clamp(math.floor(tonumber(raw.borderWidth) or d.borderWidth), 1, M.BORDER_MAX)
-  p.onOpen = oneOf(raw.onOpen, { "bar", "home" }, d.onOpen)
+  p.onOpen = oneOf(raw.onOpen, { "bar", "down", "home" }, d.onOpen)
   p.keepSearch = oneOf(tonumber(raw.keepSearch), M.KEEP, d.keepSearch)
   p.engine = str(raw.engine, d.engine)
   if p.engine == "" then p.engine = d.engine end

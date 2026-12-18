@@ -82,6 +82,7 @@ local seq = 0                                -- the current search; answers for 
 local flat = {}                              -- the rows on screen, top to bottom
 local sel = 1                                -- the selected row in flat
 local picked = false                         -- true once ↑ ↓ or the pointer chose a row (until the search changes)
+local homeShown = false                      -- When opened → "On ↓": ↓ on the empty bar showed the home view
 local inputGen = 0                           -- bumped when the text is set from outside: a new key shows it
 -- When keys, IPC or typing last moved the selection or changed the rows. A pointer resting over the list gets a
 -- hover event on every re-render, which would steal the selection back; hovers this soon after are ignored.
@@ -692,7 +693,7 @@ render = function()
   local sections
   if argRow then
     sections = {}
-  elseif parsed.source == nil and parsed.term == "" and P.onOpen == "home" then
+  elseif parsed.source == nil and parsed.term == "" and (P.onOpen == "home" or homeShown) then
     sections = homeSections()
   else
     sections = Rank.merge(answers, SOURCES, parsed.source)
@@ -823,6 +824,7 @@ run = function()
   answers = {}
   sel = 1
   picked = false
+  homeShown = false
   actionsOn = false
   confirm = nil
   parsed = Rank.parse(text, SYMBOLS)
@@ -1073,8 +1075,17 @@ local ipc = guarded("ipc", function(event, payload)
     back()
   elseif event == "down" or event == "up" then
     local dir = event == "down" and 1 or -1
+    local bare = P.onOpen == "down" and not argRow and parsed.source == nil and parsed.term == ""
     if actionsOn then
       actSel = Rank.step(actSel, #actList, dir)
+    elseif bare and not homeShown then
+      -- When opened → "On ↓": the bar opens clean, ↓ shows favourites and suggestions under it
+      if dir < 0 then return end
+      homeShown = true
+      sel, picked = 1, false
+    elseif bare and dir < 0 and sel == 1 then
+      -- ↑ from the first row folds them away again
+      homeShown = false
     else
       if #flat == 0 then return end
       sel = Rank.step(sel, #flat, dir)
@@ -1130,9 +1141,9 @@ for _, s in SOURCES do
     if not ok then answers[s.id] = { failRow(s, err) } end
   end
 end
-if P.onOpen == "home" and P.favorites[1] then
+if P.onOpen ~= "bar" and P.favorites[1] then
   Apps.whenLoaded(function()
-    if not closing and text == "" and not argRow then render() end
+    if not closing and text == "" and not argRow and (P.onOpen == "home" or homeShown) then render() end
   end)
 end
 retarget(openP, 1, 200, "outCubic", noctalia.nowMs())

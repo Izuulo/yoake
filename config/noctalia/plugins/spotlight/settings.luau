@@ -151,8 +151,9 @@ local function general()
     field("Preview pane", "The selected result, big, beside the list.",
           toggle(P.preview, function(v) P.preview = v; save("preview"); render() end)),
     heading("Opening"),
-    field("When opened", "Search bar only, or your favourites and the commands you use most under it.",
-          seg({ { "bar", "Search bar" }, { "home", "Favourites & suggestions" } }, P.onOpen,
+    field("When opened", "Search bar only, your favourites and the commands you use most under it, or the bar with "
+          .. "those a ↓ away.",
+          seg({ { "bar", "Search bar" }, { "down", "On ↓" }, { "home", "Favourites & suggestions" } }, P.onOpen,
               function(v) P.onOpen = v; save("when opened"); render() end)),
     field("Keep last search", "How long Spotlight keeps what you typed after it closes (Raycast's Pop to Root).",
           seg({ { "0", "Never" }, { "30", "30 s" }, { "90", "90 s" }, { "300", "5 min" }, { "-1", "Always" } },
