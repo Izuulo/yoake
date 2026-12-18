@@ -1,7 +1,8 @@
 --!nonstrict
 -- "> Timer": the card grows into a timer setter (layer.luau's renderTimer draws it; this module holds its state and
 -- builds its body). One row, HH : MM : SS, three fields you type into: hours, Tab, minutes, Tab, seconds, Enter.
--- Tab after the seconds goes to the bar, which names the timer (optional). ↑ ↓ nudge the field you're in. Enter
+-- Tab (or ← →) moves between them; Tab after the seconds goes to the bar, which names the timer
+-- (optional). ↑ ↓ nudge the field you're in. Enter
 -- starts it (yoake/timers). The state is pure (tests/timers_test.luau).
 local Timers = require("./timers.luau")
 
@@ -44,6 +45,17 @@ end
 function M.nextUnit()
   st.unit = (st.unit % M.NAME) + 1
   st.gen += 1
+end
+
+-- ← (dir -1) / → (1) between hours, minutes and seconds, no wrapping; → from seconds goes to the name.
+function M.move(dir)
+  local u = st.unit
+  if u == M.NAME then return end
+  local to = math.clamp(u + dir, 1, M.NAME)
+  if to ~= u then
+    st.unit = to
+    st.gen += 1
+  end
 end
 
 -- ↑ ↓ in a field: one more or less, kept to 0..99 (hours) or 0..59.

@@ -112,6 +112,16 @@ do
   local g = Set.state().gen
   Set.nextUnit()
   check("tab remakes the fields", Set.state().gen == g + 1)
+  Set.start()
+  Set.move(-1)
+  check("← on hours stays", Set.state().unit == 1)
+  Set.move(1); Set.move(1)
+  check("→ → to seconds", Set.state().unit == 3)
+  Set.move(1)
+  check("→ from seconds to the name", Set.state().unit == Set.NAME)
+  local g2 = Set.state().gen
+  Set.move(-1)
+  check("← in the name is the caret's", Set.state().unit == Set.NAME and Set.state().gen == g2)
   Set.setLabel("tea")
   check("name", Set.state().label == "tea")
 end
