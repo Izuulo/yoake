@@ -63,6 +63,11 @@ EOF
 mkdir -p "$rundir"
 link_wallpaper
 
+# Exposé's display tiles: the maker ("ASUS", "LG") instead of the connector name (DP-3); YOAKE_DISPLAY_LABELS overrides
+export EXPOSE_DISPLAY_LABELS=${YOAKE_DISPLAY_LABELS:-$(hyprctl monitors -j 2>/dev/null | python3 -I -c '
+import json, re, sys
+print(";".join(m["name"] + "=" + re.sub(r"(?i)tek$", "", (m.get("make") or m["name"]).split()[0]) for m in json.load(sys.stdin)))' 2>/dev/null)}
+
 # Quickshell's dmabuf screencopy fails on NVIDIA unless buffers use implicit modifiers: the shim forces that.
 # Without it, CPU copies (slower). Qt theme variables are dropped as batou does (the plugins draw their own look).
 if [ -f "$shim" ]; then gpu=LD_PRELOAD=$shim; else gpu=QS_DISABLE_DMABUF=1; fi
