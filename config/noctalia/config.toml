@@ -31,6 +31,10 @@ center = ["clock"]
 # yoake/claude:rings = Claude Code's 5 hour + weekly limits (plugins/claude); click for the details
 end = ["yoake/claude:rings", "media", "notifications", "clipboard", "network", "bluetooth", "volume", "control-center", "session"]
 
+# The audio visualizer (next to the clock) opens the control center on its Media tab, like the media widget does.
+[widget.audio_visualizer.actions]
+left = "panel-toggle control-center media"
+
 [shell]
 # no first-run wizard: it would ask for choices this file already makes
 setup_wizard_enabled = false
