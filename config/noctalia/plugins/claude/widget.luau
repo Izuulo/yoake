@@ -1,7 +1,7 @@
 --!nonstrict
 -- Two rings in the bar for Claude's rate limits: 5 hour window (primary) and weekly (tertiary), error from 90%.
 -- Side by side on a horizontal bar, stacked on a vertical one. Hover: both windows with their reset countdowns.
--- Click: the detail panel (panel.luau). Dimmed while no Claude Code session has reported.
+-- Click: the detail panel (panel.luau). Dimmed while there's no reading.
 
 local L = require("./limits.luau")
 

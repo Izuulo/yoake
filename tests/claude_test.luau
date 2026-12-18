@@ -35,5 +35,13 @@ check("last day", L.nowLine(L.windows({ fiveUsed = 0, fiveResets = 0, weekUsed =
   now) == "Now: day 7 of 7")
 check("no data: no line", L.nowLine(L.windows(nil, now)[1], now) == "")
 
+-- the newer of the file and the poll wins; a missing one loses
+local a, b = { fiveUsed = 0.1 }, { fiveUsed = 0.5 }
+check("newer: poll after file", L.newer(a, 100, b, 200) == b)
+check("newer: file after poll", L.newer(a, 300, b, 200) == a)
+check("newer: no poll yet", L.newer(a, 100, nil, 0) == a)
+check("newer: no file", L.newer(nil, 0, b, 200) == b)
+check("newer: neither", L.newer(nil, 0, nil, 0) == nil)
+
 if failures > 0 then error(failures .. " failure(s)") end
 print("claude: ok")
