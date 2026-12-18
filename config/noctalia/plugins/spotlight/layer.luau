@@ -116,7 +116,6 @@ local sideSeq = -1
 -- "> Timer": the card is the timer setter (timerset.luau); timerFrom is the search to go back to
 local timerOn = false
 local timerFrom = ""
-local timerTick = 0
 
 local render, run, activate, activateRow, paint, renderLumen, startLumen, renderTimer, openTimer, closeTimer
 
@@ -496,7 +495,7 @@ local function onChange(newText)
     return
   end
   if timerOn then
-    TimerSet.setText(text)
+    TimerSet.setLabel(text)
     render()
     setSubmap()
     return
@@ -633,7 +632,8 @@ local function searchBar(placeholder, lead)
                   paddingV = lines > 1 and (BAR_H - PROMPT_LINE_H) // 2 or 0 }, {
     ui.row({ height = lines > 1 and PROMPT_LINE_H or nil, align = "center" }, { lead }),
     ui.input({ key = "search:" .. inputGen, value = text, placeholder = placeholder, fontSize = px(22),
-               frameVisible = false, focus = true, flexGrow = 1, translateX = -4,
+               frameVisible = false, focus = not (timerOn and TimerSet.state().unit ~= TimerSet.NAME), flexGrow = 1,
+               translateX = -4,
                multiline = multi, submitOnEnter = multi or nil,
                height = (multi and lines > 1) and (lines * PROMPT_LINE_H + 8) or nil,
                onChange = guarded("change", onChange), onSubmit = guarded("submit", onSubmit) }),
@@ -849,38 +849,26 @@ end
 
 -- ---- "> Timer": the timer setter (timerset.luau) ----
 
-local function runningTimers()
-  local now = os.time()
-  local list = {}
-  for _, t in Timers.running() do
-    if type(t) == "table" and type(t.id) == "number" then table.insert(list, t) end
-  end
-  local function left(t)
-    if type(t.left) == "number" then return 1e9 + t.left end   -- paused ones last
-    return (t.ends or now) - now
-  end
-  table.sort(list, function(a, b) return left(a) < left(b) end)
-  return list
-end
-
 local timerEnv = {
   font = FONT,
-  running = runningTimers,
-  now = os.time(),
-  click = function(fn)
-    return guarded("timer", function()
-      fn()
-      touched = os.clock()
+  change = function(i, t)
+    guarded("timer", function()
+      TimerSet.type(i, t)
       render()
-    end)
+    end)()
+  end,
+  submit = function()
+    guarded("timer", function()
+      if TimerSet.submit() then close() end
+    end)()
   end,
 }
 
+-- One row, HH : MM : SS, under the bar (the timer's name); a footer saying what Enter will start.
 renderTimer = function()
-  TimerSet.W = LIST_W
-  timerEnv.now = os.time()
   local body, bodyH = TimerSet.view(timerEnv)
   local st = TimerSet.state()
+  local secs = TimerSet.secs()
   local lead = ui.row({ gap = 8, align = "center" }, {
     ui.row({ paddingH = 10, height = 28, radius = 8, align = "center", gap = 6, fill = "primary/0.9" }, {
       ui.glyph({ name = "hourglass", size = 14, color = "on_primary" }),
@@ -888,17 +876,18 @@ renderTimer = function()
     }),
     ui.box({ width = 10 }),
   })
+  local left = secs > 0 and ("Start " .. Timers.words(secs) .. (st.label ~= "" and (" · " .. st.label) or ""))
+    or "Type how long"
   content = {
-    searchBar("Name it, or type a length: 10m tea", lead),
+    searchBar("Name (optional)", lead),
     ui.box({ height = 1, fill = "outline/0.25" }),
     ui.column({ key = "timerbody", flexGrow = 1, align = "stretch" }, { body }),
     ui.box({ height = 1, fill = "outline/0.25" }),
     ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center", gap = 10 }, {
-      ui.glyph({ name = "hourglass", size = 14, color = "on_surface_variant" }),
-      ui.label({ text = st.secs > 0 and ("Start " .. Timers.words(st.secs) .. " timer") or "Timer", fontSize = px(12),
-                 fontFamily = FONT, color = "on_surface_variant", maxLines = 1, flexGrow = 1 }),
-      ui.label({ text = "Start  ↵   ·   ↑ ↓  adjust   ·   Tab  next unit   ·   Back  Esc", fontSize = px(12),
-                 fontFamily = FONT, color = "on_surface_variant", opacity = 0.8, maxLines = 1 }),
+      ui.label({ text = left, fontSize = px(12), fontFamily = FONT, color = "on_surface_variant", maxLines = 1,
+                 flexGrow = 1 }),
+      ui.label({ text = "Next  Tab   ·   Start  ↵   ·   Back  Esc", fontSize = px(12), fontFamily = FONT,
+                 color = "on_surface_variant", opacity = 0.8, maxLines = 1 }),
     }),
   }
   local now = noctalia.nowMs()
@@ -908,32 +897,20 @@ renderTimer = function()
   setSubmap()
 end
 
--- While the setter is open, its running timers count down: a redraw each second.
-local function tickTimer(mine)
-  after(1, guarded("timer", function()
-    if not timerOn or closing or mine ~= timerTick then return end
-    if #runningTimers() > 0 then render() end
-    tickTimer(mine)
-  end))
-end
-
 openTimer = function(from)
   timerOn = true
   timerFrom = from or ""
   seq += 1   -- answers still coming for the search are dropped
   answers, flat = {}, {}
   actionsOn, confirm = false, nil
+  TimerSet.start()
   text = ""
   inputGen += 1
-  TimerSet.start()
-  timerTick += 1
-  tickTimer(timerTick)
   render()
 end
 
 closeTimer = function()
   timerOn = false
-  timerTick += 1
   text = timerFrom
   inputGen += 1
   run()
@@ -1443,7 +1420,8 @@ local ipc = guarded("ipc", function(event, payload)
   end
   if timerOn and (event == "up" or event == "down" or event == "tab" or event == "alt") then
     if event == "tab" then
-      TimerSet.nextUnit(1)
+      TimerSet.nextUnit()
+      if TimerSet.state().unit == TimerSet.NAME then inputGen += 1 end   -- the bar, made anew, takes the focus
     elseif event == "alt" then
       if TimerSet.submit() then close() end
       return
