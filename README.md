@@ -71,8 +71,14 @@ Taken from yomichi's Mission Control (`scripts/mission-control` starts it).
 [Raycast](https://www.raycast.com) does: a search bar that unfolds out of the top bar's bottom edge (like Noctalia's
 own attached panels, in the bar's glass), or floats in the upper part of the screen, and grows into results as you
 type: Top Hit, then quicklinks, apps, windows, actions, script commands, snippets, and "Use … with" fallbacks
-(search the web, search files, ask Lumen), with a preview of the selected row and a footer naming what
-<kbd>Enter</kbd> and <kbd>Ctrl</kbd>+<kbd>K</kbd> do. A sum or a conversion (`5 ft to cm`) answers inline.
+(search the web, search files, ask Lumen), and a footer naming what <kbd>Enter</kbd> and <kbd>Ctrl</kbd>+<kbd>K</kbd>
+do. The card stays the width of its list; a preview column opens beside it only for a row with something to show (a
+quicklink's link, a snippet's text, a script's description, a Tankobon show) and then stays for that search. A sum or
+a conversion (`5 ft to cm`) answers inline, and so does a timer: `timer 10m tea`, `25 min`, `timer 3pm`, `timer at
+15:30 call` start a countdown in the bar ([`yoake/timers`](config/noctalia/plugins/timers): the `yoake/timers:timers`
+widget, next to the workspaces, hidden while none runs; click it to pause or cancel, right-click pauses the soonest; a
+finished one notifies and rings). `timer` alone lists the running ones (<kbd>Enter</kbd> pauses or resumes,
+<kbd>Ctrl</kbd>+<kbd>Enter</kbd> cancels).
 
 | Key | Does |
 |---|---|
@@ -99,7 +105,7 @@ Start with a symbol to search one thing:
 | `/` | files in `~` (tsukiyo's plocate index) |
 | `!` | the web (the engine in Spotlight Settings), or opens a URL |
 | `~` | [Tankobon](https://github.com/Izuulo/tankobon): `~` alone grows the card into yomichi's Tankobon face (Continue · Anime · Manga · Folders · Calendar, the show with its seasons and episodes or volumes; type to search or filter: `tv`, `completed`, `airing`, …); `~frieren`, `~mal …`, `~> …` search as rows; a plain search also lists up to 3 library matches (never the Top Hit) |
-| `?` | asks Lumen |
+| `?` | asks Lumen in the card: the question wraps and the bar grows with it; <kbd>Enter</kbd> streams the answer in under it, and the bar takes follow-ups in the same chat (<kbd>Enter</kbd> on it empty copies the answer, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> opens the chat in Lumen's window, <kbd>Esc</kbd> back to the search) |
 | `,` | your quicklinks, all of them |
 | `;` | your snippets |
 | `$` | script commands |

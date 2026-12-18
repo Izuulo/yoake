@@ -29,7 +29,7 @@ M.BLUR_MAX = 12
 M.BORDER_MAX = 4
 M.WIDTHS = { compact = 600, regular = 680, wide = 800 }
 M.KEEP = { 0, 30, 90, 300, -1 }   -- seconds the last search is kept after a close; -1 always, 0 never
-M.ROOT = { "apps", "windows", "actions", "quicklinks", "snippets", "scripts", "calc" }   -- may answer plain search
+M.ROOT = { "apps", "windows", "actions", "quicklinks", "snippets", "scripts", "calc", "timers" }   -- may answer plain search
 M.FALLBACKS = { "web", "files", "lumen" }
 
 function M.defaults()
@@ -52,7 +52,7 @@ function M.defaults()
     keepSearch = 0,
     engine = M.ENGINES[1].url,
     root = { apps = true, windows = true, actions = true, quicklinks = true, snippets = true, scripts = true,
-             calc = true },
+             calc = true, timers = true },
     fallbacks = { "web", "files", "lumen" },
     frecency = true,
     perSection = 5,

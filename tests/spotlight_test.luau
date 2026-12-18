@@ -11,6 +11,7 @@ local Ph = require("../config/noctalia/plugins/spotlight/placeholders")
 local Scripts = require("../config/noctalia/plugins/spotlight/scripts")
 local Calc = require("../config/noctalia/plugins/spotlight/calc")
 local Geom = require("../config/noctalia/plugins/spotlight/geom")
+local Lumen = require("../config/noctalia/plugins/spotlight/lumen")
 
 local failures = 0
 local function check(name, cond)
@@ -438,6 +439,53 @@ do
   check("a warm one too", Geom.neutral("#211d1c") == "#1e1e1e")
   check("grey stays grey", Geom.neutral("#808080") == "#808080")
   check("not a colour: nil", Geom.neutral("surface") == nil and Geom.neutral(nil) == nil)
+end
+
+-- Lumen in the card: lumen ask's JSON lines into a turn; the shell line; sizing
+do
+  -- a tiny decoder for the test's fixed lines (Noctalia passes noctalia.json.decode)
+  local FIX = {
+    ['{"type":"searching"}'] = { type = "searching" },
+    ['{"type":"sources"}'] = { type = "sources", sources = { { url = "https://www.question.com/q/1", title = "Q" }, { url = "x" } } },
+    ['{"type":"chunk","text":"Two"}'] = { type = "chunk", text = "Two" },
+    ['{"type":"chunk","text":" plus"}'] = { type = "chunk", text = " plus" },
+    ['{"type":"done"}'] = { type = "done", answer = "Two plus two is 4." },
+    ['{"type":"saved"}'] = { type = "saved", conversation = 1797569517905 },
+    ['{"type":"exit","code":0}'] = { type = "exit", code = 0 },
+    ['{"type":"exit","code":1}'] = { type = "exit", code = 1 },
+  }
+  local function decode(l)
+    local v = FIX[l]
+    if v == nil then error("not json") end
+    return v
+  end
+  local t = Lumen.turn("2+2?")
+  check("lumen: thinking first", t.status == "Thinking…")
+  Lumen.apply(t, '{"type":"searching"}', decode)
+  check("lumen: searching", t.status == "Searching the web…")
+  Lumen.apply(t, '{"type":"sources"}', decode)
+  check("lumen: sources", #t.sources == 2 and t.status == "Reading 2 sources…")
+  Lumen.apply(t, '{"type":"chunk","text":"Two"}', decode)
+  Lumen.apply(t, '{"type":"chunk","text":" plus"}', decode)
+  check("lumen: chunks stream", t.answer == "Two plus" and t.status == nil)
+  Lumen.apply(t, '{"type":"done"}', decode)
+  check("lumen: done replaces with the whole answer", t.done and t.answer == "Two plus two is 4.")
+  check("lumen: saved names the chat", Lumen.apply(t, '{"type":"saved"}', decode) == "1797569517905")
+  Lumen.apply(t, '{"type":"exit","code":0}', decode)
+  check("lumen: clean exit", t.finished and t.failed == nil)
+  local bad = Lumen.turn("x")
+  Lumen.apply(bad, "Error: no API key", decode)
+  Lumen.apply(bad, '{"type":"exit","code":1}', decode)
+  check("lumen: stderr becomes the failure", bad.finished and bad.failed == "Error: no API key")
+  local quiet = Lumen.turn("x")
+  Lumen.apply(quiet, '{"type":"exit","code":1}', decode)
+  check("lumen: bare exit fails", quiet.failed == "Lumen stopped (exit 1)")
+  check("lumen: quote", Lumen.quote("it's") == "'it'\\''s'")
+  local cmd = Lumen.command("/b/lumen", "what's up", "42")
+  check("lumen: command", cmd:find("'/b/lumen' ask --in '42' 'what'\\''s up' 2>&1; printf", 1, true) == 1)
+  check("lumen: command without a chat", Lumen.command("/b/lumen", "-h", nil):find("^'/b/lumen' ask '%-h'") ~= nil)
+  check("lumen: host", Lumen.host("https://www.question.com/q/1") == "question.com" and Lumen.host("x") == "x")
+  check("lumen: lines", Lumen.lines("", 10) == 1 and Lumen.lines("abcdefghijk", 10) == 2 and Lumen.lines("a\n\nb", 10) == 3)
 end
 
 if failures > 0 then error(failures .. " check(s) failed") end
