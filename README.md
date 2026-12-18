@@ -56,13 +56,13 @@ small Quickshell daemon of its own (`config/mission-control`), because Noctalia'
 previews.
 
 ### Mission Control, grown out of the bar
-<kbd>Super</kbd>+<kbd>Tab</kbd> (or the pointer resting in the top-left corner) unfolds the top bar down into a sheet of
-the same glass, on every monitor: that monitor's five desktops along the top as live minis, and the current desktop's
-windows spread out below as live previews that fly out of the windows themselves. Click a window to go to it, drag it
+<kbd>Super</kbd>+<kbd>Tab</kbd> (or the pointer resting in the top-left corner) works as tsukiyo's does on Caelestia, on
+every monitor: a drawer of that monitor's five desktops (live minis) slides out of the top bar, in the bar's glass,
+and the current desktop's windows shrink out of where they are into a spread over the dimmed wallpaper. Click a window to go to it, drag it
 onto a desktop to move it there, onto another window to swap the two, or onto the other monitor; drag a desktop along
 the row to reorder the desktops (both monitors' halves while they're linked, <kbd>Super</kbd>+<kbd>K</kbd>). Scroll,
 <kbd>←</kbd>/<kbd>→</kbd> or <kbd>1</kbd>–<kbd>5</kbd> slide between desktops; <kbd>Esc</kbd> or a click on nothing
-folds it back into the bar. It takes Noctalia's wallpaper colours, the bar's opacity and Noctalia's animation settings.
+puts everything back. It takes Noctalia's wallpaper colours, the bar's opacity and Noctalia's animation settings.
 Taken from yomichi's Mission Control (`scripts/mission-control` starts it).
 
 ### Spotlight as the launcher

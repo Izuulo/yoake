@@ -1,5 +1,5 @@
 // yoake's Mission Control: every window of the current desktop spread out as a live preview, a row of the desktops
-// above, on every monitor, grown out of Noctalia's top bar (the bar unfolds into a sheet of the same glass).
+// above, on every monitor: tsukiyo's Super+Tab (Caelestia's drawer + spread), hung from Noctalia's top bar.
 // Taken from yomichi's overview (2026-12-04); spec: docs/specs/2026-12-17-mission-control-design.md.
 //
 // Daemon:  config/hypr/scripts/mission-control (started by desk/execs.lua, with the GBM shim preloaded)
@@ -44,7 +44,7 @@ ShellRoot {
 
     // ---- the bar it grows out of ----
     // bars[monitor] = { x, y, w, h } of Noctalia's top bar in monitor coordinates (from `hyprctl layers -j`: the bar
-    // has no shadow here, so its surface is its shape). A monitor without one: the sheet hangs from the screen top.
+    // has no shadow here, so its surface is its shape). A monitor without one: the drawer hangs from the screen top.
     property var bars: ({})
     Process {
         id: layers
@@ -202,9 +202,9 @@ ShellRoot {
         hyprRepl('return spaces_move(' + from + ', ' + to + ', "' + monitorName + '")'); refreshSoon.restart()
     }
 
-    // ---- dragging, shared by every monitor's sheet ----
+    // ---- dragging, shared by every monitor's overlay ----
     // Wayland keeps sending the pointer to the surface where the drag started, even over the other monitor,
-    // so the source reports global (layout) coordinates here and every sheet hit-tests its own targets.
+    // so the source reports global (layout) coordinates here and every overlay hit-tests its own targets.
     property string dragKind: ""          // "" | "window" | "desktop"
     property var dragData: null           // window: { address, wsId, mon, appId }   desktop: { num, mon }
     property real dragX: -1e9

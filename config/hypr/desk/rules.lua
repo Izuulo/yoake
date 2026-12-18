@@ -37,12 +37,11 @@ hl.layer_rule({ match = { namespace = "kigae-switch" }, blur = true, animation =
 -- itself (layer.luau), and Hyprland's slid the whole layer down from above on top of that.
 hl.layer_rule({ match = { namespace = "^noctalia-plugin:yoake/spotlight:search$" }, blur = true, ignore_alpha = 0.05,
                 no_anim = true, order = 1 })
--- Mission Control (config/mission-control, Super+Tab): the bar grown down into a sheet of the same glass. Blurred like
--- Spotlight, at order 1 on the top layer, so its blur sees the bar's area blurred but untinted (no band where the sheet
--- meets the bar). Blur skips the transparent screen around the sheet (ignore_alpha) and the windows' captures sit on
--- the sheet's tint. No Hyprland animation: it unfolds itself. Its hot corner is a 3 px input-only square.
-hl.layer_rule({ match = { namespace = "^yoake-mission-control$" }, blur = true, ignore_alpha = 0.05, no_anim = true,
-                order = 1 })
+-- Mission Control (config/mission-control, Super+Tab): the monitor's wallpaper (dimmed) over the windows, a drawer of
+-- desktops out of the bar, the windows spread over it. At order 3, drawn before yoake/glass (order 2): the glass under
+-- the bar then blurs this backdrop, which the drawer frosts the same way, so bar and drawer read as one glass. No
+-- Hyprland blur (the backdrop is opaque) and no Hyprland animation (it moves itself). The corner is a 3 px square.
+hl.layer_rule({ match = { namespace = "^yoake-mission-control$" }, no_anim = true, order = 3 })
 hl.layer_rule({ match = { namespace = "^yoake-mission-control-corner$" }, no_anim = true })
 
 ---- Look ----

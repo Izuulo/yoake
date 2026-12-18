@@ -70,8 +70,8 @@ Item {
             height: card.win.cardH
             radius: 12
             color: card.c.surface_container
-            border.width: card.active || card.dropHot || card.dragging ? 2 : 1
-            border.color: card.active || card.dropHot || card.dragging ? card.c.primary : Qt.alpha(card.c.on_surface, 0.16)
+            border.width: card.active || card.dropHot || card.dragging ? 3 : 1
+            border.color: card.active || card.dropHot || card.dragging ? card.c.primary : Qt.alpha(card.c.outline, 0.5)
 
             Image {
                 anchors.fill: parent

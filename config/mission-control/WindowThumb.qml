@@ -163,20 +163,10 @@ Item {
         opacity: thumb.gone || thumb.away ? 0 : thumb.dragging ? 0.92 : 1
         Behavior on opacity { NumberAnimation { duration: 126 } }
 
-        // soft shadow
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: -2
-            radius: 14
-            color: "transparent"
-            border.width: 3
-            opacity: thumb.p
-            border.color: Qt.tint(Qt.alpha("black", 0.25), Qt.alpha(thumb.c.primary, thumb.hl))
-        }
         ClippingRectangle {
             anchors.fill: parent
             // on screen the corners go from Hyprland's 8px (closed) to 12px (open); undo the Scale transform
-            radius: (8 + 4 * thumb.p) / Math.max(0.01, thumb.from.w / Math.max(1, thumb.to.w) * (1 - thumb.p) + thumb.p)
+            radius: (8 + 4 * Math.max(0, Math.min(1, thumb.p))) / Math.max(0.01, thumb.from.w / Math.max(1, thumb.to.w) * (1 - thumb.p) + thumb.p)
             // transparent until the first frame arrives: at open the thumb sits right on the real window,
             // so showing nothing is invisible, whereas a grey box + app icon flashed for a frame or two.
             // Also transparent once it HAS a frame: translucent apps (kitty, Luciole) then show the blurred
@@ -199,7 +189,7 @@ Item {
                 // at p=0 the thumb sits exactly on the real window; a translucent thumb over the translucent real
                 // window looked darker for the first/last frames, then popped back as the overlay unmapped.
                 // Fade the picture in over the first part of the open, so the ends show only the real window.
-                opacity: Math.min(1, thumb.p * 2.5)
+                opacity: Math.max(0, Math.min(1, thumb.p * 2.5))
             }
             // still no frame after a while (capture failed) -> app icon
             Timer {
@@ -246,19 +236,39 @@ Item {
         }
     }
 
-    // title under the window: one line, light, plain on the glass
-    Text {
+    // outline (tsukiyo's): thin and faint, the primary colour when hovered or held
+    Rectangle {
+        x: body.x - 2; y: body.y - 2
+        width: body.width + 4; height: body.height + 4
+        scale: body.scale
+        radius: 14
+        color: "transparent"
+        opacity: Math.max(0, Math.min(1, thumb.p)) * body.opacity
+        border.width: thumb.hl > 0.5 ? 3 : 1
+        border.color: Qt.tint(Qt.alpha(thumb.c.outline, 0.4), Qt.alpha(thumb.c.primary, thumb.hl))
+    }
+
+    // title under the window, in a pill, on hover
+    Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.bottom
-        anchors.topMargin: 10
-        width: Math.min(implicitWidth, Math.max(160, thumb.width))
-        visible: !thumb.dragging && !thumb.gone
-        opacity: Math.max(0, thumb.p * 2 - 1) * (thumb.hovered ? 1 : 0.8)
-        elide: Text.ElideRight
-        horizontalAlignment: Text.AlignHCenter
-        text: thumb.toplevel.title || thumb.toplevel.wayland?.appId || ""
-        color: thumb.c.on_surface
-        font.family: thumb.ov.font
-        font.pixelSize: 13
+        anchors.topMargin: 8
+        visible: thumb.p > 0.9 && !thumb.dragging && !thumb.gone
+        opacity: thumb.hovered ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: thumb.ov.dur(150) } }
+        width: Math.min(titleText.implicitWidth + 30, Math.max(160, thumb.width))
+        height: titleText.implicitHeight + 10
+        radius: height / 2
+        color: Qt.alpha(thumb.c.surface_container_high, 0.95)
+        Text {
+            id: titleText
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, parent.width - 30)
+            elide: Text.ElideRight
+            text: thumb.toplevel.title || thumb.toplevel.wayland?.appId || ""
+            color: thumb.c.on_surface
+            font.family: thumb.ov.font
+            font.pixelSize: 13
+        }
     }
 }
