@@ -14,6 +14,7 @@
 #include "shell/wallpaper/wallpaper_favorite_ipc.h"
 #include "shell/wallpaper/wallpaper_geometry.h"
 #include "shell/wallpaper/wallpaper_instance.h"
+#include "shell/wallpaper/wallpaper_outline.h"
 #include "shell/wallpaper/wallpaper_paths.h"
 #include "shell/wallpaper/wallpaper_shuffle_state.h"
 #include "system/directory_scanner.h"
@@ -1474,6 +1475,9 @@ void Wallpaper::startTransition(WallpaperInstance& instance) {
       m_syncedParams = params;
       m_syncedPickValid = true;
     }
+  }
+  if (!prepareOutlineTransition(instance, picked, params)) {
+    return;
   }
   instance.activeTransition = picked;
   instance.transitionParams = params;

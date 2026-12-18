@@ -40,6 +40,9 @@ desktop).
                       (and a Workshop video's file), a video's file or a picture's real path. The skwd picker
                       (Super+Alt+X) uses Noctalia's favourites through this and `favourite` when its "Noctalia
                       favourites" setting is on (desk/execs.lua points it here).
+  wallsync outline IMAGE
+                      the Outline transition's maps for IMAGE (yoake's Noctalia runs it for each change that plays
+                      it): `FIELD<TAB>LINE<TAB>#rrggbb`, wallfx's subject maps and the line's colour
   wallsync favourite on|off ITEM...
                       add or remove a skwd wallpaper (its Workshop id, video file or picture path; the first one that
                       has a place in the library counts) in Noctalia's favourites.
@@ -399,12 +402,11 @@ def noctalia_walls(path=SETTINGS):
     return {out: v.get("path", "") for out, v in (w.get("monitors") or {}).items() if isinstance(v, dict)}
 
 
-def decide(changed, playing, index, walls=None, outline=False):
+def decide(changed, playing, index, walls=None):
     """What to do about Noctalia's changes. CHANGED {output: new picture}, PLAYING wallfx's record, INDEX the
     library, WALLS every output's picture now. Returns [(picture, [outputs], what)]: what = the video/scene to
     start, on every output that shows its still, or None for "a plain picture: stop what plays there". Changes
-    wallfx made itself (the still it recorded) need nothing. With OUTLINE (the switch is on) every plain picture
-    gets an action too: wallfx plays its outline for it."""
+    wallfx made itself (the still it recorded) need nothing."""
     by_pic = {}
     for out, pic in sorted(changed.items()):
         if not pic or (playing.get(out) or {}).get("still") == pic:
@@ -416,18 +418,14 @@ def decide(changed, playing, index, walls=None, outline=False):
         if what:
             also = [o for o, p in (walls or {}).items() if p == pic and o not in outs]
             actions.append((pic, sorted(outs + also), what))
-        elif outline or any(o in playing for o in outs):
+        elif any(o in playing for o in outs):
             actions.append((pic, outs, None))
     return actions
 
 
-def run_action(fx, pic, outs, what, olds=None):
-    """Through wallfx's Noctalia target, so the record and the players stay in step. OLDS {output: picture before
-    this change} means the outline switch is on and Noctalia already shows PIC: wallfx plays its outline from the
-    old pictures (it covers Noctalia's own transition) and ends on PIC."""
+def run_action(fx, pic, outs, what):
+    """Through wallfx's Noctalia target, so the record and the players stay in step."""
     fx_extra = {}
-    if olds is not None:
-        fx_extra = {"_outline": True, "_olds": {o: olds[o] for o in outs if olds.get(o)}, "_already": True}
     if what and what.get("type") == "we":
         extra = {"_we": what["we_id"], "screens": outs, **fx_extra}
         log("Workshop item", what["we_id"], "on", outs)
@@ -435,24 +433,33 @@ def run_action(fx, pic, outs, what, olds=None):
     if what:
         log("video", what["path"], "on", outs)
         return fx.apply(pic, outs, {"_video": what["path"], **fx_extra})
-    log("picture on", outs, "with the outline" if olds is not None else "stops what played there")
+    log("picture on", outs, "stops what played there")
     return fx.apply(pic, outs, fx_extra)
 
 
-# ───────────────────────────── the outline switch ─────────────────────────────
+# ───────────────────────────── the outline transition ─────────────────────────────
 
-def noctalia_get(path):
-    """A Noctalia config value as text (`noctalia msg config-get`), None if it can't be read."""
-    try:
-        r = subprocess.run(["noctalia", "msg", "config-get", path], capture_output=True, text=True, timeout=3)
-    except (OSError, subprocess.SubprocessError):
+def outline_maps(fx, img, wallfx=None):
+    """(field, line, ink) for Noctalia's Outline transition (yoake's shell: $NOCTALIA_WALLPAPER_OUTLINE_COMMAND):
+    wallfx's subject maps for IMG and its outline colour. The maps are cached per picture; a picture nobody has cut
+    out yet goes through `wallfx choose` (the cut-out, with a notification, and the picture's own shape if that
+    takes too long). None if there are no maps at all."""
+    maps = fx._cached_perfil(os.path.join(fx.CACHE, "perfil", fx._key(img)))
+    if not maps and wallfx:
+        try:
+            r = subprocess.run([wallfx, "choose", img], capture_output=True, text=True, timeout=28)
+            words = r.stdout.split() if r.returncode == 0 else []
+            if len(words) == 3 and words[0] == "perfil":
+                maps = (words[1], words[2])
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    if not maps:
         return None
-    return r.stdout.strip() if r.returncode == 0 else None
-
-
-def outline_on():
-    """The "Outline transition (wallfx)" switch: Settings -> Plugins -> yoake wallfx (plugin yoake/wallfx)."""
-    return noctalia_get("plugin_settings.yoake/wallfx.outline") == "true"
+    try:
+        ink = fx.colors(img)[1]
+    except Exception:                                    # a picture PIL can't read: the line stays white
+        ink = ""
+    return maps[0], maps[1], ink
 
 
 def wallfx_busy():
@@ -676,12 +683,11 @@ def loop(fx, todo, guard, sock):
         mtime = m
         walls = noctalia_walls()
         changed = {o: p for o, p in walls.items() if last.get(o) != p}
-        olds, last = last, walls
-        if not changed or wallfx_busy():                  # wallfx's own swap (outline from skwd's picker)
+        last = walls
+        if not changed or wallfx_busy():                  # wallfx's own swap
             continue
-        outline = outline_on()
-        for pic, outs, what in decide(changed, fx.noctalia_playing(), load_index(), walls, outline):
-            run_action(fx, pic, outs, what, olds if outline else None)
+        for pic, outs, what in decide(changed, fx.noctalia_playing(), load_index(), walls):
+            run_action(fx, pic, outs, what)
             last = noctalia_walls()
 
 
@@ -718,7 +724,18 @@ def main(argv):
     if argv and argv[0] == "nudge":
         nudge()                                          # nobody listening is fine: then there's nothing to wake
         return 0
-    fx = load_wallfx(wallfx_path())
+    path = wallfx_path()
+    fx = load_wallfx(path)
+    if argv and argv[0] == "outline":
+        if len(argv) != 2:
+            print("usage: wallsync outline IMAGE", file=sys.stderr)
+            return 2
+        got = outline_maps(fx, argv[1], path)
+        if not got:
+            print("No outline maps for " + argv[1], file=sys.stderr)
+            return 1
+        print("\t".join(got))
+        return 0
     if argv and argv[0] == "library":
         print(len(build_library(fx)) // 2, "videos and Workshop items in", LIB)
         return 0

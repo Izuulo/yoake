@@ -70,6 +70,38 @@ end of the class. New source files go in `meson.build` next to the file they ext
 - Check: `noctalia msg wallpaper-favorites` lists the hearts of Noctalia's picker;
   `noctalia msg wallpaper-favorite toggle <one of them>` twice: `off`, then `on`, and the heart follows (reopen Alt+X).
 
+### Outline wallpaper transition (2026-12-18)
+
+- A wallpaper transition, **Outline** (Settings → Wallpaper → Transition; `"trace"` in `[wallpaper] transition`, since
+  upstream's config migration rewrites every string value `"outline"` to the palette role `"outline_variant"`), next
+  to upstream's: a thin line in the new picture's lightest tone draws its subject's outline like a pen stroke, the
+  subject fills in from it in small square cells while the old picture steps back (a little darker and greyer), then
+  the rest of the new picture spreads out of the subject. Ported from tsukiyo's wallfx `perfil` (originally
+  pocket-dots' by diegoMalagrida), which yoake used to lay over Noctalia's own transition from a plugin.
+- The subject comes from `$NOCTALIA_WALLPAPER_OUTLINE_COMMAND`, run (asynchronously, 30 s at most) with the new
+  picture's path appended. It prints one line `FIELD<TAB>LINE<TAB>#rrggbb`: two map images in the picture's own space
+  (field: G depth inside the subject, B signed distance to its outline, ±16 map px; line: R the pen's order along
+  the outline, G/B the order the rest arrives in as a 16-bit value) and the line's colour. The old wallpaper stays
+  up until the maps are on the GPU (the six newest are kept); a change with no variable, a failed command (retried
+  after 20 s), a colour wallpaper or a missing texture plays a plain fade instead. yoake sets it to
+  `wallsync outline` (wallfx's cached cut-out, else `wallfx choose`).
+- Noctalia's progress is eased (EaseInOutCubic); the shader undoes that, since each phase has its own curve.
+- Files (yoake's own): `src/shell/render/programs/wallpaper_outline_program.{h,cpp}` (the shader and
+  `drawWallpaperOutline`), `src/shell/wallpaper/wallpaper_outline.{h,cpp}` (`WallpaperOutlineMaps`: the command and
+  the textures; Wallpaper's `prepareOutlineTransition` and `onOutlineMapsReady`).
+- Hooks in upstream's files: `config_types.h` (`WallpaperTransition::Outline = 12`, one line in
+  `kWallpaperTransitions` naming it `trace`), `wallpaper_types.h` (the maps' fields at the end of `TransitionParams`),
+  `wallpaper_program.cpp` (an include, the `drawWallpaperOutline` call in `drawWallpaper`), `wallpaper.h` (a forward
+  declaration, a declaration block at the end of the class), `wallpaper.cpp` (an include, the
+  `prepareOutlineTransition` call in `startTransition`), `meson.build`, `assets/translations/en.json`
+  (`settings.options.wallpaper.transition.outline`). The transition's seed rides in `TransitionParams::angle`, so
+  `WallpaperNode::setTransition` (which compares the upstream fields only) notices each new set of maps.
+- If upstream adds a transition, it takes the next number: move Outline past it (its number is only in memory and
+  in the shader dispatch, never saved; the config stores the name).
+- Check: `tools/shell-check` (the variable, `transition = ["trace"]` validates, the command's output for the
+  current wallpaper). By eye: Outline as the only transition, pick a picture in Alt+X: the line, the fill, the
+  spread, on both monitors; a picture never cut out before shows wallfx's "Preparing" notification first.
+
 ### Lock screen widgets: no automatic copy in settings.toml (2026-12-16)
 
 - The lock-screen widget layout is only written to the overrides file (`settings.toml`) when someone changes it in the

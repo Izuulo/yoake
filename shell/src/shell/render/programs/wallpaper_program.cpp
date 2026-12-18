@@ -1,6 +1,7 @@
 #include "shell/render/programs/wallpaper_program.h"
 
 #include "render/backend/render_backend.h"
+#include "shell/render/programs/wallpaper_outline_program.h"
 #include "shell/render/programs/wallpaper_sampling_glsl.h"
 
 #include <stdexcept>
@@ -707,6 +708,9 @@ void WallpaperProgram::draw(const WallpaperDrawParams& p) const {
 }
 
 void drawWallpaper(RenderBackend& backend, const WallpaperDrawParams& params) {
+  if (drawWallpaperOutline(backend, params)) {
+    return;
+  }
   auto& program = backend.extension<WallpaperProgram>();
   program.ensureInitialized();
   program.draw(params);

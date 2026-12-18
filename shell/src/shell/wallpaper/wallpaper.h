@@ -19,6 +19,7 @@ class ConfigService;
 class IpcService;
 class RenderContext;
 class WaylandConnection;
+class WallpaperOutlineMaps;
 enum class ThemeMode : std::uint8_t;
 enum class WallpaperTransitionDirection;
 struct WallpaperInstance;
@@ -159,4 +160,9 @@ private:
   Signal<> m_changed;
   std::vector<std::unique_ptr<WallpaperInstance>> m_instances;
   std::unordered_set<std::string> m_externallyManagedOutputs;
+
+  // yoake: the outline transition waits for its maps (wallpaper_outline.cpp, shell/YOAKE.md)
+  bool prepareOutlineTransition(WallpaperInstance& instance, WallpaperTransition& picked, TransitionParams& params);
+  void onOutlineMapsReady(const std::string& path);
+  std::unique_ptr<WallpaperOutlineMaps> m_outlineMaps;
 };

@@ -11,6 +11,9 @@ export NOCTALIA_WALLPAPER_TRASH_DESCRIBE_COMMAND="$HOME/.config/hypr/scripts/wal
 # Its tiles for videos and Workshop items get a badge, and their Open containing folder shows the video or the
 # Workshop item (wallsync info: the library's index says what each still stands for).
 export NOCTALIA_WALLPAPER_INFO_COMMAND="$HOME/.config/hypr/scripts/wallsync info"
+# The Outline wallpaper transition (Settings -> Wallpaper -> Transition) draws the new picture's subject first: wallsync
+# hands it wallfx's cut-out of the subject (wallsync outline). Without it Outline is a plain fade.
+export NOCTALIA_WALLPAPER_OUTLINE_COMMAND="$HOME/.config/hypr/scripts/wallsync outline"
 
 fork="$HOME/.local/opt/noctalia-yoake/bin/noctalia"
 [ -x "$fork" ] && exec "$fork" "$@"
