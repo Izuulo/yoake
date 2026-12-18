@@ -108,7 +108,8 @@ local function appearance()
           .. "window.",
           toggle(P.dim, function(v) P.dim = v; save("fade"); render() end)),
     field("Opacity", "How solid the fade is: 0% leaves just the blur, 100% hides the screen.",
-          slider(P.fadeOpacity, 0, 100, "%", function(n) P.fadeOpacity = n; save("fade opacity"); render() end, P.dim)),
+          slider(P.fadeOpacity, 0, 100, "%", function(n) P.fadeOpacity = n; save("fade opacity"); render() end, P.dim),
+          "f:fadeOpacity"),
     field("Blur", "How strongly the screen behind Spotlight is blurred. 0 is none; 6 is Hyprland's own blur, as behind "
           .. "a kitty window. Lower values leave text behind half-readable.",
           slider(P.blurSize, 0, Prefs.BLUR_MAX, "", function(n) P.blurSize = n; save("blur"); render() end)),
@@ -116,13 +117,13 @@ local function appearance()
     field("Opacity", "How solid the floating card is: lower lets the blurred screen show through. Attached to the "
           .. "bar, the card matches the bar instead.",
           slider(P.cardOpacity, 0, 100, "%", function(n) P.cardOpacity = n; save("card opacity"); render() end,
-                 P.placement ~= "attached")),
+                 P.placement ~= "attached"), "f:cardOpacity"),
     heading("Border"),
     field("Border", "An outline round the card in Hyprland's focused-window colour.",
           toggle(P.border, function(v) P.border = v; save("border"); render() end)),
     field("Width", nil,
           slider(P.borderWidth, 1, Prefs.BORDER_MAX, " px", function(n) P.borderWidth = n; save("border width"); render() end,
-                 P.border)),
+                 P.border), "f:borderWidth"),
   }
 end
 
@@ -147,7 +148,7 @@ local function general()
           seg({ { "auto", "Auto" }, { "attached", "Attached to bar" }, { "floating", "Floating" } }, P.placement,
               function(v) P.placement = v; save("position"); render() end)),
     field("Width", nil, seg({ { "compact", "Compact" }, { "regular", "Regular" }, { "wide", "Wide" } }, P.width,
-          function(v) P.width = v; save("width"); render() end)),
+          function(v) P.width = v; save("width"); render() end), "f:cardWidth"),
     field("Preview pane", "The selected result, big, beside the list.",
           toggle(P.preview, function(v) P.preview = v; save("preview"); render() end)),
     heading("Opening"),
