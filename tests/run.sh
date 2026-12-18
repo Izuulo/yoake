@@ -47,6 +47,8 @@ if command -v luau >/dev/null; then
     out=$("$R/tests/luau-run.sh" "$R/tests/glass_test.luau" 2>&1) || bad "tests/glass_test.luau: $out"
     # yoake/claude's pace mark (where even use of a window would be by now)
     out=$("$R/tests/luau-run.sh" "$R/tests/claude_test.luau" 2>&1) || bad "tests/claude_test.luau: $out"
+    # timers: Spotlight's "timer 10m tea" parser and yoake/timers' list
+    out=$("$R/tests/luau-run.sh" "$R/tests/timers_test.luau" 2>&1) || bad "tests/timers_test.luau: $out"
 else
     echo "skip: luau not installed"
 fi
@@ -72,7 +74,7 @@ fi
 if command -v luau-analyze >/dev/null; then
     out=$(luau-analyze "$P"/*/*.luau 2>&1 \
           | grep -v -E "TypeError: Unknown global '(noctalia|ui|layer|panel|barWidget|launcher)'" \
-          | grep -v -E "FunctionUnused: Function '(onIpc|onFrameTick|onOpen|onQuery|onActivate|onClick|onKey|onSearchChange|onSearchSubmit|onCloseClicked|update)' is never used" \
+          | grep -v -E "FunctionUnused: Function '(onIpc|onFrameTick|onOpen|onQuery|onActivate|onClick|onRightClick|onKey|onSearchChange|onSearchSubmit|onCloseClicked|update)' is never used" \
           | grep -v -E "spotlight/files\.luau\([0-9]+,[0-9]+\): TableOperations: Using '#' on a table without an array part")
     [ -z "$out" ] || bad "luau-analyze on config/noctalia/plugins: $out"
 else

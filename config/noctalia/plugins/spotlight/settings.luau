@@ -563,7 +563,8 @@ end
 
 local ROOT_NAMES = { apps = "Applications", windows = "Open windows", actions = "Actions and window commands",
                      quicklinks = "Quicklinks", snippets = "Snippets", scripts = "Script commands",
-                     calc = "Calculator (when the search looks like a sum)" }
+                     calc = "Calculator (when the search looks like a sum)",
+                     timers = "Timers (timer 10m tea, timer 3pm)" }
 local FALLBACK_NAMES = { web = "Search the web", files = "Search files", lumen = "Ask Lumen" }
 
 local function hasFallback(id)

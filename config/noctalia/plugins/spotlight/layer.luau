@@ -20,6 +20,7 @@ local TkPreview = require("./tkpreview.luau")
 local Scripts = require("./scripts.luau")
 local Apps = require("./apps.luau")
 local Web = require("./web.luau")
+local Lumen = require("./lumen.luau")
 
 -- Display order of the sections.
 local SOURCES = {
@@ -32,8 +33,9 @@ local SOURCES = {
   require("./files.luau"),
   Web,
   require("./tankobon.luau"),
-  require("./lumen.luau"),
+  Lumen,
   require("./calc.luau"),
+  require("./timers.luau"),
 }
 
 local BY_ID, SYMBOLS = {}, {}
@@ -46,7 +48,7 @@ end
 local PRIMARY = {
   apps = "Open Application", windows = "Switch to Window", actions = "Run", quicklinks = "Open Quicklink",
   snippets = "Paste Snippet", scripts = "Run Script", files = "Open", web = "Open in Browser", calc = "Copy Answer",
-  lumen = "Ask Lumen", tankobon = "Open", fallback = "Search",
+  lumen = "Ask Lumen", tankobon = "Open", fallback = "Search", timers = "Start Timer",
 }
 
 Ctx.refresh()
@@ -67,6 +69,9 @@ local LIST_W = Prefs.WIDTHS[P.width] or 680
 local PREVIEW_W = 380
 local PREVIEW_MIN_H = 240
 local BODY_MAX_H = 440
+local ANSWER_MAX_H = 520   -- Lumen's answer under the bar grows to this, then scrolls
+local PROMPT_LINE_H = 30   -- a wrapped line of the search field (px(22) text)
+local PROMPT_MAX_LINES = 6
 local LIST_MARGIN = 8   -- Noctalia's scroll pads its content 8 px top and bottom (tsukiyo's list had 6)
 local CONFIRM_SECS = 4
 
@@ -99,8 +104,15 @@ local actSel = 1
 local output = nil                           -- a fullOutput script's run: { title, text, running, failed }
 local confirm = nil                          -- { key, at }: Enter once more runs it
 local crashed = nil                          -- an error caught in a handler (shown instead of the results)
+-- Lumen's chat in the card (lumen.luau): { turns = { Lumen.turn }, conv = chat id once saved, busy, gen }
+local lumen = nil
+local lumenGen = 0
+local lumenPaintQueued = false
+-- The preview column, once shown, stays for the rest of that search (seq), so moving between rows doesn't make the
+-- card jump in width; it only opens for a row with something to show (hasDetail).
+local sideSeq = -1
 
-local render, run, activate, activateRow, paint
+local render, run, activate, activateRow, paint, renderLumen, startLumen
 
 -- Tankobon's face (face.luau): `~` typed into an empty search, or Ctrl+Enter on a Tankobon show, grows the card into
 -- it; the bar is its search box. Back (Escape, Backspace on an empty bar, the arrow) leaves it for the text it was
@@ -298,6 +310,16 @@ local function column(kids, key)
   })
 end
 
+-- Rows worth a preview column: something more than their icon and title (a quicklink's link, a snippet's text, a
+-- script's description, a Tankobon show's cover). Apps, windows, actions and the rest show none: the card stays
+-- the width of its list.
+local function hasDetail(r)
+  if r == nil or r.id == "" then return false end
+  if r.source == "tankobon" and (r.itemId ~= nil or r.malId ~= nil) then return true end
+  if r.previewText ~= nil or r.link ~= nil then return true end
+  return r.script ~= nil and type(r.script.description) == "string" and r.script.description ~= ""
+end
+
 -- The selected row, big (DefaultPreview.qml): its icon at 96 px and its title under it; a snippet's text, a
 -- quicklink's link, a script's description; the alias and the hotkey when it has them.
 local function preview(r)
@@ -340,7 +362,7 @@ end
 -- The selected row's actions: what Enter and Ctrl+Enter do, the source's own, then what every command has.
 local function buildActions(r)
   local s = BY_ID[r.source]
-  local out = { { id = "@run", title = PRIMARY[r.source] or "Open", glyph = "corner-down-left", key = "Enter" } }
+  local out = { { id = "@run", title = r.primary or PRIMARY[r.source] or "Open", glyph = "corner-down-left", key = "Enter" } }
   if s and s.actions then
     for _, a in s.actions(r) do table.insert(out, a) end
   end
@@ -443,7 +465,7 @@ local function setSubmap()
     want = text == "" and "spotlight-face" or (Face.arrowsOurs() and "spotlight-face-show" or "spotlight-face-typing")
   elseif argRow then
     want = text == "" and "spotlight-nested-empty" or "spotlight-nested"
-  elseif actionsOn or output or confirm or crashed then
+  elseif actionsOn or output or confirm or crashed or lumen then
     want = "spotlight-nested"
   end
   wantMap(want)
@@ -467,7 +489,7 @@ local function onChange(newText)
     setSubmap()
     return
   end
-  if argRow or output then
+  if argRow or output or lumen then
     render()
     setSubmap()
     return
@@ -499,6 +521,23 @@ local function onSubmit(_text)
     close()
     return
   end
+  if lumen then
+    if lumen.busy then return end
+    if noctalia.string.trim(text) ~= "" then
+      startLumen(text)
+    else
+      local last = lumen.turns[#lumen.turns]
+      if last and last.answer ~= "" then
+        noctalia.copyToClipboard(last.answer, "text/plain")
+        close()
+      end
+    end
+    return
+  end
+  if parsed.source == "lumen" and not argRow then
+    startLumen(parsed.term)
+    return
+  end
   if argRow then
     activateRow(argRow, false, text)
     return
@@ -515,13 +554,72 @@ local function faceBack()
   if faceOn then closeFace() end
 end
 
+-- How many lines `para` (one paragraph) wraps to at `avail` px: measured in yoake's Noctalia (noctalia.ext), else
+-- estimated from its length. Word wrapping leaves a little of each line empty.
+local function wrapLines(para: string, fontSize: number, avail: number, weight: string?): number
+  if para == "" then return 1 end
+  local w
+  if noctalia.ext and noctalia.ext.measureText then
+    local ok, mw = pcall(noctalia.ext.measureText, para, { fontSize = fontSize, fontWeight = weight })
+    w = ok and mw or nil
+  end
+  w = w or (utf8.len(para) or #para) * fontSize * 0.52
+  return math.max(1, math.ceil(w * 1.06 / avail))
+end
+
+-- Height of a Lumen answer as Noctalia's Markdown view lays it out (body 14 px on 20 px lines, 8 px between
+-- paragraphs), roughly: the scroll takes up any difference.
+local function answerHeight(md, avail)
+  local h, gap = 0, false
+  for para in (md .. "\n"):gmatch("([^\n]*)\n") do
+    local plain = para:gsub("%*%*", ""):gsub("^#+%s*", ""):gsub("^%s*[-*]%s+", "• ")
+    if plain:match("^%s*$") then
+      gap = true
+    else
+      if gap and h > 0 then h += 8 end
+      gap = false
+      h += wrapLines(plain, 14, avail) * 20
+    end
+  end
+  return h
+end
+
+-- A question for Lumen ("? …", or a follow-up in its chat) wraps instead of scrolling sideways: the field turns
+-- multiline (Enter still submits) and the bar grows a line at a time, up to PROMPT_MAX_LINES.
+local function prompting()
+  return lumen ~= nil or (not faceOn and not argRow and not output and text:sub(1, 1) == "?")
+end
+
+-- Lines the search text wraps to in the bar's field (LIST_W less the glyph and padding).
+local function promptLines()
+  if not prompting() or text == "" then return 1 end
+  local avail = LIST_W - 18 * 2 - 22 - 24
+  local n = 0
+  for para in (text .. "\n"):gmatch("([^\n]*)\n") do
+    n += wrapLines(para, px(22), avail)
+  end
+  return math.clamp(n, 1, PROMPT_MAX_LINES)
+end
+
+local function barHeight()
+  local n = promptLines()
+  if n <= 1 then return BAR_H end
+  return BAR_H + (n - 1) * PROMPT_LINE_H + 8
+end
+
 local function searchBar(placeholder, lead)
   -- 18 / 0 / -4 put the glyph and the text where tsukiyo's were (20 px in, text 14 px after the glyph): Noctalia's
   -- input has its own inner padding.
-  return ui.row({ key = "bar", height = BAR_H, gap = 0, align = "center", paddingH = 18 }, {
-    lead,
+  local multi = prompting()
+  local lines = promptLines()
+  local h = barHeight()
+  return ui.row({ key = "bar", height = h, gap = 0, align = lines > 1 and "start" or "center", paddingH = 18,
+                  paddingV = lines > 1 and (BAR_H - PROMPT_LINE_H) // 2 or 0 }, {
+    ui.row({ height = lines > 1 and PROMPT_LINE_H or nil, align = "center" }, { lead }),
     ui.input({ key = "search:" .. inputGen, value = text, placeholder = placeholder, fontSize = px(22),
                frameVisible = false, focus = true, flexGrow = 1, translateX = -4,
+               multiline = multi, submitOnEnter = multi or nil,
+               height = (multi and lines > 1) and (lines * PROMPT_LINE_H + 8) or nil,
                onChange = guarded("change", onChange), onSubmit = guarded("submit", onSubmit) }),
   })
 end
@@ -553,7 +651,7 @@ local function footer(r)
   else
     left = r and r.id ~= "" and (r.subtitle and r.source ~= "fallback" and r.subtitle or BY_ID[r.source] and BY_ID[r.source].section)
       or "Spotlight"
-    local primary = r and r.id ~= "" and (PRIMARY[r.source] or "Open") or nil
+    local primary = r and r.id ~= "" and (r.primary or PRIMARY[r.source] or "Open") or nil
     right = (primary and (primary .. "  ↵   ·   ") or "") .. "Actions  Ctrl K"
   end
   return ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center", gap = 10 }, {
@@ -590,6 +688,145 @@ local function renderOutput()
   local now = noctalia.nowMs()
   retarget(cardW, LIST_W + 120, 180, "outQuart", now)
   retarget(cardH, BAR_H + 1 + BODY_MAX_H + 1 + FOOTER_H, 180, "outQuart", now)
+  paint()
+  setSubmap()
+end
+
+-- ---- Lumen's chat (lumen.luau) ----
+
+-- Chunks come many times a second: draw at most every 50 ms.
+local function queueLumenRender()
+  if lumenPaintQueued then return end
+  lumenPaintQueued = true
+  after(0.05, guarded("lumen", function()
+    lumenPaintQueued = false
+    if lumen then render() end
+  end))
+end
+
+-- Asks `question` in the card: the first one starts the chat, the rest follow up in it (lumen ask --in <id>). The
+-- bar empties for the next question; the answer streams in under it.
+startLumen = function(question)
+  question = noctalia.string.trim(question or "")
+  if question == "" then return end
+  if lumen == nil then
+    lumen = { turns = {}, bodyH = 0 }
+    seq += 1   -- answers still coming for the search are dropped
+    answers, flat = {}, {}
+    actionsOn, confirm = false, nil
+  end
+  local chat = lumen
+  local turn = Lumen.turn(question)
+  table.insert(chat.turns, turn)
+  text = ""
+  inputGen += 1
+  if not Lumen.installed() then
+    turn.failed, turn.finished, turn.status = "Lumen isn't installed (expected at " .. Lumen.BIN .. ")", true, nil
+    render()
+    return
+  end
+  chat.busy = true
+  lumenGen += 1
+  local mine = lumenGen
+  local cmd = Lumen.command(noctalia.expandPath(Lumen.BIN), question, chat.conv)
+  local ok = noctalia.runStream(cmd, guarded("lumen", function(line)
+    if lumen ~= chat or mine ~= lumenGen or closing then return end
+    local conv = Lumen.apply(turn, line, noctalia.json.decode)
+    if conv then chat.conv = conv end
+    if turn.finished then
+      chat.busy = false
+      render()
+    else
+      queueLumenRender()
+    end
+  end))
+  if not ok then
+    turn.failed, turn.finished, turn.status = "Couldn't start lumen", true, nil
+    chat.busy = false
+  end
+  render()
+end
+
+local function lumenLeave()
+  lumen = nil
+  lumenGen += 1   -- a stream still running is ignored from here on
+  text = ""
+  inputGen += 1
+  run()
+end
+
+-- The chat under the bar: each question, its answer (Markdown) as it streams, and its sources. Same width as the
+-- search; it grows with the answer up to ANSWER_MAX_H, then scrolls (kept at the bottom while it streams).
+renderLumen = function()
+  local chat = lumen
+  local w = LIST_W - 40
+  local kids, estH = {}, 0
+  for i, t in chat.turns do
+    if i > 1 then
+      table.insert(kids, ui.box({ key = "sep" .. i, height = 1, fill = "outline/0.18" }))
+      estH += 11
+    end
+    table.insert(kids, ui.label({ key = "q" .. i, text = t.question, fontSize = px(15), fontFamily = FONT,
+                                  fontWeight = "semibold", color = "on_surface", maxWidth = w }))
+    estH += wrapLines(t.question, px(15), w, "semibold") * 19 + 10
+    if t.answer ~= "" then
+      table.insert(kids, ui.markdown({ key = "a" .. i, text = t.answer, width = w }))
+      estH += answerHeight(t.answer, w) + 10
+    end
+    if t.status then
+      table.insert(kids, ui.row({ key = "s" .. i, gap = 8, align = "center" }, {
+        ui.glyph({ name = "sparkles", size = 14, color = "primary" }),
+        ui.label({ text = t.status, fontSize = px(13), fontFamily = FONT, color = "on_surface_variant" }),
+      }))
+      estH += 30
+    end
+    if t.failed then
+      table.insert(kids, ui.label({ key = "f" .. i, text = t.failed, fontSize = px(13), fontFamily = FONT,
+                                    color = "error", maxWidth = w, maxLines = 6 }))
+      estH += 40
+    end
+    if t.done and #t.sources > 0 then
+      local hosts = {}
+      for n, src in t.sources do
+        if n > 6 then break end
+        table.insert(hosts, n .. "  " .. Lumen.host(src.url))
+      end
+      table.insert(kids, ui.label({ key = "src" .. i, text = table.concat(hosts, "    "), fontSize = px(11),
+                                    fontFamily = FONT, color = "on_surface_variant", opacity = 0.75, maxWidth = w,
+                                    maxLines = 2 }))
+      estH += wrapLines(table.concat(hosts, "    "), px(11), w) * 15 + 10
+    end
+  end
+  -- grows, never shrinks, while the chat is open: a streaming answer mustn't make the card bob
+  chat.bodyH = math.max(chat.bodyH or 0, math.clamp(estH + 24, 72, ANSWER_MAX_H))
+  local last = chat.turns[#chat.turns]
+  local left = chat.busy and ((last and last.status) or "Answering…") or "Lumen"
+  local right
+  if chat.busy then
+    right = "Back  Esc"
+  elseif text ~= "" then
+    right = "Ask  ↵   ·   Lumen's window  Ctrl ↵   ·   Back  Esc"
+  else
+    right = "Copy answer  ↵   ·   Lumen's window  Ctrl ↵   ·   Back  Esc"
+  end
+  content = {
+    searchBar(chat.busy and "Lumen is answering…" or "Ask a follow-up…",
+              ui.glyph({ name = "sparkles", size = px(22), color = "primary" })),
+    ui.box({ height = 1, fill = "outline/0.25" }),
+    ui.scroll({ key = "answer", flexGrow = 1, paddingH = 20, paddingV = 12, gap = 10, stickToBottom = true },
+              kids),
+    ui.box({ height = 1, fill = "outline/0.25" }),
+    ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center", gap = 10 }, {
+      ui.glyph({ name = "sparkles", size = 14, color = "on_surface_variant" }),
+      ui.label({ text = left, fontSize = px(12), fontFamily = FONT, color = "on_surface_variant", maxLines = 1,
+                 flexGrow = 1 }),
+      ui.label({ text = right, fontSize = px(12), fontFamily = FONT, color = "on_surface_variant", opacity = 0.8,
+                 maxLines = 1 }),
+    }),
+  }
+  local now = noctalia.nowMs()
+  retarget(cardW, LIST_W, 180, "outQuart", now)
+  retarget(cardH, barHeight() + 1 + chat.bodyH + 1 + FOOTER_H, 180, "outQuart", now)
   paint()
   setSubmap()
 end
@@ -690,9 +927,14 @@ render = function()
     renderOutput()
     return
   end
+  if lumen then
+    renderLumen()
+    return
+  end
   local sections
-  if argRow then
-    sections = {}
+  local composing = parsed.source == "lumen" and not argRow
+  if argRow or composing then
+    sections = {}   -- "? …": just the question in the bar; Enter answers under it (renderLumen)
   elseif parsed.source == nil and parsed.term == "" and (P.onOpen == "home" or homeShown) then
     sections = homeSections()
   else
@@ -718,7 +960,7 @@ render = function()
   local body = {}
   local rowsH = 2 * LIST_MARGIN
   local src = parsed.source and BY_ID[parsed.source]
-  if not argRow and src and parsed.term == "" and not src.emptyLists then
+  if not argRow and not composing and src and parsed.term == "" and not src.emptyLists then
     table.insert(body, ui.row({ key = "hint", height = ROW_H, paddingH = 14, align = "center" }, {
       ui.label({ text = src.symbol .. " " .. src.hint, fontSize = px(13), fontFamily = FONT,
                  color = "on_surface_variant", opacity = 0.7 }),
@@ -741,8 +983,9 @@ render = function()
   local selected = flat[sel]
   local real = selected ~= nil and selected.id ~= ""
   if actionsOn and not real then actionsOn = false end
-  local showSide = real and (actionsOn or P.preview)
-  local targetH = BAR_H
+  if real and P.preview and hasDetail(selected) then sideSeq = seq end
+  local showSide = real and (actionsOn or (P.preview and sideSeq == seq))
+  local targetH = barHeight()
   local lead
   if argRow then
     -- the argument field: the command as a chip before it (Raycast's argument boxes)
@@ -755,7 +998,8 @@ render = function()
       ui.box({ width = 10 }),
     })
   else
-    lead = ui.glyph({ name = "search", size = px(22), color = "on_surface_variant" })
+    lead = ui.glyph({ name = composing and "sparkles" or "search", size = px(22),
+                      color = composing and "primary" or "on_surface_variant" })
   end
   local cardList = { searchBar(argRow and (argRow.argHint or "Search") or "Spotlight Search", lead) }
   if #body > 0 then
@@ -771,11 +1015,13 @@ render = function()
     table.insert(cardList, ui.box({ height = 1, fill = "outline/0.25" }))
     table.insert(cardList, footer(selected))
     targetH += 1 + bodyH + 1 + FOOTER_H
-  elseif argRow then
+  elseif argRow or (composing and parsed.term ~= "") then
+    local hint = argRow and ((PRIMARY[argRow.source] or "Run") .. "  ↵   ·   Back  Esc")
+      or (Lumen.installed() and "Ask  ↵   ·   In Lumen's window  Ctrl ↵" or "Lumen isn't installed (~/.local/bin/lumen)")
     table.insert(cardList, ui.box({ height = 1, fill = "outline/0.25" }))
     table.insert(cardList, ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center" }, {
-      ui.label({ text = (PRIMARY[argRow.source] or "Run") .. "  ↵   ·   Back  Esc", fontSize = px(12),
-                 fontFamily = FONT, color = "on_surface_variant", flexGrow = 1, textAlign = "end" }),
+      ui.label({ text = hint, fontSize = px(12), fontFamily = FONT, color = "on_surface_variant", flexGrow = 1,
+                 textAlign = "end" }),
     }))
     targetH += 1 + FOOTER_H
   end
@@ -954,6 +1200,10 @@ activateRow = function(r, alt, args)
     openFace(res.face, text)
     return
   end
+  if type(res) == "table" and res.lumen ~= nil then
+    startLumen(res.lumen)
+    return
+  end
   if type(res) == "table" and res.output ~= nil then
     argRow = nil
     runOutput(res.output)
@@ -1028,6 +1278,8 @@ local function back()
   elseif output then
     output = nil
     run()
+  elseif lumen then
+    lumenLeave()
   elseif argRow then
     leaveArg()
   else
@@ -1036,7 +1288,8 @@ local function back()
 end
 
 -- Keys come from Hyprland's spotlight submaps (desk/binds.lua): a layer gets none of its own. "text" sets the search
--- as if it was typed (for scripted checks: `noctalia msg plugin yoake/spotlight:search all text kit`).
+-- as if it was typed and "submit" presses Enter (for scripted checks: `noctalia msg plugin yoake/spotlight:search all
+-- text kit`).
 local ipc = guarded("ipc", function(event, payload)
   if closing then return end
   if event == "close" then          -- Super, Super+Space: close from anywhere, the face included
@@ -1095,7 +1348,18 @@ local ipc = guarded("ipc", function(event, payload)
     touched = os.clock()
     render()
   elseif event == "alt" then
-    if argRow then
+    if lumen or (parsed.source == "lumen" and parsed.term ~= "") then
+      -- Ctrl+Enter: the chat (or the question) in Lumen's own window
+      local bin = noctalia.expandPath(Lumen.BIN)
+      if lumen and lumen.conv then
+        noctalia.runAsync({ bin, "open", lumen.conv })
+      elseif lumen and lumen.turns[1] then
+        noctalia.runAsync({ bin, "open", "--ask", lumen.turns[#lumen.turns].question })
+      else
+        noctalia.runAsync({ bin, "open", "--ask", parsed.term })
+      end
+      close()
+    elseif argRow then
       activateRow(argRow, true, text)
     else
       activate(sel, true)
@@ -1122,6 +1386,8 @@ local ipc = guarded("ipc", function(event, payload)
   elseif event == "text" then
     inputGen += 1
     onChange(payload ~= nil and tostring(payload) or "")
+  elseif event == "submit" then     -- Enter, for scripted checks (`… search all submit`)
+    onSubmit(text)
   end
 end)
 

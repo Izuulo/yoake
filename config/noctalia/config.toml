@@ -24,7 +24,9 @@ compositor_blur = false
 shadow = false
 # Panels meet the bar edge to edge: drawn before the bar now, a 1 px overlap got both tints, a dark line along the join.
 panel_overlap = 0
-start = ["workspaces", "active_window"]
+# yoake/timers:timers = the running timers (plugins/timers; start one from Spotlight: "timer 10m tea"), hidden while
+# there are none
+start = ["workspaces", "yoake/timers:timers", "active_window"]
 center = ["clock"]
 # yoake/claude:rings = Claude Code's 5 hour + weekly limits (plugins/claude); click for the details
 end = ["yoake/claude:rings", "media", "notifications", "clipboard", "network", "bluetooth", "volume", "control-center", "session"]
@@ -39,7 +41,8 @@ polkit_agent = false
 avatar_path = "~/.face"
 
 # The launcher is Spotlight (yoake/spotlight, config/noctalia/plugins/spotlight), on Super and Super+Space: one search
-# bar that grows into results. = calculator, @ windows, > actions, / files, ! web, ~ Tankobon, ? Lumen.
+# bar that grows into results. = calculator, @ windows, > actions, / files, ! web, ~ Tankobon, ? Lumen (answers in
+# the card). "timer 10m tea" starts a timer (plugins/timers, its widget is in the bar's start section).
 # Noctalia's own launcher only opens for its emoji (/emo, Super+.) and yoake's keys list (/keys, Super+/).
 
 # Noctalia's own glass mode for panels (launcher, control center, wallpaper picker, ...)
@@ -70,10 +73,10 @@ key_file = "~/.local/state/noctalia/storage.key"
 
 # Plugins: only my own, from this repo (config/noctalia/plugins, a local path source); nothing from GitHub, no
 # auto-updates. spotlight is the launcher, tankobon its ~ panel, keys the /keys list in Noctalia's launcher, claude
-# the bar's rings.
+# the bar's rings, timers the bar's countdowns.
 [plugins]
 auto_update = "none"
-enabled = ["yoake/glass", "yoake/spotlight", "yoake/tankobon", "yoake/keys", "yoake/claude"]
+enabled = ["yoake/glass", "yoake/spotlight", "yoake/tankobon", "yoake/keys", "yoake/claude", "yoake/timers"]
 
 [[plugins.source]]
 name = "yoake"
