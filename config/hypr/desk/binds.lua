@@ -53,7 +53,11 @@ bind("SUPER + ALT + Space", hl.dsp.window.float())   -- float / tile
 bind("SUPER + P", hl.dsp.window.pin())   -- pin to every workspace
 bind("CTRL + SUPER + Backslash", hl.dsp.window.center())   -- centre window
 bind("SUPER + J", hl.dsp.layout("togglesplit"))   -- flip the split
-bind("ALT + TAB", nmsg("window-switcher"))   -- window switcher
+-- Exposé and Switch Magic (config/plugins-host, started by desk/execs.lua; Exposé also opens from the top-left corner)
+bind("SUPER + TAB", hl.dsp.event("expose.window-overview:toggle"))   -- Exposé: every window (type to search, Space = Quick Look)
+-- Switch Magic takes Alt+Tab (every workspace), Alt+Shift+Tab (this monitor) and Alt+Super+Tab (workspaces) itself while
+-- its host runs (config/plugins-host/omarchy/shell.json), and hands this bind back when it stops
+bind("ALT + TAB", nmsg("window-switcher"))   -- window switcher (Noctalia's, when the plugin host isn't running)
 bind("SUPER + GRAVE", hl.dsp.window.cycle_next(), rep)   -- next window
 bind("SHIFT + SUPER + GRAVE", hl.dsp.window.cycle_next({ next = false }), rep)   -- previous window
 

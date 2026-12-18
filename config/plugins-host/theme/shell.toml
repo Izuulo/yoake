@@ -1,0 +1,57 @@
+# Surface roles for yoake's plugin host (Exposé, Switch Magic). Read by Commons/Color.qml + Style.qml.
+# Colours name roles (background, foreground, accent, muted), never hex: the roles come from Noctalia's wallpaper
+# scheme (~/.local/state/yoake/skwd-colors.json), so everything here recolours with the wallpaper.
+# Corner radius is Hyprland's rounding, read live by Style.
+[font]
+base-size = 12
+heading = 14
+
+[menu]
+background = "background"
+background-alpha = 0.88
+text = "foreground"
+border = "foreground"
+border-alpha = 0.12
+border-width = 1
+scrim = "background"
+scrim-alpha = 0.45
+selected-background = "accent"
+selected-background-alpha = 0.22
+selected-text = "foreground"
+
+[popups]
+background = "background"
+background-alpha = 0.92
+text = "foreground"
+border = "foreground"
+border-alpha = 0.12
+border-width = 1
+
+[tooltip]
+background = "background"
+text = "foreground"
+border = "foreground"
+border-alpha = 0.12
+border-width = 1
+
+[controls]
+normal-color = "foreground"
+normal-fill-alpha = 0
+normal-border-alpha = 0.12
+normal-border-width = 1
+hover-cursor-color = "accent"
+hover-cursor-fill-alpha = 0.14
+hover-cursor-border-alpha = 0
+hover-cursor-border-width = 1
+selected-color = "accent"
+selected-fill-alpha = 0.24
+selected-border-alpha = 0
+selected-border-width = 0
+pressed-color = "accent"
+pressed-fill-alpha = 0.30
+focus-color = "accent"
+focus-fill-alpha = 0.14
+focus-border-alpha = 0.8
+focus-border-width = 1
+selection-color = "accent"
+selection-fill-alpha = 0.30

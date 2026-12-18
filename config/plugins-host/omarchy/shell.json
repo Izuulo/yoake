@@ -1,0 +1,320 @@
+{
+  "version": 1,
+  "plugins": [
+    {
+      "id": "expose.window-overview",
+      "windowFooterStyle": "integrated",
+      "animationTimings": {
+        "glide": {
+          "in": 280,
+          "out": 280,
+          "separate": false
+        }
+      },
+      "hotCornerTopLeft": "all-windows",
+      "hotCornerIgnoreFullscreen": true
+    },
+    {
+      "id": "renanmt.switch-magic",
+      "version": 2,
+      "behavior": {
+        "includeSpecial": false,
+        "hoverSelect": false,
+        "showLogo": false,
+        "backgroundBlur": 20
+      },
+      "profiles": {
+        "workspace": {
+          "view": "custom-my-grid",
+          "preview": "live",
+          "shortcut": ""
+        },
+        "monitor": {
+          "view": "custom-yoake-fan",
+          "preview": "snapshot",
+          "shortcut": "ALT + SHIFT + TAB"
+        },
+        "all": {
+          "view": "custom-yoake-grid",
+          "preview": "hybrid",
+          "shortcut": "ALT + TAB"
+        },
+        "spaces": {
+          "view": "custom-yoake-grid",
+          "preview": "hybrid",
+          "shortcut": "ALT + SUPER + TAB"
+        },
+        "app": {
+          "view": "custom-yoake-carousel",
+          "preview": "live",
+          "shortcut": ""
+        }
+      },
+      "customViews": [
+        {
+          "animation": {
+            "enabled": true,
+            "duration": 200,
+            "easing": "outCubic",
+            "position": true,
+            "scale": true,
+            "rotation": true,
+            "opacity": true,
+            "entryDuration": 150,
+            "entryScale": 0.97
+          },
+          "card": {
+            "radius": 14,
+            "borderWidth": 1,
+            "selectedBorderWidth": 2,
+            "borderOpacity": 0.14,
+            "surfaceOpacity": 0.88,
+            "tintOpacity": 0.18,
+            "padding": 8,
+            "shadowEnabled": true,
+            "shadowSize": 18,
+            "shadowOpacity": 0.28,
+            "fontFamily": "theme",
+            "titleSize": 12,
+            "subtitleSize": 11,
+            "titleWeight": "normal",
+            "textSpacing": 2,
+            "footerHeight": 40,
+            "showTitle": true,
+            "showSubtitle": true,
+            "showWorkspace": true,
+            "showIcon": true,
+            "iconSize": 16,
+            "previewIconSize": 48,
+            "compactPreviewWidth": 118,
+            "showPreviewBadge": false
+          },
+          "engine": "grid",
+          "geometry": {
+            "angle": 0,
+            "cardHeight": 195,
+            "cardWidth": 301,
+            "columns": 3,
+            "depth": 0,
+            "gap": 12,
+            "inactiveOpacity": 1.0,
+            "inactiveScale": 1.0,
+            "maxVisible": 6,
+            "rows": 2,
+            "spread": 0,
+            "width": 1140
+          },
+          "id": "custom-my-grid",
+          "name": "My Grid",
+          "preview": "hybrid",
+          "scene": {
+            "accent": "theme",
+            "dimOpacity": 0.45,
+            "headerSize": 18,
+            "headerTracking": 4,
+            "logoSize": 30,
+            "showHints": true
+          }
+        },
+        {
+          "id": "custom-yoake-grid",
+          "name": "yoake Grid",
+          "engine": "grid",
+          "geometry": {
+            "width": 1140,
+            "cardWidth": 320,
+            "cardHeight": 220,
+            "gap": 12,
+            "maxVisible": 6,
+            "columns": 3,
+            "spread": 0,
+            "angle": 0,
+            "depth": 0,
+            "inactiveScale": 1.0,
+            "inactiveOpacity": 1.0,
+            "rows": 2
+          },
+          "card": {
+            "radius": 14,
+            "borderWidth": 1,
+            "selectedBorderWidth": 2,
+            "borderOpacity": 0.14,
+            "surfaceOpacity": 0.88,
+            "tintOpacity": 0.18,
+            "padding": 8,
+            "shadowEnabled": true,
+            "shadowSize": 18,
+            "shadowOpacity": 0.28,
+            "fontFamily": "theme",
+            "titleSize": 12,
+            "subtitleSize": 11,
+            "titleWeight": "normal",
+            "textSpacing": 2,
+            "footerHeight": 40,
+            "showTitle": true,
+            "showSubtitle": true,
+            "showWorkspace": true,
+            "showIcon": true,
+            "iconSize": 16,
+            "previewIconSize": 48,
+            "compactPreviewWidth": 118,
+            "showPreviewBadge": false
+          },
+          "preview": "hybrid",
+          "animation": {
+            "enabled": true,
+            "duration": 200,
+            "easing": "outCubic",
+            "position": true,
+            "scale": true,
+            "rotation": true,
+            "opacity": true,
+            "entryDuration": 150,
+            "entryScale": 0.97
+          },
+          "scene": {
+            "accent": "theme",
+            "dimOpacity": 0.45,
+            "headerSize": 18,
+            "headerTracking": 4,
+            "logoSize": 30,
+            "showHints": true
+          }
+        },
+        {
+          "id": "custom-yoake-fan",
+          "name": "yoake Fan",
+          "engine": "fan",
+          "geometry": {
+            "width": 1100,
+            "cardWidth": 340,
+            "cardHeight": 275,
+            "gap": 20,
+            "maxVisible": 5,
+            "columns": 1,
+            "spread": 175,
+            "angle": 11,
+            "depth": 26,
+            "inactiveScale": 0.91,
+            "inactiveOpacity": 0.85,
+            "rows": 2
+          },
+          "card": {
+            "radius": 14,
+            "borderWidth": 1,
+            "selectedBorderWidth": 2,
+            "borderOpacity": 0.14,
+            "surfaceOpacity": 0.88,
+            "tintOpacity": 0.18,
+            "padding": 8,
+            "shadowEnabled": true,
+            "shadowSize": 18,
+            "shadowOpacity": 0.28,
+            "fontFamily": "theme",
+            "titleSize": 12,
+            "subtitleSize": 11,
+            "titleWeight": "normal",
+            "textSpacing": 2,
+            "footerHeight": 40,
+            "showTitle": true,
+            "showSubtitle": true,
+            "showWorkspace": true,
+            "showIcon": true,
+            "iconSize": 16,
+            "previewIconSize": 48,
+            "compactPreviewWidth": 118,
+            "showPreviewBadge": false
+          },
+          "preview": "snapshot",
+          "animation": {
+            "enabled": true,
+            "duration": 200,
+            "easing": "outCubic",
+            "position": true,
+            "scale": true,
+            "rotation": true,
+            "opacity": true,
+            "entryDuration": 150,
+            "entryScale": 0.97
+          },
+          "scene": {
+            "accent": "theme",
+            "dimOpacity": 0.45,
+            "headerSize": 18,
+            "headerTracking": 4,
+            "logoSize": 30,
+            "showHints": true
+          }
+        },
+        {
+          "id": "custom-yoake-carousel",
+          "name": "yoake Carousel",
+          "engine": "carousel",
+          "geometry": {
+            "width": 1200,
+            "cardWidth": 410,
+            "cardHeight": 300,
+            "gap": 20,
+            "maxVisible": 5,
+            "columns": 1,
+            "spread": 250,
+            "angle": 0,
+            "depth": 24,
+            "inactiveScale": 0.84,
+            "inactiveOpacity": 0.85,
+            "rows": 2
+          },
+          "card": {
+            "radius": 14,
+            "borderWidth": 1,
+            "selectedBorderWidth": 2,
+            "borderOpacity": 0.14,
+            "surfaceOpacity": 0.88,
+            "tintOpacity": 0.18,
+            "padding": 8,
+            "shadowEnabled": true,
+            "shadowSize": 18,
+            "shadowOpacity": 0.28,
+            "fontFamily": "theme",
+            "titleSize": 12,
+            "subtitleSize": 11,
+            "titleWeight": "normal",
+            "textSpacing": 2,
+            "footerHeight": 40,
+            "showTitle": true,
+            "showSubtitle": true,
+            "showWorkspace": true,
+            "showIcon": true,
+            "iconSize": 16,
+            "previewIconSize": 48,
+            "compactPreviewWidth": 118,
+            "showPreviewBadge": false
+          },
+          "preview": "live",
+          "animation": {
+            "enabled": true,
+            "duration": 200,
+            "easing": "outCubic",
+            "position": true,
+            "scale": true,
+            "rotation": true,
+            "opacity": true,
+            "entryDuration": 150,
+            "entryScale": 0.97
+          },
+          "scene": {
+            "accent": "theme",
+            "dimOpacity": 0.45,
+            "headerSize": 18,
+            "headerTracking": 4,
+            "logoSize": 30,
+            "showHints": true
+          }
+        }
+      ],
+      "views": null,
+      "layouts": null,
+      "appearance": null
+    }
+  ]
+}
