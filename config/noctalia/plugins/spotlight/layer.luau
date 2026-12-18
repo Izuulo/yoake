@@ -617,13 +617,58 @@ local function prompting()
   return lumen ~= nil or (asking and not faceOn and not argRow and not output and not timerOn)
 end
 
--- Lines the search text wraps to in the bar's field (LIST_W less the glyph and padding).
+-- The text's width at the field's size, in the shell's font (what the field draws with), or estimated from its length.
+local function fieldTextWidth(str: string): number
+  if noctalia.ext and noctalia.ext.measureText then
+    local ok, w = pcall(noctalia.ext.measureText, str, { fontSize = px(22) })
+    if ok and w then return w end
+  end
+  return (utf8.len(str) or #str) * px(22) * 0.52
+end
+
+-- Width the field wraps its text at: the bar less its padding (18 a side) and the chip, less the input's own insets
+-- (Input::textViewportWidth: 12 padding + 3 inner, both sides), and 4 to spare so a borderline word counts a line too
+-- many rather than too few (too few and the field scrolls its first line out of sight).
+local function promptWrapWidth(): number
+  local chip = CHIP_W
+  if noctalia.ext and noctalia.ext.measureText then
+    local ok, w = pcall(noctalia.ext.measureText, "Ask Lumen", { fontSize = px(14) })
+    if ok and w then chip = 10 + 14 + 6 + w + 10 + 10 end
+  end
+  return LIST_W - 18 * 2 - chip - (12 + 3) * 2 - 4
+end
+
+-- Lines one paragraph wraps to at `avail`: word by word, as the field's text layout breaks it (a word wider than a
+-- whole line breaks within itself).
+local function wrapParagraph(para: string, avail: number): number
+  if para == "" then return 1 end
+  local lines, line = 1, ""
+  for space, word in para:gmatch("(%s*)(%S+)") do
+    local candidate = line == "" and word or (line .. space .. word)
+    if line ~= "" and fieldTextWidth(candidate) > avail then
+      lines += 1
+      line = word
+    else
+      line = candidate
+    end
+    local w = fieldTextWidth(line)
+    if w > avail then   -- one long word: it fills whole lines and carries on into the next
+      local extra = math.ceil(w / avail) - 1
+      lines += extra
+      line = ""
+    end
+  end
+  return lines
+end
+
+-- Lines the search text wraps to in the bar's field.
 local function promptLines()
   if not prompting() or text == "" then return 1 end
-  local avail = LIST_W - 18 * 2 - CHIP_W - 24
+  local avail = promptWrapWidth()
   local n = 0
   for para in (text .. "\n"):gmatch("([^\n]*)\n") do
-    n += wrapLines(para, px(22), avail)
+    n += wrapParagraph(para, avail)
+    if n >= PROMPT_MAX_LINES then break end
   end
   return math.clamp(n, 1, PROMPT_MAX_LINES)
 end
