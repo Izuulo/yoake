@@ -2566,6 +2566,8 @@ namespace ui {
       }
       if (height != nullptr) {
         input->setControlHeight(scaled(*height));
+        // yoake: a multiline input keeps the height it was first laid out at, so a later `height` must resize it.
+        if (const bool* ml = boolProp(desired, "multiline"); ml != nullptr && *ml) input->setSize(input->width(), scaled(*height));
       }
       return;
     }

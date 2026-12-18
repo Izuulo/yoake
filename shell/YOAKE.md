@@ -173,3 +173,11 @@ end of the class. New source files go in `meson.build` next to the file they ext
   their frames as they load. Spotlight's `@` lists the open windows with their workspaces; Enter focuses one on
   another workspace, Close Window closes one. The bar's blur (yoake/glass) sits exactly under the bar on both
   monitors, and `noctalia msg bar-hide` / `bar-show` takes it away and back with the bar.
+
+### Plugin UI: a multiline input follows a changed `height` (2026-12-18)
+
+- A multiline `ui.input` kept the height it was first laid out at (`Input` prefers its laid-out size over the control
+  height when multiline), so a plugin growing it a line at a time got a field one line tall that scrolled its earlier
+  lines out of view. The reconciler now resizes a multiline input when its `height` prop is set.
+- Files: `src/scripting/ui/ui_tree_reconciler.cpp` (one line after the input's `setControlHeight`).
+- Check: Spotlight, `?` and a question long enough to wrap onto three lines: every line stays in the bar as it grows.
