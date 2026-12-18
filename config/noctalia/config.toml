@@ -69,11 +69,11 @@ key_source = "file"
 key_file = "~/.local/state/noctalia/storage.key"
 
 # Plugins: only my own, from this repo (config/noctalia/plugins, a local path source); nothing from GitHub, no
-# auto-updates. yoake/wallfx is the "Outline transition (wallfx)" switch in Settings -> Plugins; wallsync reads it.
-# spotlight is the launcher, tankobon its ~ panel, keys the /keys list in Noctalia's launcher, claude the bar's rings.
+# auto-updates. spotlight is the launcher, tankobon its ~ panel, keys the /keys list in Noctalia's launcher, claude
+# the bar's rings.
 [plugins]
 auto_update = "none"
-enabled = ["yoake/wallfx", "yoake/glass", "yoake/spotlight", "yoake/tankobon", "yoake/keys", "yoake/claude"]
+enabled = ["yoake/glass", "yoake/spotlight", "yoake/tankobon", "yoake/keys", "yoake/claude"]
 
 [[plugins.source]]
 name = "yoake"
@@ -82,8 +82,9 @@ location = "~/.config/noctalia/plugins"
 
 # Wallpapers: the picker shows yoake's library (hypr/scripts/wallsync builds it): Pictures/ is ~/Pictures/Wallpapers,
 # Videos/ and Workshop/ hold a still for each video wallpaper and Workshop subscription. Picking one of those starts
-# it through skwd-daemon; Noctalia draws every picture itself. Its own transitions play, unless the "Outline
-# transition (wallfx)" switch is on (Settings -> Plugins, plugin yoake/wallfx): then wallfx's outline covers them.
+# it through skwd-daemon; Noctalia draws every picture itself, with its own transitions. yoake's build adds Outline
+# ("trace": the new picture's subject is drawn first, from wallfx's cut-out; config/noctalia/bin/noctalia, wallsync
+# outline).
 [wallpaper]
 directory = "~/.local/share/yoake/wallpapers"
 

@@ -29,7 +29,8 @@ pass "the shell (pid $pid) answers noctalia msg"
 
 # The environment yoake's launcher (config/noctalia/bin/noctalia) gives the shell: the picker's trash and info hooks
 env_of() { tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n "s/^$1=//p"; }
-for v in NOCTALIA_WALLPAPER_TRASH_COMMAND NOCTALIA_WALLPAPER_TRASH_DESCRIBE_COMMAND NOCTALIA_WALLPAPER_INFO_COMMAND; do
+for v in NOCTALIA_WALLPAPER_TRASH_COMMAND NOCTALIA_WALLPAPER_TRASH_DESCRIBE_COMMAND NOCTALIA_WALLPAPER_INFO_COMMAND \
+         NOCTALIA_WALLPAPER_OUTLINE_COMMAND; do
     [ -n "$(env_of "$v")" ] && pass "env: $v" || fail "env: the shell has no $v (started outside config/noctalia/bin/noctalia?)"
 done
 
@@ -76,6 +77,21 @@ if [ -n "$info" ]; then
     done
 fi
 
+# The Outline transition: the config takes it, and the outline command gives a current wallpaper's maps
+tmpcfg=$(mktemp --suffix=.toml); printf '[wallpaper]\ntransition = ["trace"]\n' >"$tmpcfg"
+val=$("$R/config/noctalia/bin/noctalia" config validate "$tmpcfg" 2>&1); rm -f "$tmpcfg"
+grep -q WARN <<<"$val" && fail "outline: the config doesn't know transition \"trace\": $val" \
+    || pass "outline: transition = [\"trace\"] validates"
+outline=$(env_of NOCTALIA_WALLPAPER_OUTLINE_COMMAND)
+cur=$(noctalia msg config-get wallpaper.last.path 2>/dev/null | tr -d "'\"")
+[ -f "$cur" ] || cur=$(find -L "$walls" -maxdepth 2 -type f \( -name '*.jpg' -o -name '*.png' -o -name '*.webp' \) | head -1)
+if [ -n "$outline" ] && [ -f "$cur" ]; then
+    out=$(timeout 30 sh -c "$outline \"\$1\"" sh "$cur" 2>&1)
+    IFS=$'\t' read -r field line ink <<<"$(head -1 <<<"$out")"
+    if [ -f "$field" ] && [ -f "$line" ] && [[ $ink =~ ^#[0-9a-fA-F]{6}$ ]]; then pass "outline: maps and ink for $(basename "$cur")"
+    else fail "outline: the command gave '$out' for $cur"; fi
+fi
+
 # The lock screen widgets: no automatic copy of the layout in settings.toml (yoake's lockscreen change)
 st="${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/settings.toml"
 if grep -q '^\[lockscreen_widgets' "$st" 2>/dev/null; then
@@ -93,7 +109,8 @@ fi
 cat <<'EOF'
 
 By hand (shell/YOAKE.md): Alt+X, right-click a picture → Open containing folder and Move to trash… (Esc closes the
-card); the Videos/ and Workshop/ tiles show their badges; Spotlight lists apps; the Claude rings follow a reply.
+card); the Videos/ and Workshop/ tiles show their badges; with Outline as the only transition, a new wallpaper's
+subject is drawn by a line, fills in, and the rest grows out of it; Spotlight lists apps; the Claude rings follow a reply.
 EOF
 echo "$fails failed, $warns warnings"
 [ "$fails" = 0 ]
