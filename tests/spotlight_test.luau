@@ -238,6 +238,8 @@ do
                               root = { files = true, apps = false }, fallbacks = { "web", "nope" } })
   check("bad placement -> auto", p.placement == "auto" and p.width == "wide")
   check("keepSearch only from the list", p.keepSearch == 0)
+  check("onOpen: down kept, junk -> bar", Prefs.normalize({ onOpen = "down" }).onOpen == "down"
+        and Prefs.normalize({ onOpen = "x" }).onOpen == "bar")
   check("appearance defaults: blur 6, fade 35%, a 1 px border",
         p.blurSize == 6 and p.fadeOpacity == 35 and p.cardOpacity == 90 and p.border == true and p.borderWidth == 1)
   check("the old blur choice carries over", Prefs.normalize({ blur = "soft" }).blurSize == 3
