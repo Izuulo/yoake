@@ -42,14 +42,14 @@ Added the same day: a **Timer** action (`actions.luau`, so it has an alias, a ho
 whose Enter grows the card into a setter instead of running a command, the way `~` grows it into Tankobon's face
 (`timerset.luau` holds the state and builds the body; `layer.luau`'s `renderTimer` draws it):
 
-- A big H:MM:SS (5:00 to start), each unit a tile with chevrons above and below; the selected one is lit. ↑ ↓ change
-  it (an hour, a minute, 5 seconds), Tab moves to the next, a click selects one. Presets: 1m 3m 5m 10m 15m 25m 30m
-  45m 1h.
-- The bar is a "Timer" chip and the timer's name. A length typed there (`10m tea`, `3pm`) sets the time too ("From
-  what you typed: …"); anything else is just the name.
-- Under it, the running timers (soonest first, paused last) with pause / resume and cancel, counting down.
-- Enter (or Ctrl+Enter) starts it and closes; Esc goes back to the search. The submap is `spotlight-nested`, so ↑ ↓,
-  Tab and Esc reach the card. A hotkey on Timer opens Spotlight straight in the setter (`svc.luau`).
+- One row, `HH : MM : SS`: three fields you type into, empty (placeholder `00`) when it opens, the cursor in
+  hours. Tab moves hours → minutes → seconds → the bar (the timer's optional name) → hours; ↑ ↓ nudge the field
+  you're in. Only digits count, two at most. The field you're in is lit. No presets, no chevrons, no list: the bar
+  widget and its panel show the running timers. (A first version had big tiles with chevrons, presets and the
+  running list; it was too busy.)
+- The footer says what Enter will start ("Start 10 minutes · tea"). Enter starts it and closes; Esc goes back to the
+  search. The submap is `spotlight-nested`, so Tab, ↑ ↓ and Esc reach the card. A hotkey on Timer opens Spotlight
+  straight in the setter (`svc.luau`).
 
 ## Lumen in the card
 
