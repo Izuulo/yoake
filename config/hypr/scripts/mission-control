@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# mission-control: yoake's Mission Control daemon (config/mission-control, Quickshell). Started by desk/execs.lua at
+# Hyprland start; Super+Tab reaches it as hl.dsp.global("yoake:mission-control").
+#
+#   mission-control           start the daemon (does nothing if it already runs), and exit with it when Noctalia
+#                             stops being this session's shell (a kigae/hyprswap switch)
+#   mission-control toggle    open or close it (open|close too)
+#   mission-control ipc ARGS  its IPC, e.g. `mission-control ipc call mission-control refresh`
+#   mission-control log       its log (qs log)
+#   mission-control restart   stop it and start it again through Hyprland (so it gets the session's environment)
+set -u
+
+here=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+dir=$(cd "$here/../../mission-control" && pwd)
+shim_src=$dir/gbm-shim/shim.c
+shim=${XDG_CACHE_HOME:-$HOME/.cache}/yoake/qs-gbm-shim.so
+
+log() { printf 'mission-control: %s\n' "$*" >&2; }
+# PIDs of `qs -n -p <dir>` (read from /proc: pgrep -f would match this script's own command line too)
+daemon_pids() {
+  local f pid
+  for f in /proc/[0-9]*/cmdline; do
+    pid=${f#/proc/}; pid=${pid%/cmdline}
+    [ -O "$f" ] || continue
+    [ "$(tr '\0' ' ' < "$f" 2>/dev/null)" = "qs -n -p $dir " ] && printf '%s\n' "$pid"
+  done
+}
+
+case "${1:-}" in
+  ipc) shift; exec qs -p "$dir" ipc "$@" ;;
+  log) shift; exec qs -p "$dir" log "$@" ;;
+  toggle|open|close) exec qs -p "$dir" ipc call mission-control "$1" ;;
+  restart)
+    for pid in $(daemon_pids); do kill "$pid" 2>/dev/null; done
+    sleep 0.5
+    exec hyprctl dispatch "hl.dsp.exec_cmd(\"$here/mission-control\")" ;;
+  "") ;;
+  *) sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
+
+[ -n "$(daemon_pids)" ] && { log "already running"; exit 0; }
+
+# Quickshell's dmabuf screencopy fails on NVIDIA unless buffers use implicit modifiers: the shim forces that. Without
+# it (no gcc, no gbm headers), CPU copies: slower, but the previews still work.
+if [ ! -f "$shim" ] || [ "$shim_src" -nt "$shim" ]; then
+  mkdir -p "${shim%/*}"
+  gcc -O2 -shared -fPIC -o "$shim.tmp" "$shim_src" 2>/dev/null && mv -f "$shim.tmp" "$shim" || rm -f "$shim.tmp"
+fi
+if [ -f "$shim" ]; then gpu=LD_PRELOAD=$shim; else gpu=QS_DISABLE_DMABUF=1; fi
+# -u options go before VAR=value: `env VAR=x -u FOO cmd` would run "-u" as the command. Qt theme variables are dropped
+# (Mission Control draws its own look).
+env -u QT_QPA_PLATFORMTHEME -u QT_STYLE_OVERRIDE "$gpu" qs -n -p "$dir" >/dev/null 2>&1 &
+qs_pid=$!
+trap 'kill "$qs_pid" 2>/dev/null' EXIT TERM INT
+
+# Leave with Noctalia (15 s grace for a shell restart).
+away=0
+while kill -0 "$qs_pid" 2>/dev/null; do
+  sleep 5
+  if pgrep -u "$(id -u)" -x noctalia >/dev/null; then away=0; else
+    away=$((away + 5))
+    [ "$away" -ge 15 ] && { log "Noctalia is gone, exiting"; exit 0; }
+  fi
+done
+log "the daemon exited"
