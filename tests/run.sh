@@ -54,6 +54,9 @@ fi
 # Spotlight's desktop-keys.awk: BOM, CRLF, localised keys and action groups (needs only awk)
 out=$(bash "$R/tests/spotlight_awk_test.sh" 2>&1) || bad "tests/spotlight_awk_test.sh: $out"
 
+# The plugin host (Exposé, Switch Magic): settings, pins, launcher, patches
+out=$(bash "$R/tests/plugins_host_test.sh" 2>&1) || bad "tests/plugins_host_test.sh: $out"
+
 # Plugins (Luau, config/noctalia/plugins), when there are any: no lint errors or warnings
 P="$R/config/noctalia/plugins"
 if [ -d "$P" ] && command -v noctalia >/dev/null; then

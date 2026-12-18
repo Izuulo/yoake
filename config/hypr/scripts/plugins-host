@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# plugins-host: runs Exposé (Super+Tab) and Switch Magic (Alt+Tab family), two Omarchy shell plugins, in yoake's own
+# small Quickshell host (config/plugins-host; see its README.md). Started by desk/execs.lua at Hyprland start.
+#
+#   plugins-host              start the host (does nothing if it already runs) and keep it fed: the wallpaper link
+#                             Exposé draws behind its grid follows Noctalia's main-monitor picture. Exits, taking the
+#                             host with it, when Noctalia stops being this session's shell (a hyprswap switch).
+#   plugins-host ipc ARGS     the host's IPC, e.g. `plugins-host ipc call expose toggle`,
+#                             `plugins-host ipc call -- switch-magic show all`, `plugins-host ipc call expose settings`
+#   plugins-host log          its log (qs log)
+#   plugins-host restart      stop it and start it again through Hyprland (so it gets the session's environment)
+#
+# Not installed yet: tools/plugins-host-install (fetches the plugins at their pinned commits, patches, builds the shim).
+set -u
+
+here=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+host=$(cd "$here/../../plugins-host" && pwd)
+export OMARCHY_CONFIG_DIR=$host/omarchy
+main_output=${YOAKE_EXPOSE_OUTPUT:-DP-3}             # whose wallpaper Exposé shows
+settings=${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/settings.toml
+rundir=${XDG_RUNTIME_DIR:-/tmp}/yoake
+export EXPOSE_BACKGROUND=$rundir/expose-background
+shim=${XDG_CACHE_HOME:-$HOME/.cache}/yoake/qs-gbm-shim.so
+
+qs_host() { qs -p "$host" "$@"; }
+log() { printf 'plugins-host: %s\n' "$*" >&2; }
+
+case "${1:-}" in
+  ipc) shift; exec qs -p "$host" ipc "$@" ;;
+  log) shift; exec qs -p "$host" log "$@" ;;
+  restart)
+    pkill -u "$(id -u)" -f "^qs -n -p $host\$" 2>/dev/null
+    pkill -u "$(id -u)" -f "^bash .*/plugins-host\$" 2>/dev/null
+    sleep 0.5
+    exec hyprctl dispatch "hl.dsp.exec_cmd(\"$here/plugins-host\")" ;;
+  "") ;;
+  *) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
+
+for id in expose.window-overview renanmt.switch-magic; do
+  [ -f "$OMARCHY_CONFIG_DIR/plugins/$id/manifest.json" ] || { log "$id isn't installed (run tools/plugins-host-install)"; exit 1; }
+done
+if pgrep -u "$(id -u)" -f "^qs -n -p $host\$" >/dev/null; then log "already running"; exit 0; fi
+
+# The picture Noctalia shows on the main monitor, as a link Exposé can watch.
+link_wallpaper() {
+  local pic
+  pic=$(python3 -I - "$settings" "$main_output" <<'EOF' 2>/dev/null
+import sys, tomllib
+try:
+    w = (tomllib.load(open(sys.argv[1], "rb")).get("wallpaper") or {}).get("monitors") or {}
+except (OSError, tomllib.TOMLDecodeError):
+    sys.exit(1)
+m = w.get(sys.argv[2]) or next((v for v in w.values() if isinstance(v, dict)), {})
+print(m.get("path", ""))
+EOF
+)
+  [ -n "$pic" ] || pic=$(noctalia msg wallpaper-get "$main_output" 2>/dev/null)
+  [ -n "$pic" ] && [ -f "$pic" ] || return 0
+  [ "$(readlink "$EXPOSE_BACKGROUND" 2>/dev/null)" = "$pic" ] && return 0
+  ln -sfn "$pic" "$EXPOSE_BACKGROUND.new" && mv -Tf "$EXPOSE_BACKGROUND.new" "$EXPOSE_BACKGROUND"
+}
+mkdir -p "$rundir"
+link_wallpaper
+
+# Quickshell's dmabuf screencopy fails on NVIDIA unless buffers use implicit modifiers: the shim forces that.
+# Without it, CPU copies (slower). Qt theme variables are dropped as batou does (the plugins draw their own look).
+if [ -f "$shim" ]; then gpu=LD_PRELOAD=$shim; else gpu=QS_DISABLE_DMABUF=1; fi
+env -u QT_QPA_PLATFORMTHEME -u QT_STYLE_OVERRIDE "$gpu" qs -n -p "$host" >/dev/null 2>&1 &
+qs_pid=$!
+trap 'kill "$qs_pid" 2>/dev/null' EXIT TERM INT
+
+# Follow the wallpaper, and leave with Noctalia (15 s grace for a shell restart).
+away=0
+while kill -0 "$qs_pid" 2>/dev/null; do
+  inotifywait -qq -t 5 -e close_write,moved_to "$(dirname "$settings")" 2>/dev/null
+  if pgrep -u "$(id -u)" -x noctalia >/dev/null; then
+    away=0
+    link_wallpaper
+  else
+    away=$((away + 5))
+    [ "$away" -ge 15 ] && { log "Noctalia is gone, exiting"; exit 0; }
+  fi
+done
+log "the host exited"

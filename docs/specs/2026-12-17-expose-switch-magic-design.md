@@ -1,6 +1,6 @@
 # Exposé and Switch Magic in yoake
 
-Status: **approved 2026-12-17**, being built on branch `expose-switch-magic`.
+Status: **built 2026-12-17** (branch `expose-switch-magic`).
 
 ## What I asked for
 
@@ -62,8 +62,7 @@ Noctalia/yoake, and isn't brought over. tsukiyo keeps it as it is.
 | Alt+Super+Tab | Switch Magic: workspaces |
 | Ctrl+Alt+Tab | unchanged: next tab in a window group (Switch Magic's "current workspace" view gets no key) |
 
-- Switch Magic registers its keys itself (`hyprctl eval`) and re-registers them after a reload. yoake's
-  `ALT + TAB → noctalia msg window-switcher` bind is removed so the two don't both fire.
+- Switch Magic registers its keys itself (`hyprctl eval`) and re-registers them after a reload (see the fallback below).
 - Exposé's top-left hot corner opens "All windows". No trackpad gestures (there is no trackpad).
 
 ### Running it
@@ -77,8 +76,9 @@ Noctalia/yoake, and isn't brought over. tsukiyo keeps it as it is.
   switcher (see the fallback below).
 - It also keeps the wallpaper link up to date, and exits when Noctalia stops being this session's shell (as wallsync
   does), so it never leaks into tsukiyo after a hyprswap switch.
-- **Fallback:** Alt+Tab is bound to a small dispatcher that calls Noctalia's window-switcher only when the host isn't
-  running. When the host is up, Switch Magic's runtime bind replaces it.
+- **Fallback:** yoake keeps its `ALT + TAB → noctalia msg window-switcher` bind. Switch Magic leases the chord at runtime
+  (its `runtime/bindings.lua` saves the bind and puts it back when the host stops), so Noctalia's switcher returns by
+  itself whenever the host isn't running.
 
 ### Not carried over
 
@@ -89,6 +89,12 @@ Noctalia/yoake, and isn't brought over. tsukiyo keeps it as it is.
 
 - A live-tray special workspace for always-running apps. Power menu "Reboot to Windows / UEFI". Clipboard history with
   images: check whether Noctalia's panel already covers it. I'll ask before building any of these.
+
+### Look
+
+batou's look patches (4 px corners, flat selection washes) are left out. yoake uses the plugins' own rounded look, its
+custom Switch Magic views get radius 14, a 1 px hairline and a soft shadow (≤ 0.3, the plugin's limit), and a lighter
+dim (0.45).
 
 ## How it's checked
 

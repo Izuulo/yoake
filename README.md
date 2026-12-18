@@ -51,7 +51,17 @@ them. It is two things in one repo:
 
 ### One shell for everything
 Noctalia is the bar, launcher, notifications, OSD, clipboard history, emoji picker, control centre, wallpaper, lock
-screen, window switcher, screenshots and session menu. Nothing from Caelestia or Quickshell runs.
+screen, screenshots and session menu. Nothing from Caelestia runs. The one outside piece: Exposé and Switch Magic
+(below), two Omarchy plugins in a small Quickshell host of their own (`config/plugins-host`).
+
+### Exposé and Switch Magic
+<kbd>Super</kbd>+<kbd>Tab</kbd> (or the top-left corner) shows every window as a live preview, macOS-style: type to
+filter, <kbd>Space</kbd> for Quick Look, <kbd>Tab</kbd> for this workspace only, drag a window onto a workspace to move
+it ([Exposé](https://github.com/kristofferr/omarchy-expose) by Kristoffer Risanger).
+<kbd>Alt</kbd>+<kbd>Tab</kbd> is [Switch Magic](https://github.com/renanmt/switch-magic) by Renan Tonheiro: a grid of
+every window, a fan of this monitor's (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd>), or the workspaces
+(<kbd>Alt</kbd>+<kbd>Super</kbd>+<kbd>Tab</kbd>). Both take Noctalia's wallpaper colours and follow every change.
+Taken from [batou-shell](https://github.com/garpu-ng/batou-shell); `tools/plugins-host-install` fetches them.
 
 ### Spotlight as the launcher
 <kbd>Super</kbd> or <kbd>Super</kbd>+<kbd>Space</kbd> opens tsukiyo's Spotlight look, rebuilt as a Noctalia plugin
@@ -228,7 +238,8 @@ it isn't committed. Linked workspaces pair a main and a side monitor (DP-3 and D
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd> | skwd's full picker (views, Wallhaven and Workshop downloads) |
 | <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> · <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>,</kbd> | control centre · Noctalia's settings |
 | <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> | dark ⇄ light |
-| <kbd>Alt</kbd>+<kbd>Tab</kbd> | window switcher |
+| <kbd>Super</kbd>+<kbd>Tab</kbd> | Exposé: every window (type to filter, <kbd>Space</kbd> Quick Look) |
+| <kbd>Alt</kbd>+<kbd>Tab</kbd> · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> · <kbd>Alt</kbd>+<kbd>Super</kbd>+<kbd>Tab</kbd> | Switch Magic: every window · this monitor · workspaces |
 | <kbd>Super</kbd>+<kbd>T</kbd> / <kbd>N</kbd> / <kbd>W</kbd> / <kbd>C</kbd> / <kbd>E</kbd> | kitty / Neovim / browser / editor / files |
 | <kbd>Super</kbd>+<kbd>Q</kbd> · <kbd>F</kbd> · <kbd>Alt</kbd>+<kbd>Space</kbd> | close · fullscreen · float |
 | <kbd>Super</kbd>+<kbd>1…0</kbd> · <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>1…0</kbd> | go to · move to workspace (1–5 main screen, 6–0 side) |
