@@ -64,6 +64,12 @@ end
 spot_submap("spotlight", search_keys(true, false))
 spot_submap("spotlight-nested", search_keys(false, false))
 spot_submap("spotlight-nested-empty", search_keys(false, true))
+-- "> Timer" with the cursor in hours, minutes or seconds: ← → move between them (in the name, they move the caret)
+spot_submap("spotlight-timer", function()
+    search_keys(false, false)()
+    hl.bind("Left", exec(spot("left")), rep)   -- the field to the left
+    hl.bind("Right", exec(spot("right")), rep)   -- the field to the right (from seconds: the name)
+end)
 -- Tankobon's face (`~` in Spotlight): the layer moves between these as it changes. Escape goes back (out of the show,
 -- a folder, then the face) without leaving the submap: the layer does that once it's back in the search (the close
 -- keys above still always leave it).

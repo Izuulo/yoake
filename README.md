@@ -75,8 +75,8 @@ type: Top Hit, then quicklinks, apps, windows, actions, script commands, snippet
 do. The card stays the width of its list; a preview column opens beside it only for a row with something to show (a
 quicklink's link, a snippet's text, a script's description, a Tankobon show) and then stays for that search. A sum or
 a conversion (`5 ft to cm`) answers inline. **Timers**: `> Timer` (or `timer`, then Enter on the Timer action) grows
-the card into a timer setter: one row, `HH : MM : SS`, three fields you type into (hours, <kbd>Tab</kbd>, minutes,
-<kbd>Tab</kbd>, seconds; <kbd>↑</kbd> <kbd>↓</kbd> nudge the one you're in), the bar above for an optional name, and
+the card into a timer setter: one row, `HH : MM : SS`, three fields you type into (hours, <kbd>Tab</kbd> or <kbd>→</kbd>,
+minutes, seconds; <kbd>←</kbd> goes back; <kbd>↑</kbd> <kbd>↓</kbd> nudge the one you're in), the bar above for an optional name, and
 <kbd>Enter</kbd> starts it. Typed straight into the search, `timer 10m tea`,
 `25 min`, `timer 3pm`, `timer at 15:30 call` start one too. They count down in the bar ([`yoake/timers`](config/noctalia/plugins/timers): the `yoake/timers:timers`
 widget, next to the workspaces, hidden while none runs; click it to pause or cancel, right-click pauses the soonest; a

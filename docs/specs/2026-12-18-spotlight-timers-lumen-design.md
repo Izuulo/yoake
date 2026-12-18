@@ -43,8 +43,9 @@ whose Enter grows the card into a setter instead of running a command, the way `
 (`timerset.luau` holds the state and builds the body; `layer.luau`'s `renderTimer` draws it):
 
 - One row, `HH : MM : SS`: three fields you type into, empty (placeholder `00`) when it opens, the cursor in
-  hours. Tab moves hours → minutes → seconds → the bar (the timer's optional name) → hours; ↑ ↓ nudge the field
-  you're in. Only digits count, two at most. The field you're in is lit. No presets, no chevrons, no list: the bar
+  hours. Tab moves hours → minutes → seconds → the bar (the timer's optional name) → hours; ← → move between the
+  three fields (→ from seconds: the name; there ← → are the caret's again: a submap of its own, `spotlight-timer`,
+  sends ← → to the card only while a field has the cursor); ↑ ↓ nudge the field you're in. Only digits count, two at most. The field you're in is lit. No presets, no chevrons, no list: the bar
   widget and its panel show the running timers. (A first version had big tiles with chevrons, presets and the
   running list; it was too busy.)
 - The footer says what Enter will start ("Start 10 minutes · tea"). Enter starts it and closes; Esc goes back to the

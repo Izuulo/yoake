@@ -470,6 +470,8 @@ local function setSubmap()
     want = text == "" and "spotlight-face" or (Face.arrowsOurs() and "spotlight-face-show" or "spotlight-face-typing")
   elseif argRow then
     want = text == "" and "spotlight-nested-empty" or "spotlight-nested"
+  elseif timerOn and TimerSet.state().unit ~= TimerSet.NAME then
+    want = "spotlight-timer"   -- ← → move between the fields
   elseif actionsOn or output or confirm or crashed or lumen or timerOn then
     want = "spotlight-nested"
   end
@@ -886,7 +888,7 @@ renderTimer = function()
     ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center", gap = 10 }, {
       ui.label({ text = left, fontSize = px(12), fontFamily = FONT, color = "on_surface_variant", maxLines = 1,
                  flexGrow = 1 }),
-      ui.label({ text = "Next  Tab   ·   Start  ↵   ·   Back  Esc", fontSize = px(12), fontFamily = FONT,
+      ui.label({ text = "Move  ← →   ·   Start  ↵   ·   Back  Esc", fontSize = px(12), fontFamily = FONT,
                  color = "on_surface_variant", opacity = 0.8, maxLines = 1 }),
     }),
   }
@@ -1418,9 +1420,10 @@ local ipc = guarded("ipc", function(event, payload)
     setSubmap()
     return
   end
-  if timerOn and (event == "up" or event == "down" or event == "tab" or event == "alt") then
-    if event == "tab" then
-      TimerSet.nextUnit()
+  if timerOn and (event == "up" or event == "down" or event == "tab" or event == "alt" or event == "left"
+                  or event == "right") then
+    if event == "tab" or event == "left" or event == "right" then
+      if event == "tab" then TimerSet.nextUnit() else TimerSet.move(event == "left" and -1 or 1) end
       if TimerSet.state().unit == TimerSet.NAME then inputGen += 1 end   -- the bar, made anew, takes the focus
     elseif event == "alt" then
       if TimerSet.submit() then close() end
