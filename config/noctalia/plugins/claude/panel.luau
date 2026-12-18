@@ -1,6 +1,6 @@
 --!nonstrict
 -- The Claude limits panel (click the rings in the bar): per window a label, the percentage, a bar in the ring's
--- colour with a mark where even use would be by now (stay left of it to last until the reset), and when it resets. Reads ari's usage.json itself on open, so it doesn't wait for the bar's next read.
+-- colour with a mark where even use would be by now (stay left of it to last until the reset), and when it resets. Reads the limits itself on open, so it doesn't wait for the bar's next read.
 
 local L = require("./limits.luau")
 

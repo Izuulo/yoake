@@ -3,7 +3,7 @@ name = "Claude limits"
 version = "1.0.0"
 plugin_api = 56
 icon = "chart-donut"
-description = "Claude Code's 5 hour and weekly rate limits as two rings in the bar, read from ari's usage.json."
+description = "Claude Code's 5 hour and weekly rate limits as two rings in the bar, read from ari's usage.json and claude.ai."
 
 # The rings: put "yoake/claude:rings" in a bar section. Click opens the panel below.
 [[widget]]

@@ -1,8 +1,10 @@
 --!nonstrict
--- Claude Code's rate limits (5 hour + weekly window), shared by the bar rings and the panel.
--- Claude Code hands them to its statusline and ari keeps the newest copy per session in
--- ${XDG_STATE_HOME:-~/.local/state}/ari/sessions/<id>/usage.json; the newest file wins. The numbers move while a
--- session is open and stay at the last value otherwise. Same source and rules as tsukiyo's ClaudeLimits.qml.
+-- Claude's rate limits (5 hour + weekly window), shared by the bar rings and the panel. Two sources, newest wins:
+-- * Claude Code hands them to its statusline and ari keeps the newest copy per session in
+--   ${XDG_STATE_HOME:-~/.local/state}/ari/sessions/<id>/usage.json; the newest file wins. Instant, but only while a
+--   Claude Code session runs.
+-- * usage.py asks claude.ai every POLL_EVERY seconds with Claude Code's login, so use from the desktop app and
+--   claude.ai shows too. It stops while that login has expired (until Claude Code runs again).
 
 local M = {}
 
@@ -12,7 +14,7 @@ local function sessionsDir()
   return state .. "/ari/sessions"
 end
 
--- The newest sessions/*/usage.json, or nil.
+-- The newest sessions/*/usage.json and its mtime, or nil.
 local function newestFile()
   local dir = sessionsDir()
   local names = noctalia.listDir(dir)
@@ -25,13 +27,20 @@ local function newestFile()
       best, bestTime = path, info.mtime
     end
   end
-  return best
+  return best, bestTime
 end
 
-M.NO_DATA = "No Claude Code session has reported yet."
+M.NO_DATA = "No reading yet: Claude Code hasn't reported and claude.ai can't be asked."
 
--- The last good reading: { fiveUsed, fiveResets, weekUsed, weekResets } (0..1, unix seconds, 0 = unknown), or nil.
--- A file that doesn't parse keeps it; a file with no rate limits (or no file) clears it.
+M.POLL_EVERY = 120
+
+-- A reading is { fiveUsed, fiveResets, weekUsed, weekResets } (0..1, unix seconds, 0 = unknown).
+-- From the file: a file that doesn't parse keeps the last one; a file with no rate limits (or no file) clears it.
+local fromFile, fileTime = nil, 0
+-- From the poll: a failed poll keeps the last one.
+local fromPoll, pollTime = nil, 0
+local lastPoll = -math.huge
+-- What the rings show: the newer of the two.
 local current = nil
 
 -- yoake's Noctalia can watch the newest file (noctalia.ext), so a change shows at once instead of at the next read.
@@ -64,18 +73,42 @@ local function follow(path)
   end
 end
 
+-- The newer of two readings (a missing one loses).
+function M.newer(a, aTime, b, bTime)
+  if a == nil then return b end
+  if b == nil then return a end
+  return bTime > aTime and b or a
+end
+
+local function poll()
+  local now = os.time()
+  if now - lastPoll < M.POLL_EVERY then return end
+  lastPoll = now
+  noctalia.runAsync({ noctalia.pluginDir() .. "/usage.py" }, function(result)
+    if result.exitCode ~= 0 then return end
+    local reading = M.parse(result.stdout)
+    if not reading then return end
+    fromPoll, pollTime = reading, os.time()
+    current = M.newer(fromFile, fileTime, fromPoll, pollTime)
+    if onChange then onChange(current) end
+  end, 15000)
+end
+
 -- Read the newest usage.json and call cb(reading or nil); with a watch, cb also runs whenever that file changes.
+-- Every POLL_EVERY seconds it also asks claude.ai, and cb runs again when that answers.
 function M.read(cb)
   onChange = cb
-  local path = newestFile()
+  local path, mtime = newestFile()
   follow(path)
   local reading, why = M.parse(path and noctalia.readFile(path) or nil)
   if reading then
-    current = reading
+    fromFile, fileTime = reading, mtime
   elseif why == "none" then
-    current = nil
+    fromFile, fileTime = nil, 0
   end
+  current = M.newer(fromFile, fileTime, fromPoll, pollTime)
   if cb then cb(current) end
+  poll()
 end
 
 function M.current()
