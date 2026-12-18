@@ -74,8 +74,11 @@ type: Top Hit, then quicklinks, apps, windows, actions, script commands, snippet
 (search the web, search files, ask Lumen), and a footer naming what <kbd>Enter</kbd> and <kbd>Ctrl</kbd>+<kbd>K</kbd>
 do. The card stays the width of its list; a preview column opens beside it only for a row with something to show (a
 quicklink's link, a snippet's text, a script's description, a Tankobon show) and then stays for that search. A sum or
-a conversion (`5 ft to cm`) answers inline, and so does a timer: `timer 10m tea`, `25 min`, `timer 3pm`, `timer at
-15:30 call` start a countdown in the bar ([`yoake/timers`](config/noctalia/plugins/timers): the `yoake/timers:timers`
+a conversion (`5 ft to cm`) answers inline. **Timers**: `> Timer` (or `timer`, then Enter on the Timer action) grows
+the card into a timer setter: a big H:MM:SS whose selected unit <kbd>↑</kbd> <kbd>↓</kbd> change and <kbd>Tab</kbd>
+moves along, clickable chevrons and presets (1m … 1h), the bar for its name (or a length: `10m tea`), and the running
+timers under it with pause and cancel; <kbd>Enter</kbd> starts it. Typed straight into the search, `timer 10m tea`,
+`25 min`, `timer 3pm`, `timer at 15:30 call` start one too. They count down in the bar ([`yoake/timers`](config/noctalia/plugins/timers): the `yoake/timers:timers`
 widget, next to the workspaces, hidden while none runs; click it to pause or cancel, right-click pauses the soonest; a
 finished one notifies and rings). `timer` alone lists the running ones (<kbd>Enter</kbd> pauses or resumes,
 <kbd>Ctrl</kbd>+<kbd>Enter</kbd> cancels).

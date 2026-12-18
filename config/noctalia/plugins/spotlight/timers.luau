@@ -137,7 +137,7 @@ function M.words(secs)
   return table.concat(parts, " ")
 end
 
-local function clock(secs)
+function M.clock(secs)
   secs = math.max(0, secs)
   local h, m, s = secs // 3600, (secs % 3600) // 60, secs % 60
   if h > 0 then return string.format("%d:%02d:%02d", h, m, s) end
@@ -145,7 +145,7 @@ local function clock(secs)
 end
 
 -- yoake/timers keeps its list in its own data folder, next to this plugin's
-local function running()
+function M.running()
   local dir = noctalia.pluginDataDir()
   if not dir then return {} end
   local path = dir .. "/../timers/timers.json"
@@ -154,7 +154,7 @@ local function running()
   return (ok and type(list) == "table") and list or {}
 end
 
-local function send(...)
+function M.send(...)
   noctalia.runAsync({ "noctalia", "msg", "plugin", "yoake/timers:svc", "all", ... })
 end
 
@@ -172,21 +172,17 @@ function M.query(term, done)
                          glyph = "hourglass", score = p.keyword and 0.98 or 0.8, primary = "Start Timer" })
   end
   if p and p.keyword then
-    for _, t in running() do
+    for _, t in M.running() do
       if type(t) == "table" and type(t.id) == "number" then
         local paused = type(t.left) == "number"
         local left = paused and t.left or math.max(0, (t.ends or now) - now)
         local name = (type(t.label) == "string" and t.label ~= "") and t.label or (M.words(t.total or 0) .. " timer")
         table.insert(rows, { id = "timer:" .. t.id, timerId = t.id, paused = paused,
-                             title = name .. "  ·  " .. clock(left) .. (paused and "  (paused)" or ""),
+                             title = name .. "  ·  " .. M.clock(left) .. (paused and "  (paused)" or ""),
                              subtitle = (paused and "Enter resumes" or "Enter pauses") .. " · Ctrl+Enter cancels",
                              glyph = paused and "player-pause" or "hourglass", score = 0.9 - left / 1e7,
                              primary = paused and "Resume" or "Pause" })
       end
-    end
-    if #rows == 0 then
-      table.insert(rows, { id = "", title = "Type how long: timer 10m tea, timer 1h30m, timer 3pm",
-                           glyph = "hourglass" })
     end
   end
   done(rows)
@@ -194,9 +190,9 @@ end
 
 function M.activate(row, alt)
   if row.id == "start" then
-    send("add", tostring(row.secs), row.label ~= "" and row.label or nil)
+    M.send("add", tostring(row.secs), row.label ~= "" and row.label or nil)
   elseif row.timerId then
-    send(alt and "cancel" or "toggle", tostring(row.timerId))
+    M.send(alt and "cancel" or "toggle", tostring(row.timerId))
   end
 end
 
@@ -208,7 +204,7 @@ function M.actions(row)
 end
 
 function M.runAction(row, id)
-  if id == "cancel" and row.timerId then send("cancel", tostring(row.timerId)) end
+  if id == "cancel" and row.timerId then M.send("cancel", tostring(row.timerId)) end
 end
 
 return M
