@@ -1,7 +1,7 @@
 // LD_PRELOAD shim for the overview daemon (quickshell). Screencopy buffers allocated with explicit NVIDIA
 // modifiers are rejected by Hyprland's toplevel export (NVIDIA 620.85, Hyprland 0.57), so every capture failed and
 // the only way out was QS_DISABLE_DMABUF (slow CPU copies). Letting the driver pick the layout (implicit
-// gbm_bo_create) works and keeps captures on the GPU. Built by tools/plugins-host-install, loaded by config/hypr/scripts/plugins-host.
+// gbm_bo_create) works and keeps captures on the GPU. Built and loaded by config/hypr/scripts/mission-control.
 #define _GNU_SOURCE
 #include <stdint.h>
 #include <gbm.h>
