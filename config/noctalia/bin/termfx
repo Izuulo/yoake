@@ -1,0 +1,5 @@
+#!/bin/sh
+# yoake's termfx: hypr/desk/env.lua puts this folder first on PATH for this Hyprland only. tsukiyo's termfx paints its
+# clock in Caelestia's primary; TERMFX_SCHEME points it at Noctalia's palette instead (rendered on every scheme change
+# by [theme.templates.user.yoake_skwd]), and termfx watches that file's folder so the clock repaints live.
+TERMFX_SCHEME="${XDG_STATE_HOME:-$HOME/.local/state}/yoake/skwd-colors.json" exec "$HOME/.local/bin/termfx" "$@"

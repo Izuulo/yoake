@@ -17,7 +17,7 @@ hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 
 hl.env("_JAVA_AWT_WM_NONREPARENTING", "1")
 
--- yoake's own commands come first (noctalia/bin: btop and cava with yoake's configs and colours, noctalia preferring yoake's
+-- yoake's own commands come first (noctalia/bin: btop, cava and termfx with yoake's configs and colours, noctalia preferring yoake's
 -- patched build when installed), for this Hyprland only
 local yoake_bin = os.getenv("HOME") .. "/.config/noctalia/bin"
 local path = os.getenv("PATH") or "/usr/local/bin:/usr/bin"

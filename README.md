@@ -197,7 +197,9 @@ yoake shares a home folder with tsukiyo, so Noctalia is set up not to write anyt
   so tsukiyo's `~/.config/btop` stays as it is. `config/noctalia/bin` is first on PATH under yoake, and its `btop`
   wrapper applies both, so plain `btop` (a terminal, the app list) gets them too. Its `cava` wrapper does the same
   for cava (<kbd>Super</kbd>+<kbd>A</kbd>) with a whole config rendered from Noctalia's palette; it draws in true
-  colour (noncurses), because kitty's palette, which ncurses colours live in, is reset on every wallpaper change
+  colour (noncurses), because kitty's palette, which ncurses colours live in, is reset on every wallpaper change.
+  Its `termfx` wrapper points the termfx clock (<kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>) at Noctalia's primary
+  instead of Caelestia's, and the clock repaints when the scheme changes
 - no GNOME colour-scheme sync, no setup wizard, no plugin downloads or auto-updates
 - KDE's polkit agent and KWallet stay in charge. Noctalia's encrypted storage keeps its key in
   `~/.local/state/noctalia/storage.key` instead of the Secret Service.
@@ -307,7 +309,8 @@ yoake/
 ├── config/
 │   ├── noctalia/    config.toml (Noctalia's hand-written config), kitty.conf and btop/ (kitty and btop settings for
 │                    this desktop), templates/ (colour files rendered from Noctalia's palette), bin/ (first on PATH:
-│                    noctalia, which runs yoake's build, and the btop and cava wrappers), plugins/ (yoake's Luau plugins)
+│                    noctalia, which runs yoake's build, and the btop, cava and termfx wrappers), plugins/ (yoake's
+│                    Luau plugins)
 │   └── hypr/        hyprland.lua + desk/*.lua (env, monitors, look, input, execs, rules, workspaces, binds),
 │                    local.lua (this machine's monitors, not committed)
 ├── docs/            plans and specs

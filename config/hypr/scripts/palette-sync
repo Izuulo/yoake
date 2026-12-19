@@ -7,12 +7,16 @@ scheme turns a faint tint into a loud accent, which lands in the files other app
 Spotifast, the Wooting keyboard's lighting, Brave, Obsidian and the rest.
 
 This re-runs the same matugen config with Noctalia's own primary as the seed colour, so all of them follow the
-palette Noctalia shows. It reads the primary from the palette Noctalia renders for skwd's picker
+palette Noctalia shows. The Claude app then goes one step further: matugen only gets the primary and makes up
+surfaces and text of its own, so after it runs, this installs the Claude theme Noctalia rendered from its whole
+palette ($XDG_STATE_HOME/yoake/claude-desktop-theme.json, config.toml's yoake_claude template) over the one matugen
+wrote (~/.config/Claude/themes.d/kitty.json), and the app shows the colours kitty does. It reads the primary from the palette Noctalia renders for skwd's picker
 ($XDG_STATE_HOME/yoake/skwd-colors.json, config.toml's yoake_skwd template), whose post_hook runs this on every
 palette change; wallsync runs it again after each skwd-daemon apply.
 
   palette-sync          sync now (does nothing without tsukiyo's matugen config or Noctalia's palette)
   palette-sync --dry    print the matugen command instead of running it
+  palette-sync --claude only install Noctalia's Claude theme (the yoake_claude template's post_hook)
 """
 import json
 import os
@@ -24,6 +28,8 @@ HOME = os.path.expanduser("~")
 STATE = os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state")
 PALETTE = os.path.join(STATE, "yoake", "skwd-colors.json")
 MATUGEN_CONFIG = os.path.join(HOME, ".config", "matugen", "config.toml")
+CLAUDE_THEME = os.path.join(STATE, "yoake", "claude-desktop-theme.json")
+CLAUDE_THEMES_DIR = os.path.join(HOME, ".config", "Claude", "themes.d")
 
 
 def luminance(hx):
@@ -41,11 +47,42 @@ def command(palette):
     return ["matugen", "-c", MATUGEN_CONFIG, "color", "hex", primary, "-t", "scheme-content", "-m", mode]
 
 
+def install_claude_theme(src=CLAUDE_THEME, themes_dir=CLAUDE_THEMES_DIR):
+    """Put Noctalia's Claude theme in place of matugen's -> True if it changed the file.
+
+    Does nothing without claude-desktop-extra's themes folder, or when Noctalia's file is missing or isn't whole JSON
+    (a render in progress): the theme the app has stays. claude-desktop-extra watches the folder and re-applies, so
+    it writes a new file only when the theme changed, and atomically."""
+    if not os.path.isdir(themes_dir):
+        return False
+    try:
+        text = open(src).read()
+        if not isinstance(json.loads(text).get("themes"), dict):
+            return False
+    except (OSError, ValueError, AttributeError):
+        return False
+    dst = os.path.join(themes_dir, "kitty.json")
+    try:
+        if open(dst).read() == text:
+            return False
+    except OSError:
+        pass
+    tmp = dst + ".palette-sync"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, dst)
+    return True
+
+
 def main(argv):
     if argv and argv[0] in ("-h", "--help"):
         print(__doc__)
         return 0
+    if argv and argv[0] == "--claude":
+        install_claude_theme()
+        return 0
     if not os.path.exists(MATUGEN_CONFIG) or not shutil.which("matugen"):
+        install_claude_theme()
         return 0
     try:
         palette = json.load(open(PALETTE))
@@ -61,6 +98,8 @@ def main(argv):
     r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=60)
     if r.returncode:
         print(f"palette-sync: matugen failed: {r.stderr.strip()}", file=sys.stderr)
+    # after matugen, which has just written its own Claude theme
+    install_claude_theme()
     return r.returncode
 
 
