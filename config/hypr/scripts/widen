@@ -29,7 +29,6 @@ API = os.environ.get("YOAKE_WIDEN_API") or "https://api.bfl.ai/v1"
 MAX_PIXELS = 4_194_304   # the endpoint's canvas limit (4 MP)
 POLL_FOR = 180           # s to wait for a result
 LOG = os.path.join(CACHE, "spent.log")
-ORIGINS = os.path.join(CACHE, "origins.json")
 
 
 class Failed(Exception):
@@ -100,24 +99,6 @@ def spent(since):
     return credits, count
 
 
-def remember_origin(widened, image):
-    """ORIGINS maps each widened picture to the picture it came from (wallsync puts originals back with it)."""
-    origins = load_origins()
-    origins[widened] = os.path.abspath(image)
-    tmp = ORIGINS + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(origins, f, indent=1)
-    os.replace(tmp, ORIGINS)
-
-
-def load_origins():
-    try:
-        with open(ORIGINS, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
 def prepared(image, w, h):
     """IMAGE as a JPEG scaled to the canvas's height (narrower than the canvas), base64."""
     from PIL import Image
@@ -164,7 +145,6 @@ def widen(image, w, h, mode):
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise Failed(f"couldn't download the widened picture: {e}") from None
     os.replace(tmp, out)
-    remember_origin(out, image)
     with open(LOG, "a", encoding="utf-8") as f:
         f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')}\t{job.get('cost', '')}\t{os.path.basename(out)}\n")
     return out
