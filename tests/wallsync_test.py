@@ -18,6 +18,7 @@ REAL_RUN = subprocess.run  # tests swap wallsync's subprocess.run (the shared mo
 def load(tmp):
     os.environ["YOAKE_WALL_LIBRARY"] = os.path.join(tmp, "lib")
     os.environ["YOAKE_NOCTALIA_SETTINGS"] = os.path.join(tmp, "settings.toml")
+    os.environ["YOAKE_WALL_PAIRS"] = os.path.join(tmp, "pairs")
     loader = importlib.machinery.SourceFileLoader("wallsync", WALLSYNC)
     spec = importlib.util.spec_from_loader("wallsync", loader)
     mod = importlib.util.module_from_spec(spec)
@@ -445,6 +446,7 @@ class Widen(unittest.TestCase):
         ok, text = self.check("/p/tall.webp")
         self.assertTrue(ok)
         self.assertIn("2560×1440 for DP-3", text)
+        self.assertIn("original stays on DP-1", text)
         self.assertIn("$0.40", text)
 
     def test_a_cached_copy_is_free(self):
@@ -461,6 +463,72 @@ class Widen(unittest.TestCase):
             self.assertEqual(self.ws.screen_sizes(), {"DP-1": (1440, 2560), "DP-3": (2560, 1440)})
         finally:
             self.ws.subprocess.run = REAL_RUN
+
+
+class Pairs(unittest.TestCase):
+    """A widened picture and its portrait original: which screen gets which, and the file swaps."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = load(self.tmp.name)
+        self.sizes = {"DP-1": (1440, 2560), "DP-3": (2560, 1440)}
+        self.orig = os.path.join(self.tmp.name, "orig.webp")
+        self.pic = os.path.join(self.tmp.name, "pic.webp")
+        from PIL import Image
+        Image.new("RGB", (90, 160), "red").save(self.orig, "WEBP")
+        Image.new("RGB", (160, 90), "blue").save(self.pic, "WEBP")
+        self.ws.save_pairs({os.path.realpath(self.pic): {"original": self.orig, "size": [160, 90]}})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_a_widened_picture_knows_its_original(self):
+        self.assertEqual(self.ws.pair_of(self.pic), self.orig)
+        self.assertIsNone(self.ws.pair_of(self.orig))
+
+    def test_portrait_screens_get_the_original(self):
+        got = self.ws.pair_targets(os.path.realpath(self.pic), self.orig, self.sizes, {})
+        self.assertEqual(got["DP-1"], self.orig)
+        self.assertEqual(os.path.realpath(got["DP-3"]), os.path.realpath(self.pic))
+
+    def test_fresh_pixels_take_a_spelling_no_screen_shows(self):
+        real = os.path.realpath(self.pic)
+        self.ws.spellings = lambda r: ["/lib/Pictures/pic.webp", r]
+        got = self.ws.pair_targets(real, self.orig, self.sizes, {"DP-3": "/lib/Pictures/pic.webp"}, fresh=True)
+        self.assertEqual(got["DP-3"], real)
+
+    def test_applying_a_widened_picture_fixes_only_portrait_screens(self):
+        pairs = self.ws.load_pairs()
+        got = self.ws.pair_fixes({"DP-1": self.pic, "DP-3": self.pic}, pairs, self.sizes)
+        self.assertEqual(got, [("DP-1", self.orig)])
+        self.assertEqual(self.ws.pair_fixes({"DP-1": self.orig}, pairs, self.sizes), [])
+
+    def test_a_widened_picture_is_not_widened_again(self):
+        ok, text = self.ws.widen_check(self.pic, self.sizes, lambda size: False)
+        self.assertFalse(ok)
+        self.assertIn("Already widened", text)
+
+    def test_replacing_keeps_the_format_and_the_date(self):
+        os.utime(self.pic, (1_000_000, 1_000_000))
+        self.ws.replace_keeping_date(self.pic, self.orig)
+        from PIL import Image
+        with Image.open(self.pic) as im:
+            self.assertEqual((im.format, im.size), ("WEBP", (90, 160)))
+        self.assertEqual(int(os.stat(self.pic).st_mtime), 1_000_000)
+
+    def test_unwiden_puts_the_original_back(self):
+        real = self.ws.noctalia_msg
+        self.ws.noctalia_msg = lambda *a: (True, "")
+        self.ws.skwd_refresh = lambda r: None
+        try:
+            self.assertEqual(self.ws.unwiden(self.pic), 0)
+        finally:
+            self.ws.noctalia_msg = real
+        from PIL import Image
+        with Image.open(self.pic) as im:
+            self.assertEqual(im.size, (90, 160))
+        self.assertFalse(os.path.exists(self.orig))
+        self.assertEqual(self.ws.load_pairs(), {})
 
 
 class WidenScript(unittest.TestCase):

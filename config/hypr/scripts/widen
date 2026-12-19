@@ -29,6 +29,9 @@ API = os.environ.get("YOAKE_WIDEN_API") or "https://api.bfl.ai/v1"
 MAX_PIXELS = 4_194_304   # the endpoint's canvas limit (4 MP)
 POLL_FOR = 180           # s to wait for a result
 LOG = os.path.join(CACHE, "spent.log")
+# Running jobs, one JSON file each, for yoake's bar widget (plugins/jobs); tsukiyo's upscale writes there too
+JOBS = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "wallpaper-jobs")
+EXPECTED = {"high": 35, "fast": 8}   # s a widening usually takes, for the estimate while the API gives no progress
 
 
 class Failed(Exception):
@@ -99,6 +102,36 @@ def spent(since):
     return credits, count
 
 
+class Job:
+    """JOBS/<pid>.json while widening: {kind, title, started, progress (0..1) or null, expected (s)}."""
+
+    def __init__(self, image, mode):
+        self.path = os.path.join(JOBS, f"widen-{os.getpid()}.json")
+        self.info = {"kind": "widen", "title": os.path.splitext(os.path.basename(image))[0], "started": time.time(),
+                     "progress": None, "expected": EXPECTED.get(mode, 35), "pid": os.getpid()}
+
+    def update(self, progress=None):
+        if progress is not None:
+            self.info["progress"] = max(0.0, min(1.0, float(progress)))
+        try:
+            os.makedirs(JOBS, exist_ok=True)
+            with open(self.path + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(self.info, f)
+            os.replace(self.path + ".tmp", self.path)
+        except OSError:
+            pass
+
+    def __enter__(self):
+        self.update()
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            os.unlink(self.path)
+        except OSError:
+            pass
+
+
 def prepared(image, w, h):
     """IMAGE as a JPEG scaled to the canvas's height (narrower than the canvas), base64."""
     from PIL import Image
@@ -120,6 +153,11 @@ def widen(image, w, h, mode):
     if spent(time.strftime("%Y-%m-%d"))[1] >= limit:
         raise Failed(f"already widened {limit} pictures today (YOAKE_WIDEN_DAILY_LIMIT)")
     key = api_key()
+    with Job(image, mode) as progress:
+        return _widen(image, w, h, mode, key, out, progress)
+
+
+def _widen(image, w, h, mode, key, out, progress):
     job = request(f"{API}/flux-tools/outpainting-v1", key,
                   {"input_image": prepared(image, w, h), "width": w, "height": h, "mode": mode, "output_format": "png"})
     poll = job.get("polling_url") or f"{API}/get_result?id={job.get('id')}"
@@ -130,6 +168,10 @@ def widen(image, w, h, mode):
         status = got.get("status")
         if status == "Ready":
             break
+        if isinstance(got.get("progress"), (int, float)):
+            progress.update(got["progress"])
+        else:
+            progress.update()
         if status not in ("Pending", "Processing", "Queued"):
             raise Failed(f"FLUX Outpainting: {status or 'no status'}")
         if time.time() > deadline:

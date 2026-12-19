@@ -1,0 +1,13 @@
+id = "yoake/jobs"
+name = "Wallpaper jobs"
+version = "1.0.0"
+plugin_api = 60
+icon = "photo-cog"
+description = "Wallpapers being widened (FLUX) or upscaled (Upscayl), with their progress, in the bar. Hidden while none runs."
+
+# The newest job as a ring, its verb and percentage, "+1" when more run; hidden while none does. The jobs write
+# $XDG_RUNTIME_DIR/wallpaper-jobs/*.json (yoake's scripts/widen, tsukiyo's wallpaper/scripts/upscale).
+# Put "yoake/jobs:jobs" in a bar section.
+[[widget]]
+id = "jobs"
+entry = "widget.luau"
