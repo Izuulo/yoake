@@ -768,7 +768,8 @@ def save_like(src, dest, fmt_from):
 def replace_keeping_date(real, src):
     """REAL gets SRC's pixels in its own format; its modification time stays (skwd's date sort, its history)."""
     st = os.stat(real)
-    tmp = os.path.join(os.path.dirname(real), "." + os.path.basename(real) + ".widen" + os.path.splitext(real)[1])
+    # beside it (os.replace stays on one filesystem), named so skwd's folder watcher doesn't take it for a picture
+    tmp = os.path.join(os.path.dirname(real), "." + os.path.basename(real) + ".widen-tmp")
     try:
         save_like(src, tmp, real)
         os.utime(tmp, ns=(st.st_atime_ns, st.st_mtime_ns))
