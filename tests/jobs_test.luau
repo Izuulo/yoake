@@ -33,5 +33,14 @@ local list = J.list({
 check("stale and bad files are dropped", #list == 2)
 check("newest first", list[1].title == "new")
 
+-- a job whose process is gone (killed with skwd-daemon, say) goes at once, not after STALE
+local alive = function(pid) return pid ~= 42 end
+local live = J.list({
+  { data = { kind = "widen", title = "killed", started = 995, pid = 42 }, mtime = 999 },
+  { data = { kind = "widen", title = "running", started = 990, pid = 7 }, mtime = 999 },
+  { data = { kind = "upscale", title = "no pid", started = 980 }, mtime = 999 },
+}, now, alive)
+check("a job whose process is gone is dropped", #live == 2 and live[1].title == "running")
+
 if failures > 0 then error(failures .. " failed") end
 print("OK")

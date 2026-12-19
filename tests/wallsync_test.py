@@ -459,6 +459,15 @@ class Widen(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_a_job_started_by_a_service_is_moved_out_of_it(self):
+        cg = os.path.join(self.tmp.name, "cgroup")
+        for line, want in [("0::/user.slice/user-1000.slice/user@1000.service/app.slice/skwd-daemon.service", True),
+                           ("0::/user.slice/user-1000.slice/user@1000.service/app.slice/run-r1.scope", False),
+                           ("0::/user.slice/user-1000.slice/session-2.scope", False)]:
+            with open(cg, "w") as f:
+                f.write(line + "\n")
+            self.assertEqual(self.ws.in_service_of_its_own(cg), want, line)
+
     def plan(self, pic):
         return self.ws.widen_plan(pic, self.sizes, self.pics.get)
 
