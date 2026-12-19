@@ -191,11 +191,13 @@ It is a one-time setup that needs sudo: run `tools/greeter-setup` in a terminal 
 yoake shares a home folder with tsukiyo, so Noctalia is set up not to write anything tsukiyo uses
 ([`config/noctalia/config.toml`](config/noctalia/config.toml)):
 
-- no theme templates (no generated GTK, Qt, kdeglobals, terminal or Hyprland colour files). kitty, skwd's picker
-  and btop follow Noctalia's palette through yoake's own templates, rendered into `~/.local/state/yoake/`. btop
+- no theme templates (no generated GTK, Qt, kdeglobals, terminal or Hyprland colour files). kitty, skwd's picker,
+  btop and cava follow Noctalia's palette through yoake's own templates, rendered into `~/.local/state/yoake/`. btop
   (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Esc</kbd>) also gets its own config, `config/noctalia/btop/btop.conf`,
   so tsukiyo's `~/.config/btop` stays as it is. `config/noctalia/bin` is first on PATH under yoake, and its `btop`
-  wrapper applies both, so plain `btop` (a terminal, the app list) gets them too
+  wrapper applies both, so plain `btop` (a terminal, the app list) gets them too. Its `cava` wrapper does the same
+  for cava (<kbd>Super</kbd>+<kbd>A</kbd>) with a whole config rendered from Noctalia's palette; it draws in true
+  colour (noncurses), because kitty's palette, which ncurses colours live in, is reset on every wallpaper change
 - no GNOME colour-scheme sync, no setup wizard, no plugin downloads or auto-updates
 - KDE's polkit agent and KWallet stay in charge. Noctalia's encrypted storage keeps its key in
   `~/.local/state/noctalia/storage.key` instead of the Secret Service.
@@ -305,7 +307,7 @@ yoake/
 ├── config/
 │   ├── noctalia/    config.toml (Noctalia's hand-written config), kitty.conf and btop/ (kitty and btop settings for
 │                    this desktop), templates/ (colour files rendered from Noctalia's palette), bin/ (first on PATH:
-│                    noctalia, which runs yoake's build, and the btop wrapper), plugins/ (yoake's Luau plugins)
+│                    noctalia, which runs yoake's build, and the btop and cava wrappers), plugins/ (yoake's Luau plugins)
 │   └── hypr/        hyprland.lua + desk/*.lua (env, monitors, look, input, execs, rules, workspaces, binds),
 │                    local.lua (this machine's monitors, not committed)
 ├── docs/            plans and specs
