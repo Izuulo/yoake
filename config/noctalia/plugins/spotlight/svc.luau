@@ -44,7 +44,8 @@ end
 local function open(opts)
   opts = opts or {}
   local ok, prefs = pcall(Prefs.load)
-  blur("size", tostring(ok and prefs.blurSize or 6))
+  -- Match kitty: Hyprland's own blur, as on a kitty window (put back if a last open had changed it)
+  if ok and prefs.kittyLook then blur("restore") else blur("size", tostring(ok and prefs.blurSize or 6)) end
   opens += 1
   shownAt = noctalia.nowMs()
   noctalia.state.set("openRequest", { fullscreen = opts.fullscreen == true, arg = opts.arg, run = opts.run,

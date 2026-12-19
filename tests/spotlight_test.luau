@@ -12,6 +12,7 @@ local Scripts = require("../config/noctalia/plugins/spotlight/scripts")
 local Calc = require("../config/noctalia/plugins/spotlight/calc")
 local Geom = require("../config/noctalia/plugins/spotlight/geom")
 local Lumen = require("../config/noctalia/plugins/spotlight/lumen")
+local Kitty = require("../config/noctalia/plugins/spotlight/kitty")
 
 local failures = 0
 local function check(name, cond)
@@ -255,6 +256,8 @@ do
   check("hotkey keeps a named key as typed", Prefs.cleanHotkey("ctrl + Return") == "CTRL + Return")
   check("root: unknown dropped, known set", p.root.files == nil and p.root.apps == false and p.root.windows == true)
   check("fallbacks: unknown dropped", #p.fallbacks == 1 and p.fallbacks[1] == "web")
+  check("match kitty off by default, on when saved", Prefs.normalize({}).kittyLook == false
+        and Prefs.normalize({ kittyLook = true }).kittyLook == true and Prefs.normalize({ kittyLook = "yes" }).kittyLook == false)
   check("not a table -> defaults", Prefs.normalize("x").placement == "auto")
   local q = Prefs.migrate({ gh = "https://github.com/search?q=%s", zz = "" }, { dots = "kitty" })
   check("migrate web and commands", #q == 2 and q[1].name == "GitHub" and q[1].alias == "gh" and q[2].kind == "command")
@@ -488,5 +491,27 @@ do
   check("lumen: lines", Lumen.lines("", 10) == 1 and Lumen.lines("abcdefghijk", 10) == 2 and Lumen.lines("a\n\nb", 10) == 3)
 end
 
-if failures > 0 then error(failures .. " check(s) failed") end
 print("OK")
+
+-- kitty's glass (kitty.luau): kitty.conf and its includes, the last value wins
+do
+  local env = { HOME = "/h", SNIPPET = "/s/snippet.conf" }
+  local getenv = function(k) return env[k] end
+  local files = {
+    ["/h/.config/kitty/kitty.conf"] = "background_opacity  0.82\nbackground #000000\ninclude colors.conf\n"
+      .. "include ${SNIPPET}\n# background #ffffff\n",
+    ["/h/.config/kitty/colors.conf"] = "foreground #eeeeee\nbackground   #211F1C\nselection_background #2c2926\n",
+    ["/s/snippet.conf"] = "remember_window_size no\ninclude ${HOME}/.local/state/k.conf\n",
+    ["/h/.local/state/k.conf"] = "background_opacity 0.7\n",
+  }
+  local look = Kitty.parse(function(p) return files[p] end, getenv)
+  check("kitty: background from the include, lower-cased", look.background == "#211f1c")
+  check("kitty: opacity from the nested include wins", look.opacity == 0.7)
+  check("kitty: config dir from XDG_CONFIG_HOME", Kitty.configDir(function(k) return k == "XDG_CONFIG_HOME" and "/x" or nil end) == "/x/kitty")
+  local none = Kitty.parse(function() return nil end, getenv)
+  check("kitty: no config -> kitty's default opacity", none.background == nil and none.opacity == 1)
+  local loop = Kitty.parse(function() return "include kitty.conf\nbackground_opacity 0.5\n" end, getenv)
+  check("kitty: an include loop stops", loop.opacity == 0.5)
+end
+
+if failures > 0 then error(failures .. " check(s) failed") end
