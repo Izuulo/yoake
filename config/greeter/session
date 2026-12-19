@@ -1,0 +1,16 @@
+#!/bin/sh
+# The session noctalia-greeter starts (tools/greeter-setup installs it as /etc/greetd/yoake-session, named in
+# yoake-kigae.desktop): kigae's session loop, as the Caelestia greeter's user-session.sh starts it, so switching
+# desktops works whichever greeter you logged in from. If the loop is missing, or fails within 5 s, plain Hyprland
+# starts instead. One word, no arguments: greetd joins the command with plain spaces before running it through sh.
+LOG=${XDG_STATE_HOME:-$HOME/.local/state}/hyprswap/session.log
+S=$HOME/.local/bin/kigae-session
+if [ -x "$S" ]; then
+    t0=$(date +%s)
+    "$S" && exit 0
+    rc=$?
+    [ $(( $(date +%s) - t0 )) -ge 5 ] && exit "$rc"   # it ran: a real session that ended badly
+    mkdir -p "$(dirname "$LOG")"
+    echo "$(date '+%F %T') yoake-session: kigae-session failed at once ($rc), starting plain Hyprland" >> "$LOG"
+fi
+exec start-hyprland

@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# The login screen follows the desktop you last used: Noctalia's greeter (noctalia-greeter) after yoake, the
+# Caelestia one (tsukiyo's Quickshell greeter) after anything else. A one-time setup; run it as yourself in a
+# terminal (it asks for sudo for the system parts). Files: config/greeter/.
+#
+#   tools/greeter-setup              set it up (again: it only changes what differs)
+#   tools/greeter-setup --status     what is set up
+#   tools/greeter-setup --uninstall  greetd back to the Caelestia greeter alone (noctalia-greeter stays installed)
+#
+# What it does:
+#   - installs noctalia-greeter (pacman) and lets you sync Noctalia's look to it without a password prompt
+#     (noctalia-greeter passwordless-sync; config.toml's [shell.greeter_sync] auto_sync does the syncing)
+#   - /etc/greetd/yoake-greeter-select: greetd's greeter command, picks the greeter (config/greeter/greeter-select)
+#   - /etc/greetd/yoake-session + /usr/local/share/wayland-sessions/yoake-kigae.desktop: "Hyprland (kigae)", the
+#     session noctalia-greeter starts: kigae's session loop, like the Caelestia greeter's (config/greeter/session)
+#   - /var/lib/noctalia-greeter/greeter.toml: that session and you preselected (only when the file doesn't exist)
+#   - /var/lib/yoake-greeter/desktop, written by the yoake-greeter-desktop user service at every desktop start
+#     (config/greeter/desktop-marker): "yoake" or "other"
+#   - /etc/greetd/config.toml's command -> /etc/greetd/yoake-greeter-select (the old file kept as
+#     config.toml.yoake-orig)
+set -euo pipefail
+R=$(cd "$(dirname "$0")/.." && pwd)
+G=$R/config/greeter
+ME=$(id -un)
+CONFIG=/etc/greetd/config.toml
+SELECT=/etc/greetd/yoake-greeter-select
+SESSION=/etc/greetd/yoake-session
+ENTRY=/usr/local/share/wayland-sessions/yoake-kigae.desktop
+STATE=/var/lib/yoake-greeter
+NGTOML=/var/lib/noctalia-greeter/greeter.toml
+CAELESTIA=/etc/greetd/qs-greeter/session.sh
+UNIT_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
+UNIT=yoake-greeter-desktop.service
+
+[ "$(id -u)" -ne 0 ] || { echo "run it as yourself, not as root (it uses sudo where it must)" >&2; exit 1; }
+
+greetd_command() { sed -n '/^\[default_session\]/,/^\[/{s/^command *= *"\(.*\)"/\1/p}' "$CONFIG" | head -1; }
+set_greetd_command() {  # set_greetd_command CMD
+    sudo sed -i '/^\[default_session\]/,/^\[/{s|^command *= *".*"|command = "'"$1"'"|}' "$CONFIG"
+}
+
+status() {
+    echo "greetd runs:        $(greetd_command)"
+    echo "noctalia-greeter:   $(pacman -Q noctalia-greeter 2>/dev/null || echo 'not installed')"
+    echo "last desktop:       $(cat "$STATE/desktop" 2>/dev/null || echo 'not recorded yet')"
+    echo "marker service:     $(systemctl --user is-enabled "$UNIT" 2>/dev/null || echo 'not installed')"
+    for f in "$SELECT" "$SESSION" "$ENTRY"; do
+        if [ -e "$f" ]; then echo "installed:          $f"; else echo "missing:            $f"; fi
+    done
+}
+
+uninstall() {
+    if [ "$(greetd_command)" = "$SELECT" ]; then
+        if [ -x "$CAELESTIA" ]; then set_greetd_command "$CAELESTIA"; else echo "warning: $CAELESTIA is gone" >&2; fi
+    fi
+    systemctl --user disable --now "$UNIT" 2>/dev/null || true
+    rm -f "$UNIT_DIR/$UNIT"
+    systemctl --user daemon-reload
+    sudo rm -f "$SELECT" "$SESSION" "$ENTRY"
+    sudo rm -rf "$STATE"
+    echo "greetd runs $(greetd_command) again (takes effect at the next login screen)"
+}
+
+install() {
+    [ -x "$CAELESTIA" ] || { echo "the Caelestia greeter ($CAELESTIA) isn't there: it is the fallback, set it up first" >&2; exit 1; }
+    pacman -Q noctalia-greeter >/dev/null 2>&1 || sudo pacman -S --needed noctalia-greeter
+
+    sudo install -m 755 -o root -g root "$G/greeter-select" "$SELECT"
+    sudo install -m 755 -o root -g root "$G/session" "$SESSION"
+    sudo install -D -m 644 -o root -g root "$G/yoake-kigae.desktop" "$ENTRY"
+    sudo install -d -m 755 -o "$ME" -g "$(id -gn)" "$STATE"
+
+    if ! sudo test -e "$NGTOML"; then
+        t=$(mktemp)
+        printf '[session]\ndefault = "Hyprland (kigae)"\n\n[user]\ndefault = "%s"\n' "$ME" > "$t"
+        sudo install -D -m 644 -o greeter -g greeter "$t" "$NGTOML"
+        rm -f "$t"
+    elif ! sudo grep -q 'Hyprland (kigae)' "$NGTOML"; then
+        echo "note: $NGTOML exists: set [session] default = \"Hyprland (kigae)\" in it yourself"
+    fi
+
+    # Noctalia's look on the login screen without a password prompt each time (only this exact sync helper)
+    sudo noctalia-greeter passwordless-sync enable "$ME" || echo "note: passwordless sync not set up; syncs will ask for your password"
+
+    # the marker, at every desktop start (graphical-session.target starts again with each desktop switch)
+    mkdir -p "$UNIT_DIR"
+    cat > "$UNIT_DIR/$UNIT" <<EOF
+[Unit]
+Description=Record which desktop is on, for the login screen (yoake: tools/greeter-setup)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=$G/desktop-marker
+
+[Install]
+WantedBy=graphical-session.target
+EOF
+    systemctl --user daemon-reload
+    systemctl --user enable "$UNIT"
+    "$G/desktop-marker"
+
+    if [ "$(greetd_command)" != "$SELECT" ]; then
+        sudo test -e "$CONFIG.yoake-orig" || sudo cp -p "$CONFIG" "$CONFIG.yoake-orig"
+        set_greetd_command "$SELECT"
+    fi
+    [ "$(greetd_command)" = "$SELECT" ] || { echo "couldn't set greetd's command in $CONFIG" >&2; exit 1; }
+
+    status
+    echo
+    echo "Done. The next login screen is Noctalia's when yoake was on, the Caelestia one otherwise."
+    echo "Noctalia only offers its greeter sync after it restarts; restart the shell, then: noctalia msg greeter-sync"
+}
+
+case ${1:-} in
+    "") install ;;
+    --status) status ;;
+    --uninstall) uninstall ;;
+    *) sed -n '2,8p' "$0" >&2; exit 2 ;;
+esac

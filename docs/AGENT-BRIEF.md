@@ -209,6 +209,8 @@ include at it).
 7. **Lock screen built 2026-12-13** (bold monospace clock + date on DP-3, slim password field low down, wallpaper sharp and darker on both; README "A quiet lock screen"). Greeter still as below.
    **Lock screen + greeter (original ask):** login box only on the main monitor (DP-3), weather/media like tsukiyo. Noctalia has
    `greeter-sync` and its own greeter. **My real login is tsukiyo's greetd greeter. Don't replace it.**
+   **Changed 2026-12-19:** the login screen now follows the last desktop (Noctalia's greeter after yoake, tsukiyo's
+   otherwise, tsukiyo's as the fallback): README "A login screen that follows the desktop", `tools/greeter-setup`.
 
 ## 4. Hard rules
 

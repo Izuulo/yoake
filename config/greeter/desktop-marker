@@ -1,0 +1,11 @@
+#!/bin/sh
+# Which desktop is on, for the login screen (tools/greeter-setup runs it from the yoake-greeter-desktop user service
+# at every desktop start, yoake's or another's): "yoake" when ~/.config/noctalia links into this checkout, "other"
+# otherwise, into /var/lib/yoake-greeter/desktop, which /etc/greetd/yoake-greeter-select reads.
+R=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
+OUT=${YOAKE_GREETER_DESKTOP:-/var/lib/yoake-greeter/desktop}
+CONF=${XDG_CONFIG_HOME:-$HOME/.config}
+if [ "$(readlink -f "$CONF/noctalia")" = "$R/config/noctalia" ]; then d=yoake; else d=other; fi
+{ read -r was < "$OUT"; } 2>/dev/null || was=""
+[ "$was" = "$d" ] && exit 0
+printf '%s\n' "$d" > "$OUT.tmp" && mv -f "$OUT.tmp" "$OUT"

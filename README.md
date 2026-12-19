@@ -177,6 +177,16 @@ corner). The layout is in `config.toml` under `[lockscreen]` and `[lockscreen_wi
 > `config.toml`, delete the `[lockscreen_widgets…]` tables from `~/.local/state/noctalia/settings.toml` and run
 > `noctalia msg config-reload`.
 
+### A login screen that follows the desktop
+After a reboot the login screen is Noctalia's own greeter
+([noctalia-greeter](https://github.com/noctalia-dev/noctalia-greeter)) when yoake was the last desktop on, with
+yoake's wallpaper and colours (Noctalia syncs them whenever they change), and tsukiyo's Caelestia greeter after
+anything else. Either one logs in through kigae's session loop, so switching desktops keeps working. If Noctalia's
+greeter fails, the Caelestia one shows, and its own fallback is a text login.
+
+It is a one-time setup that needs sudo: run `tools/greeter-setup` in a terminal (`--status` shows what is set up,
+`--uninstall` puts greetd back to the Caelestia greeter alone). The pieces are in `config/greeter/`.
+
 ### Stays out of the other desktop's way
 yoake shares a home folder with tsukiyo, so Noctalia is set up not to write anything tsukiyo uses
 ([`config/noctalia/config.toml`](config/noctalia/config.toml)):
@@ -319,6 +329,7 @@ tools/shell-build                                    # after changing shell/, th
 tools/shell-build --status                           # is the installed (and running) build this checkout's shell/?
 tools/shell-check                                    # after a build and restart: yoake's tweaks still work
 tools/shell-autoupdate --install                     # a daily timer: new upstream release -> merged, built, tested PR
+tools/greeter-setup                                  # one time (sudo): the login screen follows the desktop
 tools/shell-update                                   # merge upstream Noctalia's newest release into shell/
 ```
 
