@@ -143,6 +143,16 @@ input_path = "templates/cava.conf"
 output_path = "$XDG_STATE_HOME/yoake/cava.conf"
 post_hook = "pkill -USR2 -x cava || true"
 
+# The Claude desktop app (claude-desktop-extra) in Noctalia's palette, the one kitty shows: its "kitty" and
+# "kitty-mono" themes (~/.config/Claude/themes.d/kitty.json) come from tsukiyo's matugen, which only knows the
+# wallpaper (or, after palette-sync, Noctalia's primary) and makes up surfaces and text of its own. This renders the
+# same themes from Noctalia's own colours into a file only this profile owns; palette-sync installs it over
+# themes.d/kitty.json after every matugen run, so here it wins, and tsukiyo's next matugen run puts its own back.
+[theme.templates.user.yoake_claude]
+input_path = "templates/claude-desktop.json"
+output_path = "$XDG_STATE_HOME/yoake/claude-desktop-theme.json"
+post_hook = "$HOME/.config/hypr/scripts/palette-sync --claude || true"
+
 # Lock screen: the wallpaper sharp and a little darker, a bold monospace clock (HH:MM) in the upper third of the main
 # screen (DP-3) with the date small and dim under it, and a slim password field low in the middle that only warns
 # about Caps Lock. The vertical screen (DP-1) shows just the wallpaper: its login box is turned off (enabled = false;
