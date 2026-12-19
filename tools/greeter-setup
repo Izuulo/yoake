@@ -13,7 +13,10 @@
 #   - /etc/greetd/yoake-greeter-select: greetd's greeter command, picks the greeter (config/greeter/greeter-select)
 #   - /etc/greetd/yoake-session + /usr/local/share/wayland-sessions/yoake-kigae.desktop: "Hyprland (kigae)", the
 #     session noctalia-greeter starts: kigae's session loop, like the Caelestia greeter's (config/greeter/session)
-#   - /var/lib/noctalia-greeter/greeter.toml: that session and you preselected (only when the file doesn't exist)
+#   - /var/lib/noctalia-greeter/greeter.toml: config/greeter/greeter.toml (that session and you preselected, the lock
+#     screen's clock, tint and hidden buttons); the one it first replaces is kept as greeter.toml.yoake-orig
+#   - /opt/noctalia-greeter-yoake: yoake's build of the greeter (greeter/, tools/greeter-build), the one used after
+#     yoake: it looks like the lock screen
 #   - /var/lib/yoake-greeter/desktop, written by the yoake-greeter-desktop user service at every desktop start
 #     (config/greeter/desktop-marker): "yoake" or "other"
 #   - /etc/greetd/config.toml's command -> /etc/greetd/yoake-greeter-select (the old file kept as
@@ -42,6 +45,7 @@ set_greetd_command() {  # set_greetd_command CMD
 status() {
     echo "greetd runs:        $(greetd_command)"
     echo "noctalia-greeter:   $(pacman -Q noctalia-greeter 2>/dev/null || echo 'not installed')"
+    echo "yoake's build:      $("$R/tools/greeter-build" --status 2>&1)"
     echo "last desktop:       $(cat "$STATE/desktop" 2>/dev/null || echo 'not recorded yet')"
     echo "marker service:     $(systemctl --user is-enabled "$UNIT" 2>/dev/null || echo 'not installed')"
     for f in "$SELECT" "$SESSION" "$ENTRY"; do
@@ -57,6 +61,7 @@ uninstall() {
     rm -f "$UNIT_DIR/$UNIT"
     systemctl --user daemon-reload
     sudo rm -f "$SELECT" "$SESSION" "$ENTRY"
+    sudo rm -rf /opt/noctalia-greeter-yoake
     sudo rm -rf "$STATE"
     echo "greetd runs $(greetd_command) again (takes effect at the next login screen)"
 }
@@ -70,14 +75,17 @@ install() {
     sudo install -D -m 644 -o root -g root "$G/yoake-kigae.desktop" "$ENTRY"
     sudo install -d -m 755 -o "$ME" -g "$(id -gn)" "$STATE"
 
-    if ! sudo test -e "$NGTOML"; then
-        t=$(mktemp)
-        printf '[session]\ndefault = "Hyprland (kigae)"\n\n[user]\ndefault = "%s"\n' "$ME" > "$t"
+    # the greeter's settings: config/greeter/greeter.toml (the first one it replaces is kept as .yoake-orig)
+    t=$(mktemp)
+    sed "s/@USER@/$ME/" "$G/greeter.toml" > "$t"
+    if ! sudo cmp -s "$t" "$NGTOML"; then
+        if sudo test -e "$NGTOML" && ! sudo test -e "$NGTOML.yoake-orig"; then sudo cp -p "$NGTOML" "$NGTOML.yoake-orig"; fi
         sudo install -D -m 644 -o greeter -g greeter "$t" "$NGTOML"
-        rm -f "$t"
-    elif ! sudo grep -q 'Hyprland (kigae)' "$NGTOML"; then
-        echo "note: $NGTOML exists: set [session] default = \"Hyprland (kigae)\" in it yourself"
     fi
+    rm -f "$t"
+
+    # yoake's build of the greeter (greeter/), laid out like the lock screen
+    "$R/tools/greeter-build"
 
     # Noctalia's look on the login screen without a password prompt each time (only this exact sync helper)
     sudo noctalia-greeter passwordless-sync enable "$ME" || echo "note: passwordless sync not set up; syncs will ask for your password"

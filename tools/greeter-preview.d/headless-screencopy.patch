@@ -1,0 +1,45 @@
+diff --git a/src/compositor/noctalia_compositor.c b/src/compositor/noctalia_compositor.c
+index 6d79003..67931e4 100644
+--- a/src/compositor/noctalia_compositor.c
++++ b/src/compositor/noctalia_compositor.c
+@@ -36,6 +36,8 @@
+ #include <wlr/render/pass.h>
+ #include <wlr/render/wlr_renderer.h>
+ #include <wlr/types/wlr_compositor.h>
++#include <wlr/types/wlr_screencopy_v1.h>
++#include <wlr/types/wlr_xdg_output_v1.h>
+ #include <wlr/types/wlr_cursor.h>
+ #include <wlr/types/wlr_data_device.h>
+ #include <wlr/types/wlr_fractional_scale_v1.h>
+@@ -1466,10 +1468,15 @@ static bool commit_output_enabled(struct greeter_output* output) {
+     wlr_output_state_set_mode(&state, mode);
+     wlr_log(WLR_INFO, "selected output mode: %dx%d @ %.3f Hz", mode->width, mode->height, mode->refresh / 1000.0);
+   }
++  int mode_width = mode != NULL ? mode->width : 0;
++  int mode_height = mode != NULL ? mode->height : 0;
++  if (getenv("PREVIEW_W") != NULL) {
++    mode_width = atoi(getenv("PREVIEW_W"));
++    mode_height = atoi(getenv("PREVIEW_H"));
++    wlr_output_state_set_custom_mode(&state, mode_width, mode_height, 60000);
++  }
+   const enum wl_output_transform transform = transform_for_output(server, output->wlr_output);
+   wlr_output_state_set_transform(&state, transform);
+-  const int mode_width = mode != NULL ? mode->width : 0;
+-  const int mode_height = mode != NULL ? mode->height : 0;
+   const float scale = output_ui_scale(server, output->wlr_output, mode_width, mode_height);
+   wlr_output_state_set_scale(&state, scale);
+   const bool rendered = output_render_black(output->wlr_output, &state);
+@@ -2784,11 +2791,13 @@ int main(int argc, char** argv) {
+   }
+ 
+   wlr_compositor_create(server.display, 6, server.renderer);
++  wlr_screencopy_manager_v1_create(server.display);
+   wlr_subcompositor_create(server.display);
+   wlr_data_device_manager_create(server.display);
+   wlr_viewporter_create(server.display);
+   server.fractional_scale = wlr_fractional_scale_manager_v1_create(server.display, 1);
+   server.output_layout = wlr_output_layout_create(server.display);
++  wlr_xdg_output_manager_v1_create(server.display, server.output_layout);
+   server.scene = wlr_scene_create();
+   server.scene_output_layout = wlr_scene_attach_output_layout(server.scene, server.output_layout);
+   server.xdg_shell = wlr_xdg_shell_create(server.display, 6);

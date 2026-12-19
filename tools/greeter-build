@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Build yoake's Noctalia Greeter (greeter/: upstream noctalia-greeter plus yoake's tweaks, greeter/YOAKE.md) and
+# install it into /opt/noctalia-greeter-yoake (asks for sudo: greetd runs it as the greeter user, so it can't live in
+# your home). The login screen after yoake runs it (config/greeter/greeter-select); the packaged noctalia-greeter stays
+# installed as its fallback. It takes effect at the next login screen.
+#
+#   tools/greeter-build           release build (incremental after the first) and install
+#   tools/greeter-build --status  is the installed build this checkout's greeter/? Exit 1 if not
+set -euo pipefail
+R=$(cd "$(dirname "$0")/.." && pwd)
+prefix=/opt/noctalia-greeter-yoake
+build=$R/greeter/build-yoake
+
+# greeter/'s tree id in this checkout, or "dirty" with uncommitted changes in it
+greeter_tree() {
+    if [ -n "$(git -C "$R" status --porcelain -- greeter)" ]; then echo dirty
+    else git -C "$R" rev-parse HEAD:greeter; fi
+}
+
+if [ "${1:-}" = "--status" ]; then
+    if [ ! -x "$prefix/bin/noctalia-greeter-session" ]; then
+        echo "not built: the login screen after yoake is the packaged noctalia-greeter (tools/greeter-build)"; exit 1
+    fi
+    built=$(cat "$prefix/.yoake-greeter-tree" 2>/dev/null || echo unknown)
+    if [ "$built" = dirty ]; then
+        echo "installed build is from uncommitted greeter/ changes: rebuild to be sure it matches (tools/greeter-build)"; exit 1
+    elif [ "$built" != "$(greeter_tree)" ]; then
+        echo "installed build is not this checkout's greeter/: tools/greeter-build"; exit 1
+    fi
+    echo "installed build matches greeter/"
+    exit
+fi
+[ $# -eq 0 ] || { sed -n '2,8p' "$0" >&2; exit 2; }
+
+[ -d "$build" ] || meson setup "$build" "$R/greeter" --buildtype=release --prefix="$prefix"
+meson compile -C "$build"
+tree=$(greeter_tree)
+sudo meson install -C "$build" --no-rebuild --quiet
+echo "$tree" | sudo tee "$prefix/.yoake-greeter-tree" >/dev/null
+echo "installed into $prefix (greeter/ $tree); the next login screen after yoake uses it"

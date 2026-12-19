@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# What yoake changed in greeter/ compared with the upstream Noctalia Greeter release it is based on (args go to git
+# diff, e.g. --stat). The base is the last squashed upstream release that tools/greeter-update merged.
+set -euo pipefail
+R=$(cd "$(dirname "$0")/.." && pwd)
+base=$(git -C "$R" log --format=%H -1 --grep="^git-subtree-dir: greeter$")
+exec git -C "$R" diff "$@" "$base" HEAD:greeter

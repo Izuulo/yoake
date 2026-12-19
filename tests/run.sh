@@ -86,16 +86,18 @@ else
     echo "skip: luau-analyze not installed"
 fi
 
-# Personal details: home paths, e-mail addresses, LAN addresses (shell/ is upstream Noctalia's source and docs, whose
-# examples have such paths: only yoake's own diff to it is checked)
-if git -C "$R" grep -nIE '/home/[a-z0-9_-]{2,}/|@gmail\.|192\.168\.[0-9]+\.[0-9]+[^/0-9]' -- ':!tests/run.sh' ':!shell'; then
+# Personal details: home paths, e-mail addresses, LAN addresses (shell/ and greeter/ are upstream Noctalia's and
+# Noctalia Greeter's source and docs, whose examples have such paths: only yoake's own diff to them is checked)
+if git -C "$R" grep -nIE '/home/[a-z0-9_-]{2,}/|@gmail\.|192\.168\.[0-9]+\.[0-9]+[^/0-9]' -- ':!tests/run.sh' ':!shell' ':!greeter'; then
     bad "personal details committed"
 fi
-base=$(git -C "$R" log --format=%H -1 --grep='^git-subtree-dir: shell$' 2>/dev/null)
-if [ -n "$base" ] && git -C "$R" diff "$base" HEAD:shell | grep -E '^\+' \
-        | grep -nE '/home/[a-z0-9_-]{2,}/|@gmail\.|192\.168\.[0-9]+\.[0-9]+[^/0-9]'; then
-    bad "personal details committed"
-fi
+for sub in shell greeter; do
+    base=$(git -C "$R" log --format=%H -1 --grep="^git-subtree-dir: $sub\$" 2>/dev/null)
+    if [ -n "$base" ] && git -C "$R" diff "$base" "HEAD:$sub" | grep -E '^\+' \
+            | grep -nE '/home/[a-z0-9_-]{2,}/|@gmail\.|192\.168\.[0-9]+\.[0-9]+[^/0-9]'; then
+        bad "personal details committed ($sub/)"
+    fi
+done
 
 # yoake's own Noctalia: a stale build or shell isn't a failure (a branch can change shell/ before it's built), but say so
 if [ -x "$HOME/.local/opt/noctalia-yoake/bin/noctalia" ]; then
