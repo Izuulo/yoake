@@ -355,6 +355,19 @@ class Nudge(unittest.TestCase):
         self.assertEqual(nw({"library": 0, "enforce": [], "palette": 0}, 100, away=True), self.ws.AWAY_CHECK)
         self.assertEqual(nw({"library": 102, "enforce": [101.5, 110], "palette": 103}, 100), 1.5)
         self.assertEqual(nw({"library": 99, "enforce": [], "palette": 0}, 100), 0)
+        # while watching for skwd-daemon's restore, it looks every WATCH_STEP
+        self.assertEqual(nw({"library": 0, "enforce": [], "palette": 0, "watch": 110}, 100), self.ws.WATCH_STEP)
+        self.assertEqual(nw({"library": 0, "enforce": [], "palette": 0, "watch": 99}, 100), self.ws.FALLBACK)
+
+    def test_a_restore_over_noctalia_is_caught_only_when_nothing_should_play(self):
+        r = self.ws.unwanted_cover
+        walls = {"DP-1": "/a.png", "DP-3": "/lib/Workshop/a · 7.png"}
+        self.assertTrue(r({}, walls, ["linux-wallpaperengine"]))     # skwd's login restore, nothing picked
+        self.assertFalse(r({}, walls, []))                            # nothing drawn over Noctalia
+        playing = {"DP-3": dict(SCENE, still="/lib/Workshop/a · 7.png")}
+        self.assertFalse(r(playing, walls, ["linux-wallpaperengine"]))  # a scene picked here: enforce's job
+        stale = {"DP-3": dict(SCENE, still="/lib/Workshop/old · 9.png")}
+        self.assertTrue(r(stale, walls, ["skwd-paper"]))               # a record Noctalia no longer shows
 
     def test_loop_acts_on_a_nudge_and_exits_once_noctalia_is_gone(self):
         ws = self.ws
@@ -380,7 +393,7 @@ class Nudge(unittest.TestCase):
                 return {}
 
         sock = ws.listen(self.sock_path)
-        todo = {"library": 0, "enforce": [], "palette": 0}
+        todo = {"library": 0, "enforce": [], "palette": 0, "watch": 0}
         result = []
         t = threading.Thread(target=lambda: result.append(ws.loop(Fx(), todo, threading.Lock(), sock)), daemon=True)
         try:
@@ -399,6 +412,37 @@ class Nudge(unittest.TestCase):
             t.join(3)
             self.assertFalse(t.is_alive())
             self.assertEqual(result, [0])
+        finally:
+            sock.close()
+
+
+    def test_loop_stops_skwd_restore_at_once_while_watching(self):
+        ws = self.ws
+        ws.FALLBACK, ws.WATCH_STEP = 60, 0.02          # only the watch can wake it in time
+        ws.WALLFX_STATE = os.path.join(self.tmp.name, "no-state")
+        ws.SETTINGS = os.environ["YOAKE_NOCTALIA_SETTINGS"]
+        drawn, stopped = [[]], []
+        ws.covers = lambda: drawn[0]
+        ws.enforce = lambda fx: stopped.append(list(drawn[0])) or drawn.__setitem__(0, [])
+
+        class Fx:
+            def _noctalia_running(self):
+                return True
+
+            def noctalia_playing(self):
+                return {}
+
+        sock = ws.listen(self.sock_path)
+        todo = {"library": 0, "enforce": [], "palette": 0, "watch": time.time() + 30}
+        threading.Thread(target=lambda: ws.loop(Fx(), todo, threading.Lock(), sock), daemon=True).start()
+        try:
+            time.sleep(0.1)
+            self.assertEqual(stopped, [])                # nothing drawn over Noctalia: left alone
+            drawn[0] = ["linux-wallpaperengine"]         # skwd-daemon restores its last scene
+            deadline = time.time() + 1
+            while not stopped and time.time() < deadline:
+                time.sleep(0.01)
+            self.assertEqual(stopped, [["linux-wallpaperengine"]])
         finally:
             sock.close()
 

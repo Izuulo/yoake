@@ -11,8 +11,10 @@ plays in ~/.local/state/wallfx/noctalia-playing.json. This watcher covers the re
            Rebuilt at start and whenever skwd-daemon reports a file or Workshop item added or removed.
   NOCTALIA Picking in Noctalia's picker (or wallpaper-next/random): a still from Videos/ or Workshop/ starts that
            video / scene through wallfx; a plain picture stops whatever played on those screens.
-  STARTUP  skwd-daemon restores its last wallpaper whenever it starts (login, or after Steam quits). Once it is up,
-           whatever wallfx last recorded is put back, and anything else it started over Noctalia is stopped.
+  STARTUP  skwd-daemon restores its last wallpaper whenever it starts (login, or after Steam quits), from its own
+           database (shared with tsukiyo, so it isn't touched). When nothing should play here, that restore is stopped
+           as soon as it appears (watched every WATCH_STEP for WATCH s), so the wrong wallpaper never stays up.
+           Otherwise, once it is up, whatever wallfx last recorded is put back.
   COLOURS  skwd-daemon runs tsukiyo's matugen on every wallpaper it applies (its login restore too), recolouring the
            apps that share those colours from that wallpaper. After each apply, palette-sync gives them Noctalia's
            accent again.
@@ -87,6 +89,8 @@ NUDGE_SOCK = os.path.join(RUNTIME, "yoake-wallsync.sock")  # `wallsync nudge` wa
 FALLBACK = 5        # s between looks at Noctalia's settings when nothing wakes the loop (a lost nudge)
 AWAY_CHECK = 1      # s between checks while Noctalia is gone (it may be restarting)
 AWAY_EXIT = 15      # s Noctalia may be gone before wallsync exits
+WATCH = 20          # s after wallsync starts, and after each skwd-daemon (re)connect, to watch for its restore
+WATCH_STEP = 0.25   # s between those looks: its scene is stopped before it shows, or right after
 WALLFX_STATE = os.path.join(RUNTIME, "skwd-wallfx.state")  # wallfx's phase: idle/skip, or busy with a transition
 PALETTE_SYNC = os.path.join(os.path.dirname(os.path.realpath(__file__)), "palette-sync")
 INDEX = os.path.join(LIB, ".index.json")
@@ -531,6 +535,12 @@ def covers():
             if a and os.path.basename(a[0]) in ("linux-wallpaperengine", "skwd-paper", "awww-daemon")]
 
 
+def unwanted_cover(playing, walls, drawn):
+    """Something DRAWN over Noctalia while no wallfx record still matches what Noctalia shows: skwd-daemon's own
+    restore of its last wallpaper, to stop at once. (With a record that matches, enforce puts that back later.)"""
+    return bool(drawn) and not any(walls.get(o) == w.get("still") for o, w in playing.items())
+
+
 def enforce(fx):
     """After skwd-daemon (re)started and restored its last wallpaper: put back what wallfx recorded for each screen
     Noctalia still shows its still on, and stop anything else drawing over Noctalia."""
@@ -574,7 +584,7 @@ def daemon_events(on_event, stop):
                     on_event(ev)
         except OSError:
             pass
-        stop.wait(3)
+        stop.wait(1)                                     # at login it starts about when wallsync does
 
 
 # ───────────────────────────── nudges ─────────────────────────────
@@ -618,6 +628,8 @@ def wait_nudge(sock, timeout):
 def next_wait(todo, now, away=False):
     """Seconds the loop may sleep: until the next timer in todo, at most FALLBACK (AWAY_CHECK while away)."""
     t = AWAY_CHECK if away else FALLBACK
+    if todo.get("watch", 0) > now:
+        t = WATCH_STEP
     for due in [todo["library"], todo["palette"], *todo["enforce"]]:
         if due:
             t = min(t, due - now)
@@ -918,13 +930,14 @@ def run(fx):
         return 0
     os.environ["WALLFX_TARGET"] = "noctalia"            # wallfx's apply from here always means Noctalia
     stop = threading.Event()
-    todo = {"library": time.time(), "enforce": [], "palette": 0}
+    todo = {"library": time.time(), "enforce": [], "palette": 0, "watch": time.time() + WATCH}
     guard = threading.Lock()
 
     def on_event(ev):
         with guard:
             if ev == "connected":                        # the daemon restores at start: let it, then correct it
                 todo["enforce"] = [time.time() + 4, time.time() + 12]
+                todo["watch"] = time.time() + WATCH       # ... but a restore nothing asked for goes at once
                 todo["library"] = time.time() + 2
                 todo["palette"] = time.time() + 6
             elif ev == "skwd.wall.applied":              # its matugen run just recoloured the shared apps
@@ -970,6 +983,11 @@ def loop(fx, todo, guard, sock):
             due_pal = todo["palette"] and todo["palette"] <= now
             if due_pal:
                 todo["palette"] = 0
+            watching = todo["watch"] > now
+        if watching and not due_enf and not wallfx_busy():
+            walls = noctalia_walls()
+            if unwanted_cover(fx.noctalia_playing(), walls, covers()):
+                due_enf = [now]                          # skwd-daemon's restore: stop it now, not 4 s later
         if due_lib:
             try:
                 n = len(build_library(fx))
