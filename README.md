@@ -144,11 +144,12 @@ With yoake's shell build: right-click a wallpaper for **Move to trash** or **Ope
 trashes the selected one, and the folder button in the toolbar opens the folder you're browsing. A video's still
 trashes the video itself; Workshop items are left to Steam.
 
-**Phone wallpapers on a landscape screen** (`wallsync widen on|off|status`, off by default): a portrait picture
-stays as it is on a portrait screen, and a landscape screen gets a copy widened to its shape by Black Forest Labs'
-[FLUX Outpainting](https://docs.bfl.ai/flux_tools/flux_outpainting), which paints the sides. It takes about 30 s
-(the original shows meanwhile), costs about $0.40 a picture in `high` mode, and is cached in
-`~/.cache/yoake/widened`, so each picture is paid for once. The API key goes in `~/.config/yoake/bfl-key`;
+**Phone wallpapers on a landscape screen:** in skwd's picker (<kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd>), a portrait
+picture's turned-over card has **Widen for landscape screens (FLUX)**. The first click shows what it would do and cost,
+the second shows the picture as it is on portrait screens and, about 30 s later, widened to each landscape screen's
+shape by Black Forest Labs' [FLUX Outpainting](https://docs.bfl.ai/flux_tools/flux_outpainting), which paints the
+sides (about $0.40 a picture in `high` mode). Copies are cached in `~/.cache/yoake/widened`, so each picture is paid
+for once. From a terminal: `wallsync widen [--check] PICTURE`. The API key goes in `~/.config/yoake/bfl-key`;
 [`config/hypr/scripts/widen`](config/hypr/scripts/widen) has the other settings (`fast` mode, a daily limit) and
 `widen --spent` shows what this month cost.
 

@@ -29,6 +29,10 @@ hl.on("hyprland.start", function()
     -- ... and, with its "Noctalia favourites" setting on, Noctalia's favourites (scripts/wallsync favourites)
     hl.exec_cmd("sh -c 'printf %s \"$1\" > \"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/skwd-favourites\"' sh '"
         .. home .. "/.config/hypr/scripts/wallsync'")
+    -- ... and the turned-over card's Widen button: a portrait picture widened for the landscape screens by FLUX
+    -- Outpainting (scripts/wallsync widen, scripts/widen)
+    hl.exec_cmd("sh -c 'printf %s \"$1\" > \"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/skwd-widen\"' sh '"
+        .. home .. "/.config/hypr/scripts/wallsync'")
 
     -- Mission Control (Super+Tab, the top-left hot corner): a Quickshell daemon with live window previews. It leaves
     -- with Noctalia, like wallsync (scripts/mission-control)

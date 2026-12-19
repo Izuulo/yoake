@@ -403,44 +403,55 @@ class Nudge(unittest.TestCase):
 
 
 class Widen(unittest.TestCase):
-    """Which screens get a widened picture, rotated screens' sizes, and the widen script's canvas and cache."""
+    """What the card's Widen button would do: which screens, which sizes, the cost, and why not."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.ws = load(self.tmp.name)
-        self.sizes = {"DP-1": (1440, 2560), "DP-3": (2560, 1440), "HDMI-A-1": (1920, 1080)}
+        self.sizes = {"DP-1": (1440, 2560), "DP-3": (2560, 1440)}
         self.pics = {"/p/tall.webp": (885, 1440), "/p/wide.webp": (3840, 2160), "/p/square.png": (1000, 1000)}
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def widen(self, walls, index=None):
-        return self.ws.to_widen(walls, index or {}, self.sizes, self.pics.get)
+    def plan(self, pic):
+        return self.ws.widen_plan(pic, self.sizes, self.pics.get)
 
-    def test_a_tall_picture_is_widened_only_on_landscape_screens(self):
-        got = self.widen({"DP-1": "/p/tall.webp", "DP-3": "/p/tall.webp"})
-        self.assertEqual(got, [("/p/tall.webp", (2560, 1440), ["DP-3"])])
+    def check(self, pic, cached=lambda size: False):
+        real = self.ws.picture_size
+        self.ws.picture_size = self.pics.get
+        try:
+            return self.ws.widen_check(pic, self.sizes, cached)
+        finally:
+            self.ws.picture_size = real
 
-    def test_landscape_screens_of_one_size_share_a_job(self):
-        self.sizes["DP-2"] = (2560, 1440)
-        got = self.widen({"DP-2": "/p/tall.webp", "DP-3": "/p/tall.webp", "HDMI-A-1": "/p/tall.webp"})
-        self.assertEqual(sorted(got), [("/p/tall.webp", (1920, 1080), ["HDMI-A-1"]),
-                                       ("/p/tall.webp", (2560, 1440), ["DP-2", "DP-3"])])
+    def test_portrait_screens_keep_it_landscape_ones_get_it_widened(self):
+        self.assertEqual(self.plan("/p/tall.webp"), (["DP-1"], {(2560, 1440): ["DP-3"]}, None))
 
-    def test_wide_and_square_pictures_stay(self):
-        self.assertEqual(self.widen({"DP-3": "/p/wide.webp", "HDMI-A-1": "/p/square.png"}), [])
+    def test_landscape_screens_of_one_size_share_a_copy(self):
+        self.sizes.update({"DP-2": (2560, 1440), "HDMI-A-1": (1920, 1080)})
+        _, wide, _ = self.plan("/p/tall.webp")
+        self.assertEqual(wide, {(2560, 1440): ["DP-2", "DP-3"], (1920, 1080): ["HDMI-A-1"]})
 
-    def test_video_and_workshop_stills_stay(self):
-        self.pics["/lib/Videos/clip.png"] = (1080, 1920)
-        self.assertEqual(self.widen({"DP-3": "/lib/Videos/clip.png"}, {"/lib/Videos/clip.png": VIDEO}), [])
+    def test_wide_square_and_unreadable_pictures_are_refused(self):
+        for pic in ("/p/wide.webp", "/p/square.png", "/p/missing.png"):
+            self.assertIsNotNone(self.plan(pic)[2], pic)
 
-    def test_a_widened_picture_is_not_widened_again(self):
-        done = os.path.join(self.ws.WIDEN_CACHE, "tall-abc-2560x1440.png")
-        self.pics[done] = (2560, 1440)
-        self.assertEqual(self.widen({"DP-3": done}), [])
+    def test_no_landscape_screen_no_widening(self):
+        del self.sizes["DP-3"]
+        self.assertIn("No landscape screen", self.plan("/p/tall.webp")[2])
 
-    def test_unreadable_pictures_and_unknown_screens_stay(self):
-        self.assertEqual(self.widen({"DP-3": "/p/missing.png", "DP-9": "/p/tall.webp"}), [])
+    def test_the_check_names_the_screens_and_the_cost(self):
+        ok, text = self.check("/p/tall.webp")
+        self.assertTrue(ok)
+        self.assertIn("2560×1440 for DP-3", text)
+        self.assertIn("$0.40", text)
+
+    def test_a_cached_copy_is_free(self):
+        ok, text = self.check("/p/tall.webp", cached=lambda size: True)
+        self.assertTrue(ok)
+        self.assertIn("free", text)
+        self.assertNotIn("$", text)
 
     def test_rotated_screens_swap_their_sides(self):
         mons = [{"name": "DP-1", "width": 2560, "height": 1440, "transform": 3},
@@ -450,17 +461,6 @@ class Widen(unittest.TestCase):
             self.assertEqual(self.ws.screen_sizes(), {"DP-1": (1440, 2560), "DP-3": (2560, 1440)})
         finally:
             self.ws.subprocess.run = REAL_RUN
-
-    def test_the_setting_is_off_until_turned_on(self):
-        os.environ["YOAKE_WIDEN_STATE"] = os.path.join(self.tmp.name, "widen")
-        try:
-            ws = load(self.tmp.name)
-            self.assertFalse(ws.widen_enabled())
-            with open(ws.WIDEN_STATE, "w") as f:
-                f.write("on\n")
-            self.assertTrue(ws.widen_enabled())
-        finally:
-            del os.environ["YOAKE_WIDEN_STATE"]
 
 
 class WidenScript(unittest.TestCase):
