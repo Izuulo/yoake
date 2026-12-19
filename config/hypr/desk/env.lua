@@ -17,13 +17,18 @@ hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 
 hl.env("_JAVA_AWT_WM_NONREPARENTING", "1")
 
--- yoake's own commands come first (noctalia/bin: btop, cava and termfx with yoake's configs and colours, noctalia preferring yoake's
+-- yoake's own commands come first (noctalia/bin: btop and cava with yoake's configs and colours, noctalia preferring yoake's
 -- patched build when installed), for this Hyprland only
 local yoake_bin = os.getenv("HOME") .. "/.config/noctalia/bin"
 local path = os.getenv("PATH") or "/usr/local/bin:/usr/bin"
 if not (":" .. path .. ":"):find(":" .. yoake_bin .. ":", 1, true) then   -- a config reload doesn't add it twice
     hl.env("PATH", yoake_bin .. ":" .. path)
 end
+
+-- tsukiyo's termfx clock (Super+Alt+A) paints itself with this scheme's primary instead of Caelestia's, and repaints
+-- when Noctalia rewrites it (yoake_skwd template). An environment variable, not a noctalia/bin wrapper: termfx lives
+-- in ~/.local/bin, which the login shell puts ahead of noctalia/bin on kitty's PATH.
+hl.env("TERMFX_SCHEME", (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/yoake/skwd-colors.json")
 
 -- kitty's shared kitty.conf includes ${CAELESTIA_KITTY}: this desktop's snippet (new kitties tile, see the file)
 hl.env("CAELESTIA_KITTY", os.getenv("HOME") .. "/.config/noctalia/kitty.conf")
