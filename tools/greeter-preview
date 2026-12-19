@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# A screenshot of the login screen after yoake, without logging out: builds a copy of greeter/ whose compositor can
+# run headless and be screenshotted (greeter-preview.d/headless-screencopy.patch, applied to the copy only), runs it
+# with config/greeter/greeter.toml, the environment greeter-select gives it, your current wallpaper and grey colours,
+# and saves what the screen shows. Nothing is installed and nothing on your desktop opens. The status line reads
+# "Login service is unavailable": there is no greetd behind the preview.
+#
+#   tools/greeter-preview [OUT.png] [WIDTHxHEIGHT]   default: ~/.cache/yoake/greeter-preview.png, 2560x1440
+set -euo pipefail
+R=$(cd "$(dirname "$0")/.." && pwd)
+C=${XDG_CACHE_HOME:-$HOME/.cache}/yoake/greeter-preview
+out=${1:-$C.png}
+size=${2:-2560x1440}
+mkdir -p "$C"
+
+# the copy, patched, built (incrementally after the first time)
+rsync -a --delete --exclude 'build*' "$R/greeter/" "$C/src/"
+patch -s -d "$C/src" -p1 < "$R/tools/greeter-preview.d/headless-screencopy.patch"
+[ -d "$C/build" ] || meson setup "$C/build" "$C/src" --buildtype=release >/dev/null
+meson compile -C "$C/build" >/dev/null
+
+# its settings: yoake's greeter.toml, and what Noctalia's sync would bring (wallpaper, colours, font)
+st=$C/state
+rm -rf "$st"; mkdir -p "$st"
+sed "s/@USER@/$(id -un)/" "$R/config/greeter/greeter.toml" > "$st/greeter.toml"
+wallpaper=$(noctalia msg wallpaper-get 2>/dev/null | head -1 || true)
+{
+    printf '[appearance]\nscheme = "Synced"\ntheme_mode = "dark"\nfont_family = "JetBrainsMono Nerd Font"\n\n'
+    printf '[appearance.palette]\n'
+    printf '%s = "%s"\n' primary '#c6c6c6' on_primary '#303030' secondary '#c6c6c6' on_secondary '#303030' \
+        tertiary '#c6c6c6' on_tertiary '#303030' error '#ffb4ab' on_error '#690005' surface '#131313' \
+        on_surface '#e2e2e2' surface_variant '#1f1f1f' on_surface_variant '#c6c6c6' outline '#919191' \
+        shadow '#000000' hover '#474747' on_hover '#e2e2e2'
+    if [ -f "$wallpaper" ]; then
+        cp "$wallpaper" "$st/wallpaper.${wallpaper##*.}"
+        printf '\n[appearance.wallpaper]\npath = "%s"\nfill_mode = "crop"\n' "$st/wallpaper.${wallpaper##*.}"
+    fi
+} > "$st/sync.toml"
+
+# greeter-select's environment for yoake's build
+eval "$(sed -n '/NOCTALIA_GREETER_LOCKSCREEN_LAYOUT=1/,/"\$YOAKE"/p' "$R/config/greeter/greeter-select" \
+    | grep -o 'NOCTALIA_GREETER_[A-Z_]*=\("[^"]*"\|[^ ]*\)' | sed 's/^/export /')"
+
+# run it headless, screenshot, stop
+export XDG_RUNTIME_DIR=$C/runtime
+rm -rf "$XDG_RUNTIME_DIR"; mkdir -m 700 "$XDG_RUNTIME_DIR"
+env -u WAYLAND_DISPLAY -u DISPLAY -u GREETD_SOCK \
+    WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 \
+    PREVIEW_W=${size%x*} PREVIEW_H=${size#*x} NOCTALIA_GREETER_STATE_DIR="$st" \
+    GREETER_BIN="$C/build/noctalia-greeter" NOCTALIA_GREETER_LOG=stderr \
+    "$C/build/noctalia-greeter-compositor" > "$C/log" 2>&1 &
+pid=$!
+trap 'kill $pid 2>/dev/null; wait $pid 2>/dev/null' EXIT
+for _ in $(seq 50); do
+    sock=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'wayland-[0-9]*' ! -name '*.lock' -printf '%f\n' | head -1)
+    [ -n "$sock" ] && grep -q 'greeter initialized' "$C/log" && break
+    sleep 0.2
+done
+[ -n "${sock:-}" ] || { echo "the preview compositor didn't start; its log: $C/log" >&2; exit 1; }
+sleep 1.5   # the clock fades in
+WAYLAND_DISPLAY=$sock grim "$out"
+echo "$out"

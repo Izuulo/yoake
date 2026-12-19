@@ -17,12 +17,22 @@ ran() { tr '\n' ' ' 2>/dev/null < "$T/ran" | sed 's/ $//'; }
 select_() {  # select_ <desktop file content or "none">
     rm -f "$T/desktop"; [ "$1" = none ] || printf '%s\n' "$1" > "$T/desktop"
     PATH="$T/bin:$PATH" YOAKE_GREETER_DESKTOP="$T/desktop" YOAKE_GREETER_NOCTALIA="$T/bin/noctalia" \
+        YOAKE_GREETER_YOAKE="$T/bin/yoake" \
         YOAKE_GREETER_CAELESTIA="$T/bin/caelestia" sh -c "exec $G/greeter-select" 2>/dev/null
 }
 
 # --- greeter-select ---
+fresh; stub yoake 0; stub noctalia 0; stub caelestia 0; stub agreety 0
+select_ yoake;  check '[ "$(ran)" = yoake ]' "after yoake: yoake's build of Noctalia's greeter"
+fresh; printf '#!/bin/sh\necho "$NOCTALIA_GREETER_LOCKSCREEN_LAYOUT $NOCTALIA_GREETER_CLOCK_FONT" >> "%s/ran"\n' "$T" > "$T/bin/yoake"
+chmod +x "$T/bin/yoake"
+select_ yoake;  check '[ "$(ran)" = "1 JetBrainsMono NF ExtraBold" ]' "yoake's build gets the lock-screen layout"
+fresh; stub yoake 1; stub noctalia 0; stub caelestia 0
+select_ yoake;  check '[ "$(ran)" = "yoake noctalia" ]' "yoake's build fails: the packaged greeter"
 fresh; stub noctalia 0; stub caelestia 0; stub agreety 0
-select_ yoake;  check '[ "$(ran)" = noctalia ]' "after yoake: Noctalia's greeter"
+select_ yoake;  check '[ "$(ran)" = noctalia ]' "yoake's build not installed: the packaged greeter"
+fresh; stub yoake 0; stub noctalia 0; stub caelestia 0
+select_ other;  check '[ "$(ran)" = caelestia ]' "after another desktop: never yoake's build"
 fresh; stub noctalia 0; stub caelestia 0
 select_ other;  check '[ "$(ran)" = caelestia ]' "after another desktop: the Caelestia greeter"
 fresh; stub noctalia 0; stub caelestia 0
@@ -60,9 +70,9 @@ check 'grep -q "failed at once" "$T/home/.local/state/hyprswap/session.log"' "th
 
 # --- the desktop entry names the installed session, one word ---
 check 'grep -qx "Exec=/etc/greetd/yoake-session" "$G/yoake-kigae.desktop"' "the desktop entry runs /etc/greetd/yoake-session"
-check 'grep -q "\"Hyprland (kigae)\"" "$R/tools/greeter-setup" && grep -qx "Name=Hyprland (kigae)" "$G/yoake-kigae.desktop"' \
+check 'grep -qx "default = \"Hyprland (kigae)\"" "$G/greeter.toml" && grep -qx "Name=Hyprland (kigae)" "$G/yoake-kigae.desktop"' \
     "greeter.toml's default session is the entry's name"
-for f in "$G/greeter-select" "$G/session" "$G/desktop-marker" "$R/tools/greeter-setup"; do
+for f in "$G/greeter-select" "$G/session" "$G/desktop-marker" "$R/tools/greeter-setup" "$R/tools/greeter-build"; do
     check 'bash -n "$f"' "${f#$R/} parses"
 done
 

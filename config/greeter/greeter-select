@@ -1,16 +1,29 @@
 #!/bin/sh
 # greetd's greeter command (tools/greeter-setup installs it as /etc/greetd/yoake-greeter-select; runs as `greeter`).
-# The login screen follows the desktop you last used: Noctalia's greeter (noctalia-greeter) after yoake, the
-# Caelestia one (tsukiyo's Quickshell greeter) after anything else. The desktop's yoake-greeter-desktop service
-# writes which one into DESKTOP at every start. Whatever goes wrong ends at the Caelestia greeter, whose own
-# fallback is a text login, so you can always get in.
+# The login screen follows the desktop you last used: Noctalia's greeter after yoake, the Caelestia one (tsukiyo's
+# Quickshell greeter) after anything else. After yoake that is yoake's own build of it (greeter/, installed by
+# tools/greeter-build), laid out like yoake's lock screen; if that isn't installed or fails, the packaged
+# noctalia-greeter. The desktop's yoake-greeter-desktop service writes which desktop into DESKTOP at every start.
+# Whatever goes wrong ends at the Caelestia greeter, whose own fallback is a text login, so you can always get in.
 DESKTOP=${YOAKE_GREETER_DESKTOP:-/var/lib/yoake-greeter/desktop}
+YOAKE=${YOAKE_GREETER_YOAKE:-/opt/noctalia-greeter-yoake/bin/noctalia-greeter-session}
 NOCTALIA=${YOAKE_GREETER_NOCTALIA:-/usr/bin/noctalia-greeter-session}
 CAELESTIA=${YOAKE_GREETER_CAELESTIA:-/etc/greetd/qs-greeter/session.sh}
 { read -r last < "$DESKTOP"; } 2>/dev/null || last=""
-if [ "$last" = yoake ] && [ -x "$NOCTALIA" ]; then
-    "$NOCTALIA" && exit 0
-    echo "yoake-greeter-select: noctalia-greeter exited $?, starting the Caelestia greeter" >&2
+if [ "$last" = yoake ]; then
+    if [ -x "$YOAKE" ]; then
+        # The lock screen's layout (greeter/YOAKE.md): where its widgets sit in config/noctalia/config.toml
+        # ([lockscreen_widgets], as fractions of the screen's height) and their fonts
+        NOCTALIA_GREETER_LOCKSCREEN_LAYOUT=1 \
+        NOCTALIA_GREETER_CLOCK_Y=0.2708 NOCTALIA_GREETER_DATE_Y=0.3278 NOCTALIA_GREETER_LOGIN_Y=0.8313 \
+        NOCTALIA_GREETER_CLOCK_FONT="JetBrainsMono NF ExtraBold" NOCTALIA_GREETER_DATE_FONT="JetBrainsMono Nerd Font" \
+            "$YOAKE" && exit 0
+        echo "yoake-greeter-select: yoake's noctalia-greeter exited $?, trying the packaged one" >&2
+    fi
+    if [ -x "$NOCTALIA" ]; then
+        "$NOCTALIA" && exit 0
+        echo "yoake-greeter-select: noctalia-greeter exited $?, starting the Caelestia greeter" >&2
+    fi
 fi
 [ -x "$CAELESTIA" ] && exec "$CAELESTIA"
 exec agreety --cmd start-hyprland

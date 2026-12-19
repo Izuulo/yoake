@@ -1,10 +1,13 @@
 # yoake
 
 yoake is my second desktop: Hyprland with **its own build of the Noctalia shell**, switched to and from with kigae
-(tsukiyo, the Caelestia desktop, is the other one). It has two halves:
+(tsukiyo, the Caelestia desktop, is the other one). It has three parts:
 
 - **The shell, `shell/`:** upstream Noctalia (C++, Wayland, OpenGL ES) as a squashed git subtree, plus small yoake
   tweaks. It is kept up to date with upstream's releases. The tweaks are listed in `shell/YOAKE.md`.
+- **The login screen after yoake, `greeter/`:** upstream Noctalia Greeter as a squashed git subtree, plus yoake's
+  lock-screen layout (`greeter/YOAKE.md`); same rules as `shell/`. `tools/greeter-setup` sets up which login screen
+  greetd shows (`config/greeter/`).
 - **The rice, `config/`:** Hyprland's Lua config (`config/hypr/`), Noctalia's hand-written config
   (`config/noctalia/config.toml`), yoake's Luau plugins (`config/noctalia/plugins/`), templates and scripts.
 
@@ -55,6 +58,9 @@ tools/shell-diff [--stat]    # yoake's changes to upstream Noctalia
 tools/shell-update --check   # shell/'s version vs upstream's newest release
 tools/shell-update [vX.Y.Z]  # merge a newer upstream release into shell/ (newest by default)
 tools/shell-autoupdate       # the daily timer's job: merge, build, test and open the PR (--install / --uninstall the timer)
+tools/greeter-build [--status] # build greeter/ and install it into /opt (sudo; the next login screen uses it)
+tools/greeter-preview        # screenshot of the login screen, headless (no logout, nothing opens)
+tools/greeter-diff, tools/greeter-update [--check]   # like the shell-* ones, for greeter/
 hyprctl reload && hyprctl configerrors   # after editing config/hypr/
 ```
 
@@ -72,7 +78,7 @@ yoake is fixed here as a yoake change (listed in `shell/YOAKE.md`, like the lock
 ## Git
 
 - Work on a branch, open a PR on github.com/Izuulo/yoake, and merge it right away (no need to ask).
-- Commits that touch `shell/` and commits that touch the rice stay separate.
+- Commits that touch `shell/` (or `greeter/`) and commits that touch the rice stay separate.
 - Don't commit personal details (home paths, e-mail, LAN addresses); `tests/run.sh` checks yoake's files and yoake's
   diff to `shell/`.
 

@@ -1,0 +1,33 @@
+# Noctalia Greeter's settings (tools/greeter-setup installs this as /var/lib/noctalia-greeter/greeter.toml, @USER@
+# replaced by you). Sync from Noctalia (config.toml's [shell.greeter_sync]) brings the wallpaper, colours and font;
+# what's here wins over it. With yoake's build (greeter/, NOCTALIA_GREETER_LOCKSCREEN_LAYOUT in greeter-select) the
+# login screen looks like yoake's lock screen; these settings are the half the greeter already has keys for.
+
+# kigae's session loop, so desktop switching works from the first login
+[session]
+default = "Hyprland (kigae)"
+
+# straight to the password
+[user]
+default = "@USER@"
+
+# the lock screen shows no logo, power buttons or colour-scheme picker
+[appearance]
+hide_logo = true
+power_buttons_position = "hidden"
+scheme_selector_position = "hidden"
+
+# the wallpaper darkened like the lock screen's ([lockscreen] tint_intensity in config/noctalia/config.toml)
+[appearance.wallpaper]
+tint = 0.35
+
+# the lock screen's clock widgets: the time and "Saturday, December 19", at the sizes they get in their boxes
+[clock]
+time_format = "{:%H:%M}"
+date_format = "%A, %B %e"
+time_font_size = 140
+date_font_size = 30
+
+# sizes in the screen's own pixels, as the lock screen draws them (the greeter otherwise enlarges its UI on big screens)
+[output]
+scale = 1.0
