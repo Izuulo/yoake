@@ -502,6 +502,7 @@ void Input::doLayout(Renderer& renderer) {
     }
   }
 
+  applyCenteredText();
   updateInteractiveGeometry();
   applyVisualState();
 }

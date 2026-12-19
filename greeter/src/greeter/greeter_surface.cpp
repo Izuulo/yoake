@@ -1406,6 +1406,7 @@ void GreeterSurface::layoutScene(std::uint32_t width, std::uint32_t height) {
 
   rebuildFocusRing();
   applyMenuHighlight();
+  applyLockscreenLayout(ox, oy, sw, sh);
 
   if (!m_isKeyboardOwner) {
     return;

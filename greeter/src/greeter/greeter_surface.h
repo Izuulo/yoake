@@ -356,4 +356,8 @@ private:
   void loadUsers();
   void loadSessions();
   void refreshSelectionLabels();
+
+  // yoake: lock-screen layout (greeter_surface_lockscreen.cpp)
+  void applyLockscreenLayout(float ox, float oy, float sw, float sh);
+  Box* m_lockscreenStatusBox = nullptr;
 };

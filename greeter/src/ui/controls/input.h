@@ -113,4 +113,12 @@ private:
   std::function<void(const std::string&)> m_onSubmit;
   std::function<void()> m_onFocusLoss;
   std::function<bool(std::uint32_t, std::uint32_t, std::uint32_t, bool)> m_onKeyDown;
+
+  // yoake: centred text without the reveal button, like Noctalia's lock screen (input_centered.cpp)
+public:
+  void setCenteredText(bool centered);
+
+private:
+  void applyCenteredText();
+  bool m_centeredText = false;
 };
