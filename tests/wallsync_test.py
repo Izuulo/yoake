@@ -402,5 +402,120 @@ class Nudge(unittest.TestCase):
             sock.close()
 
 
+class Widen(unittest.TestCase):
+    """Which screens get a widened picture, rotated screens' sizes, and the widen script's canvas and cache."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = load(self.tmp.name)
+        self.sizes = {"DP-1": (1440, 2560), "DP-3": (2560, 1440), "HDMI-A-1": (1920, 1080)}
+        self.pics = {"/p/tall.webp": (885, 1440), "/p/wide.webp": (3840, 2160), "/p/square.png": (1000, 1000)}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def widen(self, walls, index=None):
+        return self.ws.to_widen(walls, index or {}, self.sizes, self.pics.get)
+
+    def test_a_tall_picture_is_widened_only_on_landscape_screens(self):
+        got = self.widen({"DP-1": "/p/tall.webp", "DP-3": "/p/tall.webp"})
+        self.assertEqual(got, [("/p/tall.webp", (2560, 1440), ["DP-3"])])
+
+    def test_landscape_screens_of_one_size_share_a_job(self):
+        self.sizes["DP-2"] = (2560, 1440)
+        got = self.widen({"DP-2": "/p/tall.webp", "DP-3": "/p/tall.webp", "HDMI-A-1": "/p/tall.webp"})
+        self.assertEqual(sorted(got), [("/p/tall.webp", (1920, 1080), ["HDMI-A-1"]),
+                                       ("/p/tall.webp", (2560, 1440), ["DP-2", "DP-3"])])
+
+    def test_wide_and_square_pictures_stay(self):
+        self.assertEqual(self.widen({"DP-3": "/p/wide.webp", "HDMI-A-1": "/p/square.png"}), [])
+
+    def test_video_and_workshop_stills_stay(self):
+        self.pics["/lib/Videos/clip.png"] = (1080, 1920)
+        self.assertEqual(self.widen({"DP-3": "/lib/Videos/clip.png"}, {"/lib/Videos/clip.png": VIDEO}), [])
+
+    def test_a_widened_picture_is_not_widened_again(self):
+        done = os.path.join(self.ws.WIDEN_CACHE, "tall-abc-2560x1440.png")
+        self.pics[done] = (2560, 1440)
+        self.assertEqual(self.widen({"DP-3": done}), [])
+
+    def test_unreadable_pictures_and_unknown_screens_stay(self):
+        self.assertEqual(self.widen({"DP-3": "/p/missing.png", "DP-9": "/p/tall.webp"}), [])
+
+    def test_rotated_screens_swap_their_sides(self):
+        mons = [{"name": "DP-1", "width": 2560, "height": 1440, "transform": 3},
+                {"name": "DP-3", "width": 2560, "height": 1440, "transform": 0}]
+        self.ws.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 0, json.dumps(mons), "")
+        try:
+            self.assertEqual(self.ws.screen_sizes(), {"DP-1": (1440, 2560), "DP-3": (2560, 1440)})
+        finally:
+            self.ws.subprocess.run = REAL_RUN
+
+    def test_the_setting_is_off_until_turned_on(self):
+        os.environ["YOAKE_WIDEN_STATE"] = os.path.join(self.tmp.name, "widen")
+        try:
+            ws = load(self.tmp.name)
+            self.assertFalse(ws.widen_enabled())
+            with open(ws.WIDEN_STATE, "w") as f:
+                f.write("on\n")
+            self.assertTrue(ws.widen_enabled())
+        finally:
+            del os.environ["YOAKE_WIDEN_STATE"]
+
+
+class WidenScript(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["YOAKE_WIDEN_CACHE"] = self.tmp.name
+        loader = importlib.machinery.SourceFileLoader("widen", os.path.join(os.path.dirname(WALLSYNC), "widen"))
+        spec = importlib.util.spec_from_loader("widen", loader)
+        self.w = importlib.util.module_from_spec(spec)
+        loader.exec_module(self.w)
+
+    def tearDown(self):
+        del os.environ["YOAKE_WIDEN_CACHE"]
+        self.tmp.cleanup()
+
+    def test_canvas_is_the_screen_or_scaled_to_4_megapixels(self):
+        self.assertEqual(self.w.canvas(2560, 1440), (2560, 1440))
+        w, h = self.w.canvas(3840, 2160)
+        self.assertLessEqual(w * h, self.w.MAX_PIXELS)
+        self.assertAlmostEqual(w / h, 16 / 9, places=2)
+
+    def test_the_cache_follows_content_size_and_mode(self):
+        a, b = os.path.join(self.tmp.name, "a.png"), os.path.join(self.tmp.name, "b.png")
+        for p, data in ((a, b"one"), (b, b"two")):
+            with open(p, "wb") as f:
+                f.write(data)
+        self.assertNotEqual(self.w.cache_path(a, 2560, 1440, "high"), self.w.cache_path(b, 2560, 1440, "high"))
+        self.assertNotEqual(self.w.cache_path(a, 2560, 1440, "high"), self.w.cache_path(a, 1920, 1080, "high"))
+        self.assertNotEqual(self.w.cache_path(a, 2560, 1440, "high"), self.w.cache_path(a, 2560, 1440, "fast"))
+
+    def test_a_cached_picture_never_calls_the_api(self):
+        img = os.path.join(self.tmp.name, "tall.png")
+        with open(img, "wb") as f:
+            f.write(b"tall")
+        out = self.w.cache_path(img, 2560, 1440, "high")
+        with open(out, "wb") as f:
+            f.write(b"done")
+        self.w.request = lambda *a, **k: self.fail("called the API")
+        self.assertEqual(self.w.widen(img, 2560, 1440, "high"), out)
+
+    def test_the_daily_limit_stops_new_widenings(self):
+        img = os.path.join(self.tmp.name, "tall.png")
+        with open(img, "wb") as f:
+            f.write(b"tall")
+        with open(self.w.LOG, "w") as f:
+            f.write(f"{time.strftime('%Y-%m-%d')}T10:00:00\t40\tx.png\n" * 2)
+        os.environ["YOAKE_WIDEN_DAILY_LIMIT"] = "2"
+        try:
+            self.w.request = lambda *a, **k: self.fail("called the API")
+            with self.assertRaises(self.w.Failed):
+                self.w.widen(img, 2560, 1440, "high")
+        finally:
+            del os.environ["YOAKE_WIDEN_DAILY_LIMIT"]
+        self.assertEqual(self.w.spent(time.strftime("%Y-%m")), (80.0, 2))
+
+
 if __name__ == "__main__":
     unittest.main()

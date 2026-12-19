@@ -43,6 +43,11 @@ desktop).
   wallsync outline IMAGE
                       the Outline transition's maps for IMAGE (yoake's Noctalia runs it for each change that plays
                       it): `FIELD<TAB>LINE<TAB>#rrggbb`, wallfx's subject maps and the line's colour
+  wallsync widen on|off|toggle|status
+                      widen portrait pictures picked for a landscape screen (the setting, kept in
+                      ~/.local/state/yoake/widen; off by default): that screen gets a copy whose sides FLUX Outpainting
+                      painted (scripts/widen: cached, so each picture is paid for once), portrait screens keep the
+                      original. Turning it on widens what shows now; off puts the originals back.
   wallsync favourite on|off ITEM...
                       add or remove a skwd wallpaper (its Workshop id, video file or picture path; the first one that
                       has a place in the library counts) in Noctalia's favourites.
@@ -80,6 +85,9 @@ INDEX = os.path.join(LIB, ".index.json")
 PLAYABLE = ("scene", "video")
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 VIDEO_EXTS = (".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v")
+WIDEN = os.path.join(os.path.dirname(os.path.realpath(__file__)), "widen")
+WIDEN_CACHE = os.environ.get("YOAKE_WIDEN_CACHE") or os.path.join(HOME, ".cache", "yoake", "widened")
+WIDEN_STATE = os.environ.get("YOAKE_WIDEN_STATE") or os.path.join(HOME, ".local", "state", "yoake", "widen")
 
 
 def log(*a):
@@ -600,6 +608,145 @@ def next_wait(todo, now, away=False):
     return max(0.0, t)
 
 
+# ───────────────────────────── widening ─────────────────────────────
+
+def widen_enabled():
+    try:
+        with open(WIDEN_STATE, encoding="utf-8") as f:
+            return f.read().strip() == "on"
+    except OSError:
+        return False
+
+
+def screen_sizes():
+    """{output: (width, height)} in pixels as each screen shows them (a rotated screen's sides swapped)."""
+    try:
+        r = subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True, text=True, timeout=5)
+        mons = json.loads(r.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {}
+    out = {}
+    for m in mons if isinstance(mons, list) else []:
+        w, h = int(m.get("width") or 0), int(m.get("height") or 0)
+        if int(m.get("transform") or 0) % 2:
+            w, h = h, w
+        if m.get("name") and w and h:
+            out[m["name"]] = (w, h)
+    return out
+
+
+def picture_size(path):
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            return im.size
+    except Exception:                                    # not a picture PIL reads: never widened
+        return None
+
+
+def to_widen(walls, index, sizes, size_of=picture_size):
+    """[(picture, (w, h), [outputs])]: plain pictures taller than wide on screens wider than tall. Video and Workshop
+    stills (something plays over them) and pictures that are widened already are left as they are."""
+    groups = {}
+    for out, pic in sorted(walls.items()):
+        size = sizes.get(out)
+        if not pic or not size or size[0] <= size[1]:
+            continue
+        if index.get(pic) or index.get(os.path.realpath(pic)) or pic.startswith(WIDEN_CACHE + os.sep):
+            continue
+        ps = size_of(pic)
+        if not ps or ps[0] >= ps[1]:
+            continue
+        groups.setdefault((pic, size), []).append(out)
+    return [(pic, size, outs) for (pic, size), outs in groups.items()]
+
+
+def widen_origins():
+    try:
+        with open(os.path.join(WIDEN_CACHE, "origins.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def notify(title, body):
+    try:
+        subprocess.run(["notify-send", "-a", "Wallpaper", "-i", "preferences-desktop-wallpaper", title, body],
+                       capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def widen_now(pic, size, outs):
+    """Widen PIC for OUTS (cached, or through the API) and show it there, on the screens still showing PIC.
+    Returns the widened path, or None (the reason is logged and notified)."""
+    try:
+        r = subprocess.run([WIDEN, pic, f"{size[0]}x{size[1]}"], capture_output=True, text=True, timeout=240)
+        path, why = r.stdout.strip(), r.stderr.strip()
+        ok = r.returncode == 0 and os.path.isfile(path)
+    except (OSError, subprocess.SubprocessError) as e:
+        ok, path, why = False, "", str(e)
+    if not ok:
+        log("couldn't widen", pic, ":", why)
+        notify("Couldn't widen the wallpaper", why or "widen failed")
+        return None
+    walls = noctalia_walls()
+    for out in outs:
+        if walls.get(out) == pic:                        # not if another wallpaper was picked meanwhile
+            log("widened", os.path.basename(pic), "on", out)
+            noctalia_msg("wallpaper-set", out, path)
+    return path
+
+
+class Widener:
+    """Widens in the background, one picture at a time, so the loop never waits on the API."""
+
+    def __init__(self):
+        self.busy = set()
+        self.lock = threading.Lock()
+
+    def start(self, jobs):
+        for pic, size, outs in jobs:
+            with self.lock:
+                if (pic, size) in self.busy:
+                    continue
+                self.busy.add((pic, size))
+            threading.Thread(target=self._run, args=(pic, size, outs), daemon=True).start()
+
+    def _run(self, pic, size, outs):
+        try:
+            widen_now(pic, size, outs)
+        finally:
+            with self.lock:
+                self.busy.discard((pic, size))
+
+
+def widen_command(arg):
+    """`wallsync widen on|off|toggle|status`. On widens what the screens show now; off puts the originals back."""
+    on = widen_enabled()
+    if arg == "status":
+        print("on" if on else "off")
+        return 0
+    if arg not in ("on", "off", "toggle"):
+        print("usage: wallsync widen on|off|toggle|status", file=sys.stderr)
+        return 2
+    on = (not on) if arg == "toggle" else arg == "on"
+    os.makedirs(os.path.dirname(WIDEN_STATE), exist_ok=True)
+    with open(WIDEN_STATE, "w", encoding="utf-8") as f:
+        f.write("on\n" if on else "off\n")
+    print("on" if on else "off")
+    walls = noctalia_walls()
+    if on:
+        for pic, size, outs in to_widen(walls, load_index(), screen_sizes()):
+            widen_now(pic, size, outs)
+    else:
+        origins = widen_origins()
+        for out, pic in sorted(walls.items()):
+            if pic in origins and os.path.isfile(origins[pic]):
+                noctalia_msg("wallpaper-set", out, origins[pic])
+    return 0
+
+
 # ───────────────────────────── main ─────────────────────────────
 
 def run(fx):
@@ -629,7 +776,7 @@ def run(fx):
     sock = listen()
     try:
         threading.Thread(target=daemon_events, args=(on_event, stop), daemon=True).start()
-        return loop(fx, todo, guard, sock)
+        return loop(fx, todo, guard, sock, Widener())
     finally:
         stop.set()
         sock.close()
@@ -639,7 +786,7 @@ def run(fx):
             pass
 
 
-def loop(fx, todo, guard, sock):
+def loop(fx, todo, guard, sock, widener=None):
     last = noctalia_walls()
     mtime, away = 0, 0
     while True:
@@ -689,6 +836,8 @@ def loop(fx, todo, guard, sock):
         for pic, outs, what in decide(changed, fx.noctalia_playing(), load_index(), walls):
             run_action(fx, pic, outs, what)
             last = noctalia_walls()
+        if widener and widen_enabled():                  # portrait pictures on landscape screens: widened copies
+            widener.start(to_widen(changed, load_index(), screen_sizes()))
 
 
 def main(argv):
@@ -721,6 +870,8 @@ def main(argv):
         ok, out = noctalia_msg("wallpaper-favorite", argv[1], path)
         print(out, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
+    if argv and argv[0] == "widen":
+        return widen_command(argv[1] if len(argv) == 2 else "")
     if argv and argv[0] == "nudge":
         nudge()                                          # nobody listening is fine: then there's nothing to wake
         return 0
