@@ -17,6 +17,10 @@ palette change; wallsync runs it again after each skwd-daemon apply.
   palette-sync          sync now (does nothing without tsukiyo's matugen config or Noctalia's palette)
   palette-sync --dry    print the matugen command instead of running it
   palette-sync --claude only install Noctalia's Claude theme (the yoake_claude template's post_hook)
+  palette-sync --tankobon only install Noctalia's Tankobon colours (the yoake_tankobon template's post_hook)
+
+Tankobon gets the same treatment as the Claude app: its Wallpaper theme reads ~/.config/tankobon/wallpaper.json,
+which matugen writes, and this puts the one Noctalia rendered ($XDG_STATE_HOME/yoake/tankobon-wallpaper.json) over it.
 """
 import json
 import os
@@ -30,6 +34,8 @@ PALETTE = os.path.join(STATE, "yoake", "skwd-colors.json")
 MATUGEN_CONFIG = os.path.join(HOME, ".config", "matugen", "config.toml")
 CLAUDE_THEME = os.path.join(STATE, "yoake", "claude-desktop-theme.json")
 CLAUDE_THEMES_DIR = os.path.join(HOME, ".config", "Claude", "themes.d")
+TANKOBON_COLOURS = os.path.join(STATE, "yoake", "tankobon-wallpaper.json")
+TANKOBON_DST = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "tankobon", "wallpaper.json")
 
 
 def luminance(hx):
@@ -74,6 +80,33 @@ def install_claude_theme(src=CLAUDE_THEME, themes_dir=CLAUDE_THEMES_DIR):
     return True
 
 
+def install_tankobon_colours(src=TANKOBON_COLOURS, dst=TANKOBON_DST):
+    """Put Noctalia's Tankobon colours in place of matugen's -> True if it changed the file.
+
+    Does nothing without Tankobon's folder, or when Noctalia's file is missing, isn't whole JSON or isn't version 1
+    with both slots (a render in progress): the colours the app has stay. Tankobon watches the folder and retints, so
+    it writes only on a change, and atomically."""
+    if not os.path.isdir(os.path.dirname(dst)):
+        return False
+    try:
+        text = open(src).read()
+        d = json.loads(text)
+        if d.get("version") != 1 or not all(isinstance(d.get(k), dict) for k in ("dark", "light")):
+            return False
+    except (OSError, ValueError, AttributeError):
+        return False
+    try:
+        if open(dst).read() == text:
+            return False
+    except OSError:
+        pass
+    tmp = dst + ".palette-sync"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, dst)
+    return True
+
+
 def main(argv):
     if argv and argv[0] in ("-h", "--help"):
         print(__doc__)
@@ -81,8 +114,12 @@ def main(argv):
     if argv and argv[0] == "--claude":
         install_claude_theme()
         return 0
+    if argv and argv[0] == "--tankobon":
+        install_tankobon_colours()
+        return 0
     if not os.path.exists(MATUGEN_CONFIG) or not shutil.which("matugen"):
         install_claude_theme()
+        install_tankobon_colours()
         return 0
     try:
         palette = json.load(open(PALETTE))
@@ -98,8 +135,9 @@ def main(argv):
     r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=60)
     if r.returncode:
         print(f"palette-sync: matugen failed: {r.stderr.strip()}", file=sys.stderr)
-    # after matugen, which has just written its own Claude theme
+    # after matugen, which has just written its own Claude theme and Tankobon colours
     install_claude_theme()
+    install_tankobon_colours()
     return r.returncode
 
 

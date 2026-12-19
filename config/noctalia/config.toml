@@ -153,6 +153,16 @@ input_path = "templates/claude-desktop.json"
 output_path = "$XDG_STATE_HOME/yoake/claude-desktop-theme.json"
 post_hook = "$HOME/.config/hypr/scripts/palette-sync --claude || true"
 
+# Tankobon's Wallpaper theme (M204) in Noctalia's palette, the one kitty shows: the app reads
+# ~/.config/tankobon/wallpaper.json, which tsukiyo's matugen writes from the primary alone (Dysfunctional's red came
+# out pastel). This renders Noctalia's own colours (the current mode's, in both slots: the app then paints by them)
+# into a file only this profile owns; palette-sync installs it over matugen's after every matugen run. One-way: it
+# only reads Noctalia's palette, nothing here changes what Noctalia draws.
+[theme.templates.user.yoake_tankobon]
+input_path = "templates/tankobon.json"
+output_path = "$XDG_STATE_HOME/yoake/tankobon-wallpaper.json"
+post_hook = "$HOME/.config/hypr/scripts/palette-sync --tankobon || true"
+
 # Lock screen: the wallpaper sharp and a little darker, a bold monospace clock (HH:MM) in the upper third of the main
 # screen (DP-3) with the date small and dim under it, and a slim password field low in the middle that only warns
 # about Caps Lock. The vertical screen (DP-1) shows just the wallpaper: its login box is turned off (enabled = false;
