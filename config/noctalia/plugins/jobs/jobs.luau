@@ -20,6 +20,7 @@ function M.job(v)
     started = tonumber(v.started) or 0,
     progress = tonumber(v.progress),
     expected = tonumber(v.expected),
+    pid = tonumber(v.pid),
   }
 end
 
@@ -42,12 +43,19 @@ function M.percent(p)
   return tostring(math.floor(p * 100 + 0.5)) .. "%"
 end
 
--- The running jobs, newest first. FILES: { { data (decoded JSON or nil), mtime } }.
-function M.list(files, now)
+-- Is process PID still there? (A job killed along with skwd-daemon, which started it, leaves its file behind.)
+function M.alive(pid)
+  return noctalia.fileInfo("/proc/" .. tostring(math.floor(pid))) ~= nil
+end
+
+-- The running jobs, newest first. FILES: { { data (decoded JSON or nil), mtime } }. ALIVE(pid): is it running.
+function M.list(files, now, alive)
   local out = {}
   for _, f in files do
     local job = M.job(f.data)
-    if job and now - (f.mtime or now) < M.STALE then table.insert(out, job) end
+    if job and now - (f.mtime or now) < M.STALE and not (job.pid and alive and not alive(job.pid)) then
+      table.insert(out, job)
+    end
   end
   table.sort(out, function(a, b) return a.started > b.started end)
   return out
@@ -67,7 +75,7 @@ function M.read(now)
       end
     end
   end
-  return M.list(files, now)
+  return M.list(files, now, M.alive)
 end
 
 return M

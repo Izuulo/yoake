@@ -903,6 +903,29 @@ def unwiden(pic):
     return 0
 
 
+def in_service_of_its_own(cgroup_file="/proc/self/cgroup"):
+    """Started by a service (skwd's picker runs inside skwd-daemon.service)? Then restarting that service, which
+    Steam quitting does, would kill a long job with it."""
+    try:
+        with open(cgroup_file) as f:
+            return any(line.rstrip().endswith(".service") and "/app.slice/" in line for line in f)
+    except OSError:
+        return False
+
+
+def detached(argv):
+    """ARGV run again in a systemd scope of its own, so it outlives the service that started it; None when it can't
+    be (no systemd-run), and the caller just goes on."""
+    if os.environ.get("YOAKE_SCOPED") or not in_service_of_its_own() or not shutil.which("systemd-run"):
+        return None
+    env = dict(os.environ, YOAKE_SCOPED="1")
+    try:
+        return subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--",
+                               sys.executable, os.path.realpath(__file__), *argv], env=env).returncode
+    except OSError:
+        return None
+
+
 def widen_command(args):
     """`wallsync widen [--check] PICTURE` (skwd's picker: the card's Widen button)."""
     if len(args) == 2 and args[0] == "--check":
@@ -914,7 +937,8 @@ def widen_command(args):
         print(text, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
     if len(args) == 1:
-        return widen_apply(args[0])
+        rc = detached(["widen", args[0]])
+        return widen_apply(args[0]) if rc is None else rc
     print("usage: wallsync widen [--check] PICTURE", file=sys.stderr)
     return 2
 
