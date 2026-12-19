@@ -1,0 +1,6 @@
+#!/bin/sh
+# yoake's cava: hypr/desk/env.lua puts this folder first on PATH for this Hyprland only, so plain `cava` (Super+A, a
+# terminal) gets yoake's config in Noctalia's colours (templates/cava.conf). tsukiyo's ~/.config/cava is untouched.
+conf="${XDG_STATE_HOME:-$HOME/.local/state}/yoake/cava.conf"
+[ -f "$conf" ] || exec /usr/bin/cava "$@"
+exec /usr/bin/cava -p "$conf" "$@"

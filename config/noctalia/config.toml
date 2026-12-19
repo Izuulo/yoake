@@ -134,6 +134,15 @@ input_path = "templates/btop.theme"
 output_path = "$XDG_STATE_HOME/yoake/btop/noctalia.theme"
 post_hook = "pkill -USR2 -x btop || true"
 
+# cava (Super+A) in Noctalia's colours: Noctalia's own cava template would rewrite the shared ~/.config/cava/config,
+# so this renders a whole cava config only this profile owns, and noctalia/bin/cava runs cava with it. It uses the
+# noncurses output: ncurses colours live in kitty's palette, which every kitty reload on a wallpaper change resets.
+# USR2 makes a running cava reload its colours.
+[theme.templates.user.yoake_cava]
+input_path = "templates/cava.conf"
+output_path = "$XDG_STATE_HOME/yoake/cava.conf"
+post_hook = "pkill -USR2 -x cava || true"
+
 # Lock screen: the wallpaper sharp and a little darker, a bold monospace clock (HH:MM) in the upper third of the main
 # screen (DP-3) with the date small and dim under it, and a slim password field low in the middle that only warns
 # about Caps Lock. The vertical screen (DP-1) shows just the wallpaper: its login box is turned off (enabled = false;
