@@ -51,8 +51,9 @@ hl.window_rule({ match = { class = "kitty" }, opacity = "1.0 override" })
 hl.window_rule({ match = { class = "^tankobon$" }, opacity = "1.0 override" })
 -- Sober (Roblox): the launcher and the games it runs are all its own window
 hl.window_rule({ match = { class = "^org\\.vinegarhq\\.Sober$" }, opacity = "1.0 override" })
--- Minecraft (Prism Launcher's instances): com.mojang.minecraft on new versions, Minecraft* on old ones
-hl.window_rule({ match = { class = "^(com\\.mojang\\.minecraft|[Mm]inecraft.*)$" }, opacity = "1.0 override" })
+-- Minecraft (Prism Launcher's instances): com.mojang.minecraft on new versions, Minecraft* on old ones. It leaves alpha
+-- below 1 in its own frame (glass, water, sky), so opacity alone still shows the wallpaper: ignore its alpha too
+hl.window_rule({ match = { class = "^(com\\.mojang\\.minecraft|[Mm]inecraft.*)$" }, opacity = "1.0 override", force_rgbx = true })
 hl.window_rule({ match = { title = "Picture(-| )in(-| )[Pp]icture" }, opacity = "1.0 override" })
 local brave_media_sites = { "YouTube", "Twitch", "Netflix", "Crunchyroll", "Disney\\+", "Prime Video", "MyAnimeList(\\.net)?",
                             "AniList", "pixiv", "Pinterest", "Reddit", "Imgur[^-]*" }
