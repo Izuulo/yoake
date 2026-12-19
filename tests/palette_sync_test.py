@@ -11,6 +11,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "..", "config", "hypr", "scripts", "palette-sync")
 TEMPLATE = os.path.join(HERE, "..", "config", "noctalia", "templates", "claude-desktop.json")
+TANKOBON_TEMPLATE = os.path.join(HERE, "..", "config", "noctalia", "templates", "tankobon.json")
+TANKOBON_ROLES = {"surface", "surface_container", "surface_container_high", "on_surface", "on_surface_variant",
+                  "outline", "primary", "error"}
 
 
 def load():
@@ -82,6 +85,66 @@ class Template(unittest.TestCase):
         self.assertEqual(set(themes), {"kitty", "kitty-mono"})
         for theme in themes.values():
             self.assertEqual(set(theme["light"]), set(theme["dark"]))
+
+
+COLOURS = json.dumps({"version": 1, "dark": {"primary": "#e4677f"}, "light": {"primary": "#e4677f"}})
+
+
+class InstallTankobonColours(unittest.TestCase):
+    def setUp(self):
+        self.ps = load()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.src = os.path.join(self.tmp.name, "tankobon-wallpaper.json")
+        self.dir = os.path.join(self.tmp.name, "tankobon")
+        self.dst = os.path.join(self.dir, "wallpaper.json")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, path, text):
+        with open(path, "w") as f:
+            f.write(text)
+
+    def test_replaces_matugens_colours(self):
+        os.mkdir(self.dir)
+        self.write(self.dst, "matugen's")
+        self.write(self.src, COLOURS)
+        self.assertTrue(self.ps.install_tankobon_colours(self.src, self.dst))
+        self.assertEqual(open(self.dst).read(), COLOURS)
+        self.assertEqual(os.listdir(self.dir), ["wallpaper.json"])  # no temp file left
+
+    def test_unchanged_colours_are_not_rewritten(self):
+        os.mkdir(self.dir)
+        self.write(self.dst, COLOURS)
+        self.write(self.src, COLOURS)
+        self.assertFalse(self.ps.install_tankobon_colours(self.src, self.dst))
+
+    def test_no_tankobon_does_nothing(self):
+        self.write(self.src, COLOURS)
+        self.assertFalse(self.ps.install_tankobon_colours(self.src, self.dst))
+        self.assertFalse(os.path.exists(self.dir))
+
+    def test_missing_half_written_or_wrong_palette_keeps_the_app_colours(self):
+        os.mkdir(self.dir)
+        self.write(self.dst, "matugen's")
+        self.assertFalse(self.ps.install_tankobon_colours(self.src, self.dst))
+        for bad in (COLOURS[:20], "[]", json.dumps({"version": 2, "dark": {}, "light": {}}),
+                    json.dumps({"version": 1, "dark": {}})):
+            self.write(self.src, bad)
+            self.assertFalse(self.ps.install_tankobon_colours(self.src, self.dst))
+        self.assertEqual(open(self.dst).read(), "matugen's")
+
+
+class TankobonTemplate(unittest.TestCase):
+    def test_renders_the_roles_tankobon_reads_in_noctalias_mode(self):
+        text = open(TANKOBON_TEMPLATE).read()
+        self.assertNotRegex(text, r"\.(dark|light)\.")  # Noctalia's current mode in both slots
+        rendered = re.sub(r"\{\{\s*colors\.\w+\.default\.hex\s*\}\}", "#123456", text)
+        self.assertNotIn("{{", rendered)
+        d = json.loads(rendered)
+        self.assertEqual(d["version"], 1)
+        self.assertEqual(set(d["dark"]), TANKOBON_ROLES)
+        self.assertEqual(set(d["light"]), TANKOBON_ROLES)
 
 
 if __name__ == "__main__":
