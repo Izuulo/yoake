@@ -44,9 +44,18 @@ desktop).
                       the Outline transition's maps for IMAGE (yoake's Noctalia runs it for each change that plays
                       it): `FIELD<TAB>LINE<TAB>#rrggbb`, wallfx's subject maps and the line's colour
   wallsync widen [--check] PICTURE
-                      show a portrait PICTURE as it is on portrait screens and widened to each landscape screen's
-                      shape (FLUX Outpainting, scripts/widen: cached, so each picture is paid for once). --check
-                      prints what it would do and cost, or why not (exit 1): skwd's picker card asks it first.
+                      widen a portrait library PICTURE for the landscape screens (FLUX Outpainting, scripts/widen,
+                      about 30 s and $0.40): the widened picture replaces the file (same name and date) and the
+                      original is kept as its pair in ~/.local/share/yoake/wallpaper-pairs. Then both show at once:
+                      the original on portrait screens, the widened picture on landscape ones. Whenever a widened
+                      picture is applied later, portrait screens get its original. --check prints what it would do
+                      and cost, or why not (exit 1): skwd's picker card asks it first.
+  wallsync pair PICTURE
+                      the original of a widened PICTURE (exit 1 if it isn't one): the card's Expanded tag
+  wallsync original PICTURE
+                      show a widened PICTURE's original on every screen (the card's Show original)
+  wallsync unwiden PICTURE
+                      put the original back in the widened picture's place and forget the pair
   wallsync favourite on|off ITEM...
                       add or remove a skwd wallpaper (its Workshop id, video file or picture path; the first one that
                       has a place in the library counts) in Noctalia's favourites.
@@ -85,6 +94,10 @@ PLAYABLE = ("scene", "video")
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 VIDEO_EXTS = (".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v")
 WIDEN = os.path.join(os.path.dirname(os.path.realpath(__file__)), "widen")
+# widened pictures' portrait originals (wallsync widen): pairs.json and the originals beside it
+PAIR_DIR = os.environ.get("YOAKE_WALL_PAIRS") or os.path.join(HOME, ".local", "share", "yoake", "wallpaper-pairs")
+PAIRS = os.path.join(PAIR_DIR, "pairs.json")
+ORIGINALS = os.path.join(PAIR_DIR, "originals")
 
 
 def log(*a):
@@ -367,6 +380,12 @@ def trash(fx, path):
             print((r.stderr or r.stdout).strip() or f"gio trash failed on {target}", file=sys.stderr)
             return 1
     log("trashed", target)
+    pairs = load_pairs()
+    orig = pair_of(target, pairs) if not we else None
+    if orig:                                             # a widened picture's original goes with it
+        subprocess.run(["gio", "trash", "--", orig], capture_output=True)
+        pairs.pop(os.path.realpath(target), None)
+        save_pairs(pairs)
     if we:
         # skwd-daemon's picker (Super+Alt+X) forgets it too; best effort, the daemon may be down
         try:
@@ -650,54 +669,225 @@ def widen_plan(pic, sizes, size_of=None):
     return tall, wide, None
 
 
+def load_pairs():
+    """{library picture's real path: {"original": the portrait original, "size": [w, h]}}."""
+    try:
+        with open(PAIRS, encoding="utf-8") as f:
+            pairs = json.load(f)
+        return pairs if isinstance(pairs, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_pairs(pairs):
+    os.makedirs(os.path.dirname(PAIRS), exist_ok=True)
+    with open(PAIRS + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(pairs, f, indent=1)
+    os.replace(PAIRS + ".tmp", PAIRS)
+
+
+def pair_of(pic, pairs=None):
+    """The portrait original of a widened PIC (any spelling of it), or None."""
+    e = (load_pairs() if pairs is None else pairs).get(os.path.realpath(pic))
+    if e and os.path.isfile(e.get("original") or ""):
+        return e["original"]
+    return None
+
+
 def widen_check(pic, sizes, cached):
     """The picker's confirm line for widening PIC: (True, what it would do) or (False, why not). CACHED(size) says
-    whether that screen size's copy is made already (free)."""
+    whether the copy is made already (free)."""
+    if pair_of(pic):
+        return False, "Already widened"
     tall, wide, why = widen_plan(pic, sizes)
     if why:
         return False, why
-    parts = []
-    for (w, h), outs in wide.items():
-        parts.append(f"{w}×{h} for {', '.join(outs)}" + ("  (ready, free)" if cached((w, h)) else ""))
-    new = sum(1 for size in wide if not cached(size))
-    cost = f"  ·  about ${0.40 * new:.2f}" if new else ""
-    return True, "; ".join(parts) + cost
+    size = widen_size(wide)
+    outs = [o for os_ in wide.values() for o in os_]
+    text = f"{size[0]}×{size[1]} for {', '.join(sorted(outs))}"
+    if tall:
+        text += f", the original stays on {', '.join(tall)}"
+    return True, text + ("  (ready, free)" if cached(size) else "  ·  about $0.40")
 
 
-def notify(title, body):
+def widen_size(wide):
+    """The one size the widened picture is made at: the largest landscape screen's."""
+    return max(wide, key=lambda s: s[0] * s[1])
+
+
+def notify(title, body, icon="preferences-desktop-wallpaper"):
     try:
-        subprocess.run(["notify-send", "-a", "Wallpaper", "-i", "preferences-desktop-wallpaper", title, body],
-                       capture_output=True, timeout=5)
+        subprocess.run(["notify-send", "-a", "Wallpaper", "-i", icon, title, body], capture_output=True, timeout=5)
     except (OSError, subprocess.SubprocessError):
         pass
 
 
+def spellings(real):
+    """Paths that name the library picture REAL: Noctalia's (through LIB/Pictures) first, then the file itself."""
+    out = []
+    pics = os.path.realpath(_skwd_paths()[0])
+    if real.startswith(pics + os.sep):
+        out.append(os.path.join(LIB, "Pictures", os.path.relpath(real, pics)))
+    out.append(real)
+    return out
+
+
+def pair_targets(real, original, sizes, walls, fresh=False):
+    """{output: path} showing a pair: the original on portrait screens, the widened picture on the rest. FRESH: its
+    pixels just changed, so a spelling no screen shows now is used (Noctalia caches pictures by path)."""
+    names = spellings(real)
+    shown = set(walls.values())
+    wide_path = next((p for p in names if p not in shown), names[-1]) if fresh else names[0]
+    return {o: (original if w <= h else wide_path) for o, (w, h) in sorted(sizes.items())}
+
+
+def pair_fixes(changed, pairs, sizes):
+    """[(output, original)]: portrait screens that were just given a widened picture get its original."""
+    out = []
+    for o, pic in sorted(changed.items()):
+        size = sizes.get(o)
+        if pic and size and size[0] <= size[1]:
+            orig = pair_of(pic, pairs)
+            if orig:
+                out.append((o, orig))
+    return out
+
+
+def save_like(src, dest, fmt_from):
+    """SRC's pixels written to DEST in FMT_FROM's format (its extension), webp/jpg at quality 95."""
+    from PIL import Image
+    ext = os.path.splitext(fmt_from)[1].lower()
+    fmt = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}.get(ext)
+    if not fmt:
+        raise OSError(f"can't write {ext} pictures")
+    with Image.open(src) as im:
+        im = im.convert("RGB")
+        im.save(dest, fmt, **({"quality": 95} if fmt in ("JPEG", "WEBP") else {}))
+
+
+def replace_keeping_date(real, src):
+    """REAL gets SRC's pixels in its own format; its modification time stays (skwd's date sort, its history)."""
+    st = os.stat(real)
+    tmp = os.path.join(os.path.dirname(real), "." + os.path.basename(real) + ".widen" + os.path.splitext(real)[1])
+    try:
+        save_like(src, tmp, real)
+        os.utime(tmp, ns=(st.st_atime_ns, st.st_mtime_ns))
+        os.replace(tmp, real)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def skwd_refresh(real):
+    """skwd's picker: its stored size and file size for REAL, and its thumbnails made again from the new pixels
+    (they are 16:9 crops, so a widened picture shows whole). Best effort: the daemon may be down."""
+    try:
+        r = subprocess.run(["skwd", "wall", "list"], capture_output=True, text=True, timeout=15)
+        walls = json.loads(r.stdout).get("wallpapers") or []
+    except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
+        return
+    name = os.path.basename(real)
+    rec = next((w for w in walls if w.get("type") == "static" and w.get("name") == name), None)
+    if not rec:
+        return
+    try:
+        from PIL import Image, ImageOps
+        with Image.open(real) as im:
+            im = im.convert("RGB")
+            size = im.size
+            for key in ("thumb", "thumb_sm"):
+                t = rec.get(key) or ""
+                if not t or not os.path.isfile(t):
+                    continue
+                with Image.open(t) as old:
+                    tsize, tfmt = old.size, old.format or "WEBP"
+                ImageOps.fit(im, tsize, Image.LANCZOS).save(t + ".tmp", tfmt, quality=90)
+                os.replace(t + ".tmp", t)
+    except Exception as e:                               # a thumbnail we can't redo stays as it was
+        log("thumbnails:", e)
+        return
+    params = {"key": rec.get("key") or name, "filesize": os.path.getsize(real), "width": size[0], "height": size[1]}
+    try:
+        subprocess.run(["skwd", "wall", "update_metadata", json.dumps(params)], capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def show(targets):
+    """Set every screen in TARGETS {output: path} at once (one burst of IPC calls, no waiting between)."""
+    for o, p in targets.items():
+        noctalia_msg("wallpaper-set", o, p)
+
+
 def widen_apply(pic):
-    """Show PIC: as it is on portrait screens, and widened (scripts/widen: cached, or made now, about 30 s) on
-    landscape ones. Failures are notified; the landscape screens then keep what they showed."""
-    tall, wide, why = widen_plan(pic, screen_sizes())
+    """Widen the library picture PIC in place, keep its original as its portrait pair, and show both: the original
+    on portrait screens and the widened picture on landscape ones, at the same moment, when it is ready (about
+    30 s; the bar's jobs widget shows it). A widened picture is just shown as its pair."""
+    real = os.path.realpath(pic)
+    sizes = screen_sizes()
+    orig = pair_of(real)
+    if orig:
+        show(pair_targets(real, orig, sizes, noctalia_walls()))
+        return 0
+    tall, wide, why = widen_plan(real, sizes)
     if why:
         print(why, file=sys.stderr)
         return 1
-    for out in tall:
-        noctalia_msg("wallpaper-set", out, pic)
-    status = 0
-    for (w, h), outs in wide.items():
-        try:
-            r = subprocess.run([WIDEN, pic, f"{w}x{h}"], capture_output=True, text=True, timeout=240)
-            path, why = r.stdout.strip(), r.stderr.strip()
-            ok = r.returncode == 0 and os.path.isfile(path)
-        except (OSError, subprocess.SubprocessError) as e:
-            ok, path, why = False, "", str(e)
-        if not ok:
-            log("couldn't widen", pic, ":", why)
-            notify("Couldn't widen the wallpaper", why or "widen failed")
-            status = 1
-            continue
-        for out in outs:
-            log("widened", os.path.basename(pic), "on", out)
-            noctalia_msg("wallpaper-set", out, path)
-    return status
+    w, h = widen_size(wide)
+    name = os.path.basename(real)
+    try:
+        r = subprocess.run([WIDEN, real, f"{w}x{h}"], capture_output=True, text=True, timeout=300)
+        made, why = r.stdout.strip(), r.stderr.strip()
+        ok = r.returncode == 0 and os.path.isfile(made)
+    except (OSError, subprocess.SubprocessError) as e:
+        ok, made, why = False, "", str(e)
+    if not ok:
+        log("couldn't widen", real, ":", why)
+        notify("Couldn't widen " + name, why or "widen failed")
+        print(why or "widen failed", file=sys.stderr)
+        return 1
+    try:
+        os.makedirs(ORIGINALS, exist_ok=True)
+        keep = os.path.join(ORIGINALS, name)
+        if os.path.exists(keep):
+            stem, ext = os.path.splitext(name)
+            keep = os.path.join(ORIGINALS, f"{stem}-{int(time.time())}{ext}")
+        shutil.copy2(real, keep)
+        replace_keeping_date(real, made)
+        pairs = load_pairs()
+        pairs[real] = {"original": keep, "size": [w, h]}
+        save_pairs(pairs)
+    except OSError as e:
+        log("couldn't keep the pair for", real, ":", e)
+        notify("Couldn't widen " + name, str(e))
+        return 1
+    skwd_refresh(real)
+    show(pair_targets(real, keep, sizes, noctalia_walls(), fresh=True))
+    log("widened", name, "; original kept as", keep)
+    notify("Widened " + os.path.splitext(name)[0], "Landscape screens show the widened picture, portrait ones the "
+           "original. Show original (on the picker's card) puts the original back everywhere.", real)
+    return 0
+
+
+def unwiden(pic):
+    """Put a widened picture's original back in its place and forget the pair."""
+    real = os.path.realpath(pic)
+    pairs = load_pairs()
+    orig = pair_of(real, pairs)
+    if not orig:
+        print("Not a widened picture", file=sys.stderr)
+        return 1
+    replace_keeping_date(real, orig)
+    os.unlink(orig)
+    pairs.pop(real, None)
+    save_pairs(pairs)
+    skwd_refresh(real)
+    walls = noctalia_walls()
+    for o, p in walls.items():
+        if p == orig or os.path.realpath(p) == real:
+            names = spellings(real)
+            noctalia_msg("wallpaper-set", o, next((n for n in names if n not in walls.values()), names[-1]))
+    return 0
 
 
 def widen_command(args):
@@ -805,6 +995,13 @@ def loop(fx, todo, guard, sock):
         for pic, outs, what in decide(changed, fx.noctalia_playing(), load_index(), walls):
             run_action(fx, pic, outs, what)
             last = noctalia_walls()
+        pairs = load_pairs()
+        if pairs:                                        # a widened picture: its original on portrait screens
+            fixes = pair_fixes(changed, pairs, screen_sizes())
+            for out, orig in fixes:
+                noctalia_msg("wallpaper-set", out, orig)
+            if fixes:
+                last = noctalia_walls()
 
 
 def main(argv):
@@ -837,6 +1034,23 @@ def main(argv):
         ok, out = noctalia_msg("wallpaper-favorite", argv[1], path)
         print(out, file=sys.stdout if ok else sys.stderr)
         return 0 if ok else 1
+    if argv and argv[0] == "pair":
+        orig = pair_of(argv[1]) if len(argv) == 2 else None
+        if not orig:
+            return 1
+        print(orig)
+        return 0
+    if argv and argv[0] == "original":
+        orig = pair_of(argv[1]) if len(argv) == 2 else None
+        if not orig:
+            print("Not a widened picture", file=sys.stderr)
+            return 1
+        ok, out = noctalia_msg("wallpaper-set", orig)
+        if not ok:
+            print(out, file=sys.stderr)
+        return 0 if ok else 1
+    if argv and argv[0] == "unwiden":
+        return unwiden(argv[1]) if len(argv) == 2 else 2
     if argv and argv[0] == "widen":
         return widen_command(argv[1:])
     if argv and argv[0] == "nudge":

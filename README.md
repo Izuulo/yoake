@@ -146,12 +146,21 @@ trashes the video itself; Workshop items are left to Steam.
 
 **Phone wallpapers on a landscape screen:** in skwd's picker (<kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>X</kbd>), a portrait
 picture's turned-over card has **Widen for landscape screens (FLUX)**. The first click shows what it would do and cost,
-the second shows the picture as it is on portrait screens and, about 30 s later, widened to each landscape screen's
-shape by Black Forest Labs' [FLUX Outpainting](https://docs.bfl.ai/flux_tools/flux_outpainting), which paints the
-sides (about $0.40 a picture in `high` mode). Copies are cached in `~/.cache/yoake/widened`, so each picture is paid
-for once. From a terminal: `wallsync widen [--check] PICTURE`. The API key goes in `~/.config/yoake/bfl-key`;
+the second closes the card and widens it in the background (about 30 s, about $0.40 in `high` mode) with Black Forest
+Labs' [FLUX Outpainting](https://docs.bfl.ai/flux_tools/flux_outpainting), which paints the sides. The widened picture
+replaces the file (same name and date, so favourites and tags stay, and the picker's thumbnails show it whole) and the
+original is kept as its pair in `~/.local/share/yoake/wallpaper-pairs`. When it's done both screens switch at once
+(the original on the portrait screen, the widened picture on the landscape one) and a notification says so; from then
+on, applying it from either picker puts its original on portrait screens. Its card has an **Expanded** tag and
+**Show original**, which puts the original on every screen. From a terminal: `wallsync widen [--check] PICTURE`,
+`wallsync original PICTURE`, `wallsync unwiden PICTURE` (undo). The API key goes in `~/.config/yoake/bfl-key`;
 [`config/hypr/scripts/widen`](config/hypr/scripts/widen) has the other settings (`fast` mode, a daily limit) and
 `widen --spent` shows what this month cost.
+
+**Progress in the bar:** while a picture is being widened or upscaled (the card's Upscale, tsukiyo's
+`scripts/upscale`), the bar shows it next to the workspaces: a ring and "Widening 40%" ([`plugins/jobs`](config/noctalia/plugins/jobs),
+reading `$XDG_RUNTIME_DIR/wallpaper-jobs/`). Upscaling shows Upscayl's own percentage, widening an estimate. Both
+notify when they finish.
 
 ### tsukiyo's keys and look
 The same keys as tsukiyo (Caelestia's actions mapped to `noctalia msg …`), the same monitors and linked workspaces,

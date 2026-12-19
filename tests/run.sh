@@ -49,6 +49,8 @@ if command -v luau >/dev/null; then
     out=$("$R/tests/luau-run.sh" "$R/tests/claude_test.luau" 2>&1) || bad "tests/claude_test.luau: $out"
     # timers: Spotlight's "timer 10m tea" parser and yoake/timers' list
     out=$("$R/tests/luau-run.sh" "$R/tests/timers_test.luau" 2>&1) || bad "tests/timers_test.luau: $out"
+    # yoake/jobs' reading of the wallpaper job files (plugins/jobs/jobs.luau)
+    out=$("$R/tests/luau-run.sh" "$R/tests/jobs_test.luau" 2>&1) || bad "tests/jobs_test.luau: $out"
 else
     echo "skip: luau not installed"
 fi
