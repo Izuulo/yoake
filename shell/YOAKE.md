@@ -181,3 +181,12 @@ end of the class. New source files go in `meson.build` next to the file they ext
   lines out of view. The reconciler now resizes a multiline input when its `height` prop is set.
 - Files: `src/scripting/ui/ui_tree_reconciler.cpp` (one line after the input's `setControlHeight`).
 - Check: Spotlight, `?` and a question long enough to wrap onto three lines: every line stays in the bar as it grows.
+
+### Media tab: album art centred beside the visualizer (2026-12-19)
+
+- With the visualizer on, upstream capped the Now Playing column (art, titles, progress, buttons) at 11 layout units
+  and left it against the card's left edge, so on a wider card the art and the buttons sat left of centre. The column
+  now takes the card's full width, as it already did with the visualizer off.
+- Files: `src/shell/control_center/tabs/media_tab.cpp` (the `mediaWidth` line in `doLayout`).
+- Check: Control center → Media with something playing and the visualizer on: the art, play button and progress bar
+  are centred in the Now Playing card.
