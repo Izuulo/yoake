@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hyprland (kigae)
+Comment=yoake or tsukiyo, whichever kigae has on: Hyprland in kigae's session loop
+Exec=/etc/greetd/yoake-session
+Type=Application
+DesktopNames=Hyprland

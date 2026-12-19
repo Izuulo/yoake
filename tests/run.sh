@@ -61,6 +61,9 @@ out=$(bash "$R/tests/spotlight_awk_test.sh" 2>&1) || bad "tests/spotlight_awk_te
 # Mission Control (config/mission-control): its launcher, keys and rules, and workspaces.lua's reorder functions
 out=$(bash "$R/tests/mission_control_test.sh" 2>&1) || bad "tests/mission_control_test.sh: $out"
 
+# The login screen that follows the desktop (config/greeter): greeter-select, desktop-marker and the session
+out=$(bash "$R/tests/greeter_test.sh" 2>&1) || bad "tests/greeter_test.sh: $out"
+
 # Plugins (Luau, config/noctalia/plugins), when there are any: no lint errors or warnings
 P="$R/config/noctalia/plugins"
 if [ -d "$P" ] && command -v noctalia >/dev/null; then

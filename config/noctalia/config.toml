@@ -51,6 +51,11 @@ avatar_path = "~/.face"
 # Noctalia's own launcher only opens for its emoji (/emo, Super+.) and yoake's keys list (/keys, Super+/).
 
 # Noctalia's own glass mode for panels (launcher, control center, wallpaper picker, ...)
+# The login screen after yoake (noctalia-greeter, once tools/greeter-setup set it up) gets the wallpaper, colours and
+# font whenever they change; without noctalia-greeter installed this does nothing
+[shell.greeter_sync]
+auto_sync = true
+
 [shell.panel]
 transparency_mode = "glass"
 

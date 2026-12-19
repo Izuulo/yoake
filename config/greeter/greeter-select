@@ -1,0 +1,16 @@
+#!/bin/sh
+# greetd's greeter command (tools/greeter-setup installs it as /etc/greetd/yoake-greeter-select; runs as `greeter`).
+# The login screen follows the desktop you last used: Noctalia's greeter (noctalia-greeter) after yoake, the
+# Caelestia one (tsukiyo's Quickshell greeter) after anything else. The desktop's yoake-greeter-desktop service
+# writes which one into DESKTOP at every start. Whatever goes wrong ends at the Caelestia greeter, whose own
+# fallback is a text login, so you can always get in.
+DESKTOP=${YOAKE_GREETER_DESKTOP:-/var/lib/yoake-greeter/desktop}
+NOCTALIA=${YOAKE_GREETER_NOCTALIA:-/usr/bin/noctalia-greeter-session}
+CAELESTIA=${YOAKE_GREETER_CAELESTIA:-/etc/greetd/qs-greeter/session.sh}
+{ read -r last < "$DESKTOP"; } 2>/dev/null || last=""
+if [ "$last" = yoake ] && [ -x "$NOCTALIA" ]; then
+    "$NOCTALIA" && exit 0
+    echo "yoake-greeter-select: noctalia-greeter exited $?, starting the Caelestia greeter" >&2
+fi
+[ -x "$CAELESTIA" ] && exec "$CAELESTIA"
+exec agreety --cmd start-hyprland
