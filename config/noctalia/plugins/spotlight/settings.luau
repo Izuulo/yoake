@@ -3,7 +3,8 @@
 -- Settings`, or `noctalia msg panel-toggle yoake/spotlight:settings`. Tabs along the top:
 --   General     where Spotlight opens (attached to the bar, floating, or Auto: floating over a fullscreen window), its
 --               width, the preview, what an empty open shows, how long a search is kept, the web engine
---   Appearance  the fade round Spotlight (on/off, opacity), the blur behind it, the card's border (on/off, width)
+--   Appearance  Match kitty (overrides all but the border), the fade round Spotlight (on/off, opacity), the blur
+--               behind it, the card's border (on/off, width)
 --   Commands    every app, action, quicklink, snippet and script command, like Raycast's Extensions table: give one
 --               an alias or a hotkey, star it as a favourite, hide it from search
 --   Quicklinks  named links and commands, with {query} where a search goes
@@ -55,8 +56,9 @@ local function label(text, size, color, extra)
 end
 
 -- A settings row as Raycast has them: the name and what it does on the left, the control on the right.
-local function field(name, desc, control, key)
-  return ui.row({ key = key or ("f:" .. name), gap = 16, align = "center", paddingV = 8 }, {
+-- `off`: greyed out, as a setting another one overrides.
+local function field(name, desc, control, key, off)
+  return ui.row({ key = key or ("f:" .. name), gap = 16, align = "center", paddingV = 8, opacity = off and 0.45 or 1 }, {
     ui.column({ flexGrow = 1, gap = 3 }, {
       label(name, 14, "on_surface", { fontWeight = "medium" }),
       desc and label(desc, 12, "on_surface_variant", { maxWidth = 460, maxLines = 3 }) or nil,
@@ -81,8 +83,8 @@ local function seg(options, current, onPick, width)
                         onChange = function(_i, value) onPick(value) end })
 end
 
-local function toggle(checked, onFlip)
-  return ui.toggle({ checked = checked, onChange = function(v) onFlip(v == "true") end })
+local function toggle(checked, onFlip, enabled)
+  return ui.toggle({ checked = checked, enabled = enabled ~= false, onChange = function(v) onFlip(v == "true") end })
 end
 
 -- A slider with its value beside it. Saved as it moves (prefs.json is small); an open Spotlight picks it up next open.
@@ -102,22 +104,30 @@ end
 -- ---- Appearance ----
 
 local function appearance()
+  -- Match kitty overrides the fade, the blur and the card's opacity (card.luau, kitty.luau); the border still applies.
+  local k = P.kittyLook
   return {
+    heading("Look"),
+    field("Match kitty", "Draw the card like a kitty window: kitty's background colour, which follows the wallpaper, at "
+          .. "kitty's opacity, over Hyprland's own blur, with no fade round it. Only the border below still applies.",
+          toggle(k, function(v) P.kittyLook = v; save("match kitty"); render() end)),
     heading("Fade"),
     field("Fade the screen", "Cover everything around Spotlight with a grey glass while it's open, like a terminal "
           .. "window.",
-          toggle(P.dim, function(v) P.dim = v; save("fade"); render() end)),
+          toggle(P.dim, function(v) P.dim = v; save("fade"); render() end, not k), nil, k),
     field("Opacity", "How solid the fade is: 0% leaves just the blur, 100% hides the screen.",
-          slider(P.fadeOpacity, 0, 100, "%", function(n) P.fadeOpacity = n; save("fade opacity"); render() end, P.dim),
-          "f:fadeOpacity"),
+          slider(P.fadeOpacity, 0, 100, "%", function(n) P.fadeOpacity = n; save("fade opacity"); render() end,
+                 P.dim and not k),
+          "f:fadeOpacity", k),
     field("Blur", "How strongly the screen behind Spotlight is blurred. 0 is none; 6 is Hyprland's own blur, as behind "
           .. "a kitty window. Lower values leave text behind half-readable.",
-          slider(P.blurSize, 0, Prefs.BLUR_MAX, "", function(n) P.blurSize = n; save("blur"); render() end)),
+          slider(P.blurSize, 0, Prefs.BLUR_MAX, "", function(n) P.blurSize = n; save("blur"); render() end, not k),
+          nil, k),
     heading("Card"),
     field("Opacity", "How solid the floating card is: lower lets the blurred screen show through. Attached to the "
           .. "bar, the card matches the bar instead.",
           slider(P.cardOpacity, 0, 100, "%", function(n) P.cardOpacity = n; save("card opacity"); render() end,
-                 P.placement ~= "attached"), "f:cardOpacity"),
+                 P.placement ~= "attached" and not k), "f:cardOpacity", k),
     heading("Border"),
     field("Border", "An outline round the card in Hyprland's focused-window colour.",
           toggle(P.border, function(v) P.border = v; save("border"); render() end)),

@@ -2,6 +2,7 @@
 -- Spotlight's card: its shape, motion and glass colour (layer.luau draws it). Its blur is the bar's: desk/rules.lua
 -- gives the layer the same xray blur as Noctalia's bar and panels, so under the bar's tint it matches the bar exactly.
 local Geom = require("./geom.luau")
+local Kitty = require("./kitty.luau")
 
 local M = {}
 
@@ -100,14 +101,25 @@ end
 
 -- The card is the bar's glass: its surface colour at the bar's opacity, so the two read as one piece. Not below 0.06:
 -- desk/rules.lua's blur on `search` skips pixels at 0.05 alpha or less.
+-- Match kitty (Settings → Appearance, M.configure): the card in kitty's glass instead, attached or floating: kitty's
+-- background colour (the wallpaper's, hue and all) at kitty's opacity (kitty.luau), and no fade round it, as a kitty
+-- window has none. Not below 0.06, as above.
+M.KITTY = false
+function M.kittyFill()
+  local look = Kitty.look()
+  local alpha = math.max(0.06, look.opacity)
+  if look.background == nil then return string.format("surface/%.3f", alpha) end
+  return string.format("%s%02x", look.background, math.floor(alpha * 255 + 0.5))
+end
+
 M.GLASS_ALPHA = math.max(0.06, math.min(1, tonumber(noctalia.getSetting("bar.default.background_opacity")) or 0.45))
-function M.glass() return M.neutralFill("surface", M.GLASS_ALPHA) end
+function M.glass() return M.KITTY and M.kittyFill() or M.neutralFill("surface", M.GLASS_ALPHA) end
 
 -- Floating, the card is more opaque: it sits over anything (a game, a video), with no bar beside it to match. A step
 -- up from the surface, or it would vanish into the dim (the same surface at nearly the same opacity).
 -- Settings → Appearance → Card opacity sets it (M.configure).
 M.SOLID = 0.9
-function M.solid() return M.neutralFill("surface_container", M.SOLID) end
+function M.solid() return M.KITTY and M.kittyFill() or M.neutralFill("surface_container", M.SOLID) end
 
 -- The dim around the card is glass like a kitty window's (btop's): a palette grey, made neutral (Geom.neutral), over the
 -- screen blurred (desk/rules.lua). Lighter and clearer than kitty's (owner, 2026-12-17): surface_container_high, a
@@ -120,7 +132,7 @@ M.DIM_ROLE = "surface_container_high"
 -- doesn't tint the screen around Spotlight (owner, 2026-12-17). The palette follows the wallpaper, so it's read on
 -- every paint; unreadable, the surface itself.
 function M.dimFill(on, p)
-  if not on then return "#00000000" end
+  if not on or M.KITTY then return "#00000000" end
   return M.neutralFill(M.DIM_ROLE, math.max(0, math.min(1, M.DIM * p)))
 end
 
@@ -129,8 +141,10 @@ end
 M.LINE_COLOR = "#c6c6c6"
 M.line = Geom.LINE   -- its width, px; 0: no outline (Settings → Appearance → Border)
 
--- Settings → Appearance: the fade's opacity and the outline. layer.luau calls this before it paints.
+-- Settings → Appearance: the fade's opacity, the card's, the outline and Match kitty. layer.luau calls this before it
+-- paints.
 function M.configure(p)
+  M.KITTY = p.kittyLook == true
   M.DIM = math.max(0, math.min(1, (tonumber(p.fadeOpacity) or 35) / 100))
   M.SOLID = math.max(0, math.min(1, (tonumber(p.cardOpacity) or 90) / 100))
   M.line = p.border == false and 0 or math.max(1, math.floor(tonumber(p.borderWidth) or Geom.LINE))

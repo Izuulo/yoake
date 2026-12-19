@@ -41,6 +41,8 @@ function M.defaults()
     preview = true,
     dim = true,
     -- Appearance (Settings → Appearance)
+    kittyLook = false,           -- the card is a kitty window: kitty's colour, opacity and blur, no fade (kitty.luau);
+                                 -- the fade, blur and card opacity below then don't apply, the border does
     blurSize = 6,                -- the blur behind the fade, Hyprland's blur size, 0 (none) to 12 (blur.sh). 6 is
                                  -- Hyprland's own, as behind kitty; softer ones leave windows' text as half-readable ghosts
     fadeOpacity = 35,            -- the fade's opacity, % (card.luau)
@@ -135,6 +137,7 @@ function M.normalize(raw)
   p.width = M.WIDTHS[raw.width] and raw.width or d.width
   p.preview = raw.preview ~= false
   p.dim = raw.dim ~= false
+  p.kittyLook = raw.kittyLook == true
   local blur = tonumber(raw.blurSize)
   if blur == nil and type(raw.blur) == "string" then blur = M.OLD_BLURS[raw.blur] end
   p.blurSize = math.clamp(math.floor(blur or d.blurSize), 0, M.BLUR_MAX)
