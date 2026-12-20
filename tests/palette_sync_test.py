@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "..", "config", "hypr", "scripts", "palette-sync")
 TEMPLATE = os.path.join(HERE, "..", "config", "noctalia", "templates", "claude-desktop.json")
 TANKOBON_TEMPLATE = os.path.join(HERE, "..", "config", "noctalia", "templates", "tankobon.json")
+BRAVE_TEMPLATE = os.path.join(HERE, "..", "config", "noctalia", "templates", "brave-theme.json")
 TANKOBON_ROLES = {"surface", "surface_container", "surface_container_high", "on_surface", "on_surface_variant",
                   "outline", "primary", "error"}
 
@@ -145,6 +146,68 @@ class TankobonTemplate(unittest.TestCase):
         self.assertEqual(d["version"], 1)
         self.assertEqual(set(d["dark"]), TANKOBON_ROLES)
         self.assertEqual(set(d["light"]), TANKOBON_ROLES)
+
+
+MANIFEST = json.dumps({"manifest_version": 3, "theme": {"colors": {"frame": [1, 2, 3]}}})
+
+
+class InstallBraveTheme(unittest.TestCase):
+    def setUp(self):
+        self.ps = load()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.src = os.path.join(self.tmp.name, "brave-theme.json")
+        self.dir = os.path.join(self.tmp.name, "brave-theme")
+        self.dst = os.path.join(self.dir, "manifest.json")
+        self.pak = os.path.join(self.dir, "Cached Theme.pak")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, path, text):
+        with open(path, "w") as f:
+            f.write(text)
+
+    def test_replaces_matugens_theme_and_drops_the_compiled_copy(self):
+        os.mkdir(self.dir)
+        self.write(self.dst, "matugen's")
+        self.write(self.pak, "compiled")
+        self.write(self.src, MANIFEST)
+        self.assertTrue(self.ps.install_brave_theme(self.src, self.dst))
+        self.assertEqual(open(self.dst).read(), MANIFEST)
+        self.assertEqual(os.listdir(self.dir), ["manifest.json"])  # no temp file, no stale Cached Theme.pak
+
+    def test_unchanged_theme_is_not_rewritten(self):
+        os.mkdir(self.dir)
+        self.write(self.dst, MANIFEST)
+        self.write(self.src, MANIFEST)
+        self.write(self.pak, "compiled")
+        self.assertFalse(self.ps.install_brave_theme(self.src, self.dst))
+        self.assertTrue(os.path.exists(self.pak))
+
+    def test_no_theme_folder_does_nothing(self):
+        self.write(self.src, MANIFEST)
+        self.assertFalse(self.ps.install_brave_theme(self.src, self.dst))
+        self.assertFalse(os.path.exists(self.dir))
+
+    def test_missing_half_written_or_wrong_manifest_keeps_brave_s_theme(self):
+        os.mkdir(self.dir)
+        self.write(self.dst, "matugen's")
+        self.assertFalse(self.ps.install_brave_theme(self.src, self.dst))
+        for bad in (MANIFEST[:20], "[]", json.dumps({"theme": {}}), json.dumps({"theme": {"colors": {"frame": 1}}})):
+            self.write(self.src, bad)
+            self.assertFalse(self.ps.install_brave_theme(self.src, self.dst))
+        self.assertEqual(open(self.dst).read(), "matugen's")
+
+
+class BraveTemplate(unittest.TestCase):
+    def test_renders_a_theme_manifest_of_rgb_triples(self):
+        text = open(BRAVE_TEMPLATE).read()
+        rendered = re.sub(r"\{\{\s*colors\.\w+\.default\.rgb_csv\s*\}\}", "1, 2, 3", text)
+        self.assertNotIn("{{", rendered)
+        d = json.loads(rendered)
+        self.assertEqual(d["manifest_version"], 3)
+        for name, rgb in d["theme"]["colors"].items():
+            self.assertEqual(rgb[:3], [1, 2, 3], name)
 
 
 if __name__ == "__main__":

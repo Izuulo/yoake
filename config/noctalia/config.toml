@@ -163,6 +163,16 @@ input_path = "templates/tankobon.json"
 output_path = "$XDG_STATE_HOME/yoake/tankobon-wallpaper.json"
 post_hook = "$HOME/.config/hypr/scripts/palette-sync --tankobon || true"
 
+# Brave's frame, tabs, toolbar and new-tab page in Noctalia's palette, the one kitty shows: Brave's theme is the
+# unpacked extension in ~/.config/brave-theme (tsukiyo's), whose manifest.json tsukiyo's matugen writes from the
+# primary alone. This renders the theme from Noctalia's own colours into a file only this profile owns; palette-sync
+# installs it over matugen's after every matugen run and drops Brave's compiled copy, so it shows on Brave's next
+# start (or with the reload arrow in brave://extensions). Web pages keep their own colours.
+[theme.templates.user.yoake_brave]
+input_path = "templates/brave-theme.json"
+output_path = "$XDG_STATE_HOME/yoake/brave-theme.json"
+post_hook = "$HOME/.config/hypr/scripts/palette-sync --brave || true"
+
 # Lock screen: the wallpaper sharp and a little darker, a bold monospace clock (HH:MM) in the upper third of the main
 # screen (DP-3) with the date small and dim under it, and a slim password field low in the middle that only warns
 # about Caps Lock. The vertical screen (DP-1) shows just the wallpaper: its login box is turned off (enabled = false;
