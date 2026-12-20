@@ -32,3 +32,13 @@ hl.env("TERMFX_SCHEME", (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/
 
 -- kitty's shared kitty.conf includes ${CAELESTIA_KITTY}: this desktop's snippet (new kitties tile, see the file)
 hl.env("CAELESTIA_KITTY", os.getenv("HOME") .. "/.config/noctalia/kitty.conf")
+
+-- Fonts picked in Spotlight → Fonts (config/hypr/scripts/yoake-font) for apps started from now on: this desktop's own
+-- fontconfig file reads the pick, then the usual config. ~/.config/fontconfig is shared with tsukiyo, so the pick
+-- can't go there. Only set when the file is there: a FONTCONFIG_FILE that doesn't exist would leave apps no fonts.
+local yoake_fc = os.getenv("HOME") .. "/.config/noctalia/fontconfig.conf"
+local fc_file = io.open(yoake_fc, "r")
+if fc_file then
+    fc_file:close()
+    hl.env("FONTCONFIG_FILE", yoake_fc)
+end

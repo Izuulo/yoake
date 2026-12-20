@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""yoake's font switcher, behind Spotlight's Fonts (config/noctalia/plugins/spotlight/fonts.luau).
+
+  yoake-font list                 installed families as JSON (+ what's in use)
+  yoake-font catalog [--refresh]  Nerd Fonts' releases as JSON (cached a week in ~/.cache/yoake)
+  yoake-font apply FAMILY [--ui | --mono]
+                                  use FAMILY for the interface and, if it is monospaced, the terminal
+                                  (--ui / --mono: only that one)
+  yoake-font get NAME             download Nerd Fonts' NAME (its folderName, e.g. JetBrainsMono) into
+                                  ~/.local/share/fonts/NerdFonts/NAME and refresh fontconfig
+  yoake-font reset                forget the choice: Noctalia's fonts as they were before the first apply,
+                                  kitty's and fontconfig's defaults
+
+"In use" means this desktop only. Both desktops share gsettings, ~/.config/fontconfig and kitty's kitty.conf, so
+nothing here writes them (docs/AGENT-BRIEF.md, hard rules). Instead:
+  - Noctalia: shell.font_family and bar.default.font_family (noctalia msg config-set: its settings.toml)
+  - Spotlight: reads ~/.local/state/yoake/fonts.json
+  - kitty: ~/.local/state/yoake/kitty-font.conf, included by config/noctalia/kitty.conf; kitty reloads on SIGUSR1
+  - other apps started from now on: ~/.local/state/yoake/fonts.conf, read first by config/noctalia/fontconfig.conf,
+    which hypr/desk/env.lua makes this session's FONTCONFIG_FILE. It points sans-serif/monospace, and the GTK
+    interface/monospace fonts that gsettings names, at the choice.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.request
+from xml.sax.saxutils import escape
+
+HOME = os.path.expanduser("~")
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state"), "yoake")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "yoake")
+FONTS_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share"), "fonts", "NerdFonts")
+CHOICE = os.path.join(STATE, "fonts.json")
+KITTY = os.path.join(STATE, "kitty-font.conf")
+FC = os.path.join(STATE, "fonts.conf")
+CATALOG = os.path.join(CACHE, "nerd-fonts.json")
+CATALOG_URL = "https://raw.githubusercontent.com/ryanoasis/nerd-fonts/master/bin/scripts/lib/fonts.json"
+DOWNLOAD_URL = "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/{}.tar.xz"
+WEEK = 7 * 24 * 3600
+NOCTALIA_KEYS = ("shell.font_family", "bar.default.font_family")
+
+
+def out(value):
+    json.dump(value, sys.stdout, ensure_ascii=False)
+    sys.stdout.write("\n")
+
+
+def write_atomic(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def read_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            v = json.load(f)
+        return v if isinstance(v, type(default)) else default
+    except (OSError, ValueError):
+        return default
+
+
+def run(argv):
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def gsetting(key):
+    v = run(["gsettings", "get", "org.gnome.desktop.interface", key]).strip("'\"")
+    # "Noto Sans  10" -> "Noto Sans"
+    parts = v.rsplit(" ", 1)
+    family = parts[0].strip() if len(parts) == 2 and parts[1].replace(".", "").isdigit() else v.strip()
+    return family
+
+
+# ---- list ----
+
+def families():
+    """Families that can write English, one row per family; a Nerd Font's Mono and Propo variants fold into it."""
+    fmt = "%{family[0]}\t%{spacing}\t%{style[0]}\t%{file}\n"
+    raw = run(["fc-list", ":lang=en", "--format", fmt])
+    found = {}
+    for line in raw.splitlines():
+        bits = line.split("\t")
+        if len(bits) != 4:
+            continue
+        fam, spacing, style, path = bits
+        if not fam or "CJK" in fam:
+            continue
+        f = found.setdefault(fam, {"family": fam, "mono": False, "styles": [], "user": False})
+        if spacing.isdigit() and int(spacing) >= 90:
+            f["mono"] = True
+        if style and style not in f["styles"]:
+            f["styles"].append(style)
+        if path.startswith(HOME):
+            f["user"] = True
+    for suffix in (" Mono", " Propo"):
+        for fam in list(found):
+            if fam.endswith(" Nerd Font" + suffix) and fam[: -len(suffix)] in found:
+                base = found[fam[: -len(suffix)]]
+                base.setdefault("variants", []).append(fam)
+                del found[fam]
+    return sorted(found.values(), key=lambda f: f["family"].lower())
+
+
+def current():
+    c = read_json(CHOICE, {})
+    ui = c.get("ui") or run(["noctalia", "msg", "config-get", "shell.font_family"]).strip("'\"")
+    return {"ui": ui, "mono": c.get("mono") or ""}
+
+
+# ---- catalog ----
+
+def catalog(refresh=False):
+    fresh = os.path.exists(CATALOG) and time.time() - os.path.getmtime(CATALOG) < WEEK
+    if refresh or not fresh:
+        try:
+            with urllib.request.urlopen(CATALOG_URL, timeout=10) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            fonts = data.get("fonts") if isinstance(data, dict) else None
+            if isinstance(fonts, list) and fonts:
+                write_atomic(CATALOG, json.dumps(fonts))
+        except (OSError, ValueError):
+            pass   # offline: the old copy, if any
+    fonts = read_json(CATALOG, [])
+    installed = {f["family"] for f in families()}
+    rows = []
+    for f in fonts:
+        if not isinstance(f, dict) or not isinstance(f.get("folderName"), str):
+            continue
+        name = f["folderName"]
+        if not name.replace("-", "").replace("_", "").isalnum():
+            continue
+        family = f.get("imagePreviewFont") or (f.get("patchedName", name) + " Nerd Font")
+        rows.append({
+            "name": name,
+            "family": family,
+            "original": f.get("unpatchedName") or name,
+            "description": f.get("description") or "",
+            "license": f.get("licenseId") or "",
+            "mono": bool(f.get("isMonospaced")),
+            "installed": family in installed or os.path.isdir(os.path.join(FONTS_DIR, name)),
+        })
+    return rows
+
+
+# ---- apply ----
+
+def noctalia_set(path, value):
+    """config-set takes a TOML value: a string goes in quotes (JSON's escapes are TOML's)."""
+    r = subprocess.run(["noctalia", "msg", "config-set", path, json.dumps(value, ensure_ascii=False)],
+                       capture_output=True, text=True, timeout=10)
+    if r.returncode != 0:
+        print(f"Noctalia wouldn't take {path}: {(r.stderr or r.stdout).strip()}", file=sys.stderr)
+    return r.returncode == 0
+
+
+def fontconfig(ui, mono):
+    """~/.local/state/yoake/fonts.conf: read before /etc/fonts/fonts.conf (config/noctalia/fontconfig.conf), so
+    its prepends land ahead of everyone else's."""
+    def prefer(generic, family):
+        return (f'  <alias binding="strong">\n    <family>{escape(generic)}</family>\n'
+                f'    <prefer><family>{escape(family)}</family></prefer>\n  </alias>\n')
+
+    def remap(name, family):
+        # the GTK font gsettings names (shared with tsukiyo, so not changed there) becomes the choice for this session
+        return (f'  <match target="pattern">\n    <test name="family"><string>{escape(name)}</string></test>\n'
+                f'    <edit name="family" mode="prepend" binding="strong"><string>{escape(family)}</string></edit>\n'
+                f'  </match>\n')
+
+    body = ""
+    if ui:
+        body += prefer("sans-serif", ui) + prefer("sans", ui) + prefer("system-ui", ui)
+        g = gsetting("font-name")
+        if g and g.lower() not in (ui.lower(), "sans-serif", "sans", "system-ui"):
+            body += remap(g, ui)
+    if mono:
+        body += prefer("monospace", mono) + prefer("mono", mono)
+        g = gsetting("monospace-font-name")
+        if g and g.lower() not in (mono.lower(), "monospace", "mono"):
+            body += remap(g, mono)
+    write_atomic(FC, "<?xml version='1.0'?>\n<!DOCTYPE fontconfig SYSTEM 'urn:fontconfig:fonts.dtd'>\n"
+                     "<!-- written by yoake-font (Spotlight → Fonts); read only by this desktop -->\n"
+                     f"<fontconfig>\n{body}</fontconfig>\n")
+
+
+def apply(family, which):
+    fams = {f["family"]: f for f in families()}
+    if family not in fams and not run(["fc-list", family, "family"]):
+        print(f"{family} isn't installed", file=sys.stderr)
+        return 1
+    mono_ok = fams.get(family, {}).get("mono", False)
+    c = read_json(CHOICE, {})
+    if which in ("all", "ui"):
+        c["ui"] = family
+        if "before" not in c:   # what `reset` puts back
+            c["before"] = {p: run(["noctalia", "msg", "config-get", p]).strip("'\"") for p in NOCTALIA_KEYS}
+        for path in NOCTALIA_KEYS:
+            if not noctalia_set(path, family):
+                return 1
+    if which == "mono" or (which == "all" and mono_ok):
+        c["mono"] = family
+        write_atomic(KITTY, f"# written by yoake-font (Spotlight → Fonts)\nfont_family {family}\n")
+        subprocess.run(["pkill", "-USR1", "-x", "kitty"], capture_output=True)
+    write_atomic(CHOICE, json.dumps(c, ensure_ascii=False, indent=2) + "\n")
+    fontconfig(c.get("ui"), c.get("mono"))
+    print(family)
+    return 0
+
+
+def reset():
+    before = read_json(CHOICE, {}).get("before")
+    if isinstance(before, dict):
+        for path in NOCTALIA_KEYS:
+            if isinstance(before.get(path), str) and before[path]:
+                noctalia_set(path, before[path])
+    for path in (CHOICE, KITTY, FC):
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+    subprocess.run(["pkill", "-USR1", "-x", "kitty"], capture_output=True)
+    print("Fonts reset")
+    return 0
+
+
+# ---- get ----
+
+def notify(title, body, urgent=False):
+    argv = ["notify-send", "-a", "Fonts", "-i", "font-x-generic"]
+    if urgent:
+        argv += ["-u", "critical"]
+    subprocess.run(argv + [title, body], capture_output=True)
+
+
+def get(name):
+    entry = next((f for f in catalog() if f["name"] == name), None)
+    if entry is None:
+        print(f"No Nerd Font called {name}", file=sys.stderr)
+        return 1
+    dest = os.path.join(FONTS_DIR, name)
+    tmp = tempfile.mkdtemp(prefix="yoake-font-")
+    try:
+        archive = os.path.join(tmp, "font.tar.xz")
+        with urllib.request.urlopen(DOWNLOAD_URL.format(name), timeout=60) as r, open(archive, "wb") as f:
+            shutil.copyfileobj(r, f)
+        unpack = os.path.join(tmp, "unpack")
+        os.makedirs(unpack)
+        kept = 0
+        with tarfile.open(archive, "r:xz") as t:
+            for m in t.getmembers():
+                base = os.path.basename(m.name)
+                if not m.isfile() or not base.lower().endswith((".ttf", ".otf")) or base.startswith("."):
+                    continue
+                src = t.extractfile(m)
+                if src is None:
+                    continue
+                with open(os.path.join(unpack, base), "wb") as f:
+                    shutil.copyfileobj(src, f)
+                kept += 1
+        if kept == 0:
+            raise OSError("the download had no fonts in it")
+        if os.path.isdir(dest):
+            shutil.rmtree(dest)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.move(unpack, dest)
+        subprocess.run(["fc-cache", "-f", dest], capture_output=True, timeout=120)
+    except (OSError, tarfile.TarError) as e:
+        notify(f"Couldn't get {entry['family']}", str(e), urgent=True)
+        print(f"Couldn't get {entry['family']}: {e}", file=sys.stderr)
+        return 1
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    notify(f"{entry['family']} installed", "Spotlight → Fonts has it now")
+    print(f"{entry['family']} installed")
+    return 0
+
+
+def main(argv):
+    if not argv:
+        print(__doc__.strip())
+        return 2
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "list":
+        out({"current": current(), "families": families()})
+    elif cmd == "catalog":
+        out(catalog("--refresh" in rest))
+    elif cmd == "apply" and rest:
+        which = "ui" if "--ui" in rest else "mono" if "--mono" in rest else "all"
+        fam = [a for a in rest if not a.startswith("--")]
+        return apply(" ".join(fam), which) if fam else 2
+    elif cmd == "get" and len(rest) == 1:
+        return get(rest[0])
+    elif cmd == "reset":
+        return reset()
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

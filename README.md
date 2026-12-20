@@ -83,6 +83,19 @@ widget, next to the workspaces, hidden while none runs; click it to pause or can
 finished one notifies and rings). `timer` alone lists the running ones (<kbd>Enter</kbd> pauses or resumes,
 <kbd>Ctrl</kbd>+<kbd>Enter</kbd> cancels).
 
+**Fonts**: `fonts` (Enter on the Fonts action) or `&` lists the installed fonts, each drawn in its own face, with a
+preview beside it (a pangram, digits, a Nerd Font's icons): ★ Favourites first, then Installed, then **Get from Nerd
+Fonts**, the [Nerd Fonts](https://www.nerdfonts.com) releases not installed yet. Typing filters all three (`&iose`).
+<kbd>Enter</kbd> uses a font: Noctalia's shell and bar fonts change at once, Spotlight's own text follows from its next
+open, and apps started from then on get it as sans-serif (and in place of the GTK font gsettings names); a monospaced
+one becomes kitty's font too, and open kittys reload. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> stars it; <kbd>Ctrl</kbd>+<kbd>K</kbd>
+has interface only, terminal only, copy the name, and reset to the fonts from before. <kbd>Enter</kbd> on a Nerd Font
+downloads it into `~/.local/share/fonts/NerdFonts/` (a notification says when it's there). All of it is
+[`yoake-font`](config/hypr/scripts/yoake-font), which writes only yoake's own files: gsettings, `~/.config/fontconfig`
+and kitty's `kitty.conf` are shared with tsukiyo, so this desktop reads its own fontconfig file
+([`config/noctalia/fontconfig.conf`](config/noctalia/fontconfig.conf), this session's `FONTCONFIG_FILE`) and kitty
+include, and tsukiyo keeps its fonts.
+
 | Key | Does |
 |---|---|
 | <kbd>↑</kbd> <kbd>↓</kbd> (or <kbd>Ctrl</kbd>+<kbd>P</kbd> <kbd>N</kbd>) | pick a row |

@@ -4,7 +4,7 @@
 -- in Auto), a card in the upper part of the screen. The screen around it is dimmed. Just the search bar when it opens
 -- (or favourites and suggestions: Settings → When opened); typing grows it into sections (Top Hit first), the
 -- preview of the selected row and a footer naming what Enter and Ctrl+K do.
--- A symbol first searches one thing: = @ > / ! ~ ? , ; $. ↑ ↓ pick a row, Enter runs it, Ctrl+Enter its other
+-- A symbol first searches one thing: = @ > / ! ~ ? , ; $ &. ↑ ↓ pick a row, Enter runs it, Ctrl+Enter its other
 -- action, Ctrl+K lists all its actions, Tab types an argument for it (a quicklink's search, a script's arguments),
 -- Ctrl+, opens Spotlight Settings, Escape or a click outside closes. Each kind of result is a module next to this
 -- one (apps.luau, windows.luau, ...); rank.luau turns their answers into sections, commands.luau applies aliases,
@@ -24,6 +24,7 @@ local Lumen = require("./lumen.luau")
 local TimerSet = require("./timerset.luau")
 local Timers = require("./timers.luau")
 local Grid = require("./grid.luau")
+local Fonts = require("./fonts.luau")
 
 -- Display order of the sections.
 local SOURCES = {
@@ -39,6 +40,7 @@ local SOURCES = {
   Lumen,
   require("./calc.luau"),
   Timers,
+  Fonts,
 }
 
 local BY_ID, SYMBOLS = {}, {}
@@ -51,7 +53,7 @@ end
 local PRIMARY = {
   apps = "Open Application", windows = "Switch to Window", actions = "Run", quicklinks = "Open Quicklink",
   snippets = "Paste Snippet", scripts = "Run Script", files = "Open", web = "Open in Browser", calc = "Copy Answer",
-  lumen = "Ask Lumen", tankobon = "Open", fallback = "Search", timers = "Start Timer",
+  lumen = "Ask Lumen", tankobon = "Open", fallback = "Search", timers = "Start Timer", fonts = "Use Font",
 }
 
 Ctx.refresh()
@@ -62,7 +64,8 @@ Rank.PER_SECTION = P.perSection
 -- DefaultPreview.qml) with its settings: textSize 0.94, dim 0.3. The card itself is the bar's: see paint.
 local SCALE = 0.94
 local function px(n) return math.floor(n * SCALE + 0.5) end
-local FONT = "Adwaita Sans"   -- the old one's; Noctalia's own is sans-serif (Noto Sans)
+-- the old one's (Noctalia's own is sans-serif, Noto Sans), until a font is picked in & Fonts (fonts.luau)
+local FONT = Fonts.uiFont("Adwaita Sans")
 local MONO = "monospace"
 local BAR_H = 56
 local ROW_H = 44
@@ -71,6 +74,7 @@ local FOOTER_H = 34
 local LIST_W = Prefs.WIDTHS[P.width] or 680
 local PREVIEW_W = 380
 local PREVIEW_MIN_H = 240
+local FONT_PREVIEW_MIN_H = 330
 local BODY_MAX_H = 440
 local ANSWER_MAX_H = 520   -- Lumen's answer under the bar grows to this, then scrolls
 local PROMPT_LINE_H = 30   -- a wrapped line of the search field (px(22) text)
@@ -98,6 +102,7 @@ local inputGen = 0                           -- bumped when the text is set from
 local touched = -1
 local HOVER_QUIET = 0.4
 local icons = {}                             -- "size:name" -> file path, or false when there's none
+local keepId = nil                           -- a row that answered { stay = true }: selected again once it's back
 
 -- Nested states, each left with Escape (or Backspace on an empty argument):
 local argRow = nil                           -- Tab on a row that takes an argument: the bar is its argument field
@@ -264,10 +269,10 @@ local function row(r, index)
   local path = iconPath(r.icon)
   local showSub = selected and r.subtitle ~= nil and r.subtitle ~= ""
   local listW = LIST_W - 16
-  local tag = r.alias
+  local tag = r.alias or (r.inUse and "In use") or nil
   local labels = {
-    ui.label({ text = r.title or "", fontSize = px(15), fontFamily = FONT, color = fg, maxLines = 1,
-               maxWidth = listW - 64 - (showSub and 160 or 0) - (tag and 60 or 0) }),
+    ui.label({ text = r.title or "", fontSize = px(15), fontFamily = r.font or FONT, color = fg, maxLines = 1,
+               maxWidth = listW - 64 - (showSub and 160 or 0) - (tag and 60 or 0) - (r.star and 24 or 0) }),
   }
   if showSub then
     table.insert(labels, ui.label({ text = r.subtitle, fontSize = px(12), fontFamily = FONT, color = fg, opacity = 0.6,
@@ -284,6 +289,9 @@ local function row(r, index)
                   { ui.glyph({ name = r.glyph or "file", size = px(20), color = fg }) })
   end
   local kids = { icon, ui.row({ gap = 10, align = "center", flexGrow = 1 }, labels) }
+  if r.star then
+    table.insert(kids, ui.glyph({ name = "star-filled", size = px(15), color = selected and "on_primary" or "primary" }))
+  end
   if tag then
     table.insert(kids, ui.row({ paddingH = 7, height = 20, radius = 6, align = "center",
                                 fill = selected and "on_primary/0.18" or "on_surface/0.08" }, {
@@ -332,14 +340,52 @@ end
 local function hasDetail(r)
   if r == nil or r.id == "" then return false end
   if r.source == "tankobon" and (r.itemId ~= nil or r.malId ~= nil) then return true end
+  if r.font ~= nil or r.nerd ~= nil then return true end
   if r.previewText ~= nil or r.link ~= nil then return true end
   return r.script ~= nil and type(r.script.description) == "string" and r.script.description ~= ""
 end
 
 -- The selected row, big (DefaultPreview.qml): its icon at 96 px and its title under it; a snippet's text, a
 -- quicklink's link, a script's description; the alias and the hotkey when it has them.
+-- & Fonts: the font itself, big, with a pangram, digits and (a Nerd Font's) icons; a Nerd Font still to get, what
+-- it is and where it goes.
+local function fontPreview(r)
+  local w = PREVIEW_W - 40
+  local dim = "on_surface_variant"
+  local function line(t, size, f, color, extra)
+    local p = { text = t, fontSize = size, fontFamily = f or FONT, color = color or "on_surface", maxWidth = w,
+                textAlign = "center", maxLines = 3 }
+    for k, v in extra or {} do p[k] = v end
+    return ui.label(p)
+  end
+  local kids = {}
+  if r.nerd then
+    local n = r.nerd
+    table.insert(kids, ui.glyph({ name = "download", size = 56, color = dim }))
+    table.insert(kids, line(n.family, 20, nil, nil, { fontWeight = "semibold", maxLines = 2 }))
+    if n.description ~= "" then table.insert(kids, line(n.description, 12, nil, dim, { maxLines = 4 })) end
+    local bits = { n.mono and "Monospaced" or "Proportional" }
+    if n.original ~= "" and n.original ~= n.name then table.insert(bits, "from " .. n.original) end
+    if n.license ~= "" then table.insert(bits, n.license) end
+    table.insert(kids, line(table.concat(bits, "   ·   "), 11, nil, dim, { opacity = 0.8 }))
+    table.insert(kids, line("Enter downloads it to ~/.local/share/fonts", 11, nil, dim, { opacity = 0.6 }))
+    return column(kids, "preview")
+  end
+  local f = r.font
+  table.insert(kids, line("Aa", 72, f))
+  table.insert(kids, line(r.title, 18, f, nil, { maxLines = 2 }))
+  table.insert(kids, line(Fonts.SAMPLE, 14, f, dim))
+  table.insert(kids, line(Fonts.DIGITS, 13, f, dim, { maxLines = 1 }))
+  if f:find("Nerd Font", 1, true) then table.insert(kids, line(Fonts.NERD, 16, f, dim, { maxLines = 1 })) end
+  local bits = { r.subtitle }
+  if r.star then table.insert(bits, "★ Favourite") end
+  table.insert(kids, line(table.concat(bits, "   ·   "), 11, nil, dim, { opacity = 0.8 }))
+  return column(kids, "preview")
+end
+
 local function preview(r)
   if r.source == "tankobon" and (r.itemId ~= nil or r.malId ~= nil) then return tankobonPreview(r) end
+  if r.font ~= nil or r.nerd ~= nil then return fontPreview(r) end
   local path = iconPath(r.icon, 192)
   local w = PREVIEW_W - 40
   local kids = {}
@@ -467,7 +513,14 @@ local function runAction(r, a)
     run()
   else
     local s = BY_ID[r.source]
-    if s and s.runAction then s.runAction(r, a.id) end
+    local res = nil
+    if s and s.runAction then res = s.runAction(r, a.id) end
+    if type(res) == "table" and res.stay then   -- fonts.luau's star: the list again, on the same row
+      actionsOn = false
+      keepId = r.id
+      run()
+      return
+    end
     close()
   end
 end
@@ -745,7 +798,8 @@ local function footer(r)
     left = r and r.id ~= "" and (r.subtitle and r.source ~= "fallback" and r.subtitle or BY_ID[r.source] and BY_ID[r.source].section)
       or "Spotlight"
     local primary = r and r.id ~= "" and (r.primary or PRIMARY[r.source] or "Open") or nil
-    right = (primary and (primary .. "  ↵   ·   ") or "") .. "Actions  Ctrl K"
+    local alt = r and r.altHint and (r.altHint .. "  Ctrl ↵   ·   ") or ""
+    right = (primary and (primary .. "  ↵   ·   ") or "") .. alt .. "Actions  Ctrl K"
   end
   return ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center", gap = 10 }, {
     ui.glyph({ name = confirm and "alert-triangle" or "search", size = 14,
@@ -1344,6 +1398,14 @@ render = function()
     end
   end
   flat = Rank.flatten(sections)
+  if keepId then
+    for i, r in ipairs(flat) do
+      if r.id == keepId then
+        sel, picked, keepId = i, true, nil
+        break
+      end
+    end
+  end
   if not picked then
     -- start on the first row Enter may run without a second look: never a session action or fallback (noTop) that
     -- only leads because nothing else matched. If every row is one, the first is still selected.
@@ -1399,7 +1461,9 @@ render = function()
                               or (argName .. "…"))
   local cardList = { searchBar(argText or (composing and "Ask Lumen…" or "Spotlight Search"), lead) }
   if #body > 0 then
-    local bodyH = math.min(math.max(rowsH, showSide and PREVIEW_MIN_H or 0), BODY_MAX_H)
+    -- & Fonts' preview (the face big, a pangram, digits, icons) needs more room than the others
+    local sideMin = (flat[1] and flat[1].source == "fonts") and FONT_PREVIEW_MIN_H or PREVIEW_MIN_H
+    local bodyH = math.min(math.max(rowsH, showSide and sideMin or 0), BODY_MAX_H)
     if actionsOn then bodyH = math.max(bodyH, math.min(BODY_MAX_H, 30 + 12 + 38 * #actList)) end
     table.insert(cardList, ui.box({ height = 1, fill = "outline/0.25" }))
     -- paddingH 4: the scroll adds 4 of its own, so rows sit 8 px in (and headers 22) as on tsukiyo; LIST_MARGIN is
@@ -1627,6 +1691,17 @@ activateRow = function(r, alt, args)
   end
   if type(res) == "table" and res.grid then
     openGrid("")
+    return
+  end
+  if type(res) == "table" and res.search ~= nil then   -- > Fonts: the "&" list
+    text = res.search
+    inputGen += 1
+    run()
+    return
+  end
+  if type(res) == "table" and res.stay then   -- & Fonts' Ctrl+Enter star: the list again, on the same row
+    keepId = r.id
+    run()
     return
   end
   if type(res) == "table" and res.lumen ~= nil then

@@ -18,8 +18,9 @@ local Apps = require("./apps.luau")
 local Actions = require("./actions.luau")
 local Scripts = require("./scripts.luau")
 local Ctx = require("./ctx.luau")
+local Fonts = require("./fonts.luau")
 
-local FONT = "Adwaita Sans"
+local FONT = Fonts.uiFont("Adwaita Sans")   -- Spotlight's, as layer.luau
 local DETAIL_W = 300
 -- opened from Spotlight's "Set Alias or Hotkey…": the cursor starts in that command's Alias box
 local focusAlias = false

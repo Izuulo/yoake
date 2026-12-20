@@ -21,6 +21,8 @@ local ACTIONS = {
   { "shutdown", "Shut Down", "power off poweroff", "power", "noctalia msg session shutdown" },
   -- grows the card into the timer setter (timerset.luau) instead of running a command
   { "timer", "Timer", "countdown alarm remind stopwatch minutes", "hourglass", nil },
+  -- the font list ("&", fonts.luau): use, star or get a font
+  { "fonts", "Fonts", "font typeface typography nerd get download install", "typography", nil },
   -- grows the card into the grid of every app (">apps", grid.luau) instead of running a command
   { "apps", "Show All Apps", "launchpad applications grid all apps", "layout-grid", nil },
   { "theme", "Toggle Dark / Light", "theme mode colours colors appearance", "contrast", "noctalia msg theme-mode-toggle" },
@@ -57,7 +59,7 @@ M.ACTIONS = ACTIONS
 local function row(a, s, prefixed)
   return { id = a[1], title = a[2], subtitle = a[1]:sub(1, 4) == "win-" and "Window" or "Action", glyph = a[4],
            score = s, noTop = (not prefixed and NO_TOP[a[1]]) or nil, danger = DANGER[a[1]] or nil,
-           primary = a[1] == "timer" and "Set Timer" or nil }
+           primary = (a[1] == "timer" and "Set Timer") or (a[1] == "fonts" and "Browse Fonts") or nil }
 end
 
 function M.query(term, done, prefixed)
@@ -86,6 +88,7 @@ end
 function M.activate(row0)
   if row0.id == "timer" then return { timer = true } end
   if row0.id == "apps" then return { grid = true } end
+  if row0.id == "fonts" then return { search = "&" } end
   for _, a in ACTIONS do
     if a[1] == row0.id then noctalia.runAsync(a[5]) end
   end

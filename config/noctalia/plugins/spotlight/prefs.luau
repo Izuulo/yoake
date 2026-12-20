@@ -281,6 +281,8 @@ local function writeJson(name, value)
   return noctalia.renameFile(tmp, dir .. "/" .. name)
 end
 
+M.readJson, M.writeJson = readJson, writeJson   -- fonts.luau's stars (fonts.json)
+
 -- The settings. The first time (no prefs.json yet) the old shortcut settings become quicklinks and the engine moves
 -- over; that's written at once, so it happens only once.
 -- First run: Spotlight's settings as the old plugin settings had them (old(key) reads one). Each old shortcut becomes
