@@ -5,6 +5,7 @@
 --   add <seconds> [label]   start a timer (Spotlight: "timer 10m tea")
 --   cancel <id|all>         remove one, or all
 --   pause <id> / resume <id> / toggle <id>
+--   restart <id>            back to its full length, running
 -- `noctalia msg plugin yoake/timers:svc all add 600 tea`
 local Store = require("./store.luau")
 
@@ -113,6 +114,11 @@ function onIpc(event, payload)
       local i = find(tonumber(arg))
       if i then table.remove(timers, i) end
     end
+    publish()
+  elseif event == "restart" then
+    local _, t = find(tonumber(arg))
+    if not t then return end
+    t.ends, t.left = now + t.total, nil
     publish()
   elseif event == "pause" or event == "resume" or event == "toggle" then
     local _, t = find(tonumber(arg))

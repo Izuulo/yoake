@@ -6,7 +6,7 @@ icon = "hourglass"
 description = "Countdown timers in the bar, started from Spotlight (\"timer 10m tea\", \"timer 3pm\"). They outlive a shell restart; a finished one notifies and rings."
 
 # Keeps the timers (timers.json in the plugin's data folder), rings the finished ones, takes IPC:
-# `noctalia msg plugin yoake/timers:svc all add 600 tea` · cancel <id|all> · pause / resume / toggle <id>
+# `noctalia msg plugin yoake/timers:svc all add 600 tea` · cancel <id|all> · pause / resume / toggle / restart <id>
 [[service]]
 id = "svc"
 entry = "svc.luau"

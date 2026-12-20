@@ -942,9 +942,87 @@ local timerEnv = {
   end,
 }
 
--- One row, HH : MM : SS, under the bar (the timer's name); a footer saying what Enter will start.
+-- The timers already going, under the setter: each one's name, time left, a bar of how much has gone by, and
+-- pause / resume, restart and cancel (yoake/timers' service does them; the list is re-read once it has).
+local TIMER_ROW_H = 58
+local TIMERS_SHOWN = 4   -- rows before the list scrolls
+local timerTick = 0       -- the running list's once-a-second redraw; a new one stops the old
+
+local function timerSend(event, id)
+  Timers.send(event, tostring(id))
+  after(0.25, function()
+    if timerOn then render() end
+  end)
+end
+
+local function runningTimers(now)
+  local out = {}
+  for _, t in Timers.running() do
+    if type(t) == "table" and type(t.id) == "number" and type(t.total) == "number" and t.total > 0 then
+      table.insert(out, t)
+    end
+  end
+  local function left(t)
+    return type(t.left) == "number" and t.left or math.max(0, (t.ends or now) - now)
+  end
+  table.sort(out, function(a, b)
+    local pa, pb = type(a.left) == "number", type(b.left) == "number"
+    if pa ~= pb then return not pa end
+    if left(a) ~= left(b) then return left(a) < left(b) end
+    return a.id < b.id
+  end)
+  return out, left
+end
+
+local function timerRow(t, left)
+  local paused = type(t.left) == "number"
+  local secs = left(t)
+  local name = (type(t.label) == "string" and t.label ~= "") and t.label or (Timers.words(t.total) .. " timer")
+  local function btn(glyph, tip, event)
+    return ui.button({ glyph = glyph, variant = "ghost", controlSize = "sm", tooltip = tip,
+                       onClick = guarded("timer", function() timerSend(event, t.id) end) })
+  end
+  return ui.column({ key = "run:" .. t.id, height = TIMER_ROW_H, paddingH = 14, justify = "center", gap = 6 }, {
+    ui.row({ align = "center", gap = 8 }, {
+      ui.glyph({ name = paused and "player-pause" or "hourglass", size = px(16), color = "on_surface_variant" }),
+      ui.label({ text = name, fontSize = px(14), fontFamily = FONT, color = "on_surface", maxLines = 1, flexGrow = 1 }),
+      ui.label({ text = Timers.clock(secs) .. (paused and "  paused" or ""), fontSize = px(14), fontFamily = FONT,
+                 fontWeight = "medium", color = paused and "on_surface_variant" or "on_surface", maxLines = 1 }),
+      btn(paused and "player-play" or "player-pause", paused and "Resume" or "Pause", "toggle"),
+      btn("rotate-clockwise", "Restart", "restart"),
+      btn("x", "Cancel", "cancel"),
+    }),
+    ui.progress({ progress = math.clamp(1 - secs / t.total, 0, 1), fill = paused and "on_surface_variant" or "primary",
+                  track = "primary/0.18", radius = 3, height = 4 }),
+  })
+end
+
+-- Redraws once a second while the setter is open and a timer runs, so the countdowns and bars move.
+local function tickTimers(token)
+  after(1, function()
+    if not timerOn or token ~= timerTick then return end
+    guarded("timer", render)()
+    tickTimers(token)
+  end)
+end
+
+-- One row, HH : MM : SS, under the bar (the timer's name); the timers already going below it; a footer saying what
+-- Enter will start.
 renderTimer = function()
   local body, bodyH = TimerSet.view(timerEnv)
+  local running, left = runningTimers(os.time())
+  if #running > 0 then
+    local rows = {}
+    for _, t in running do table.insert(rows, timerRow(t, left)) end
+    local listH = math.min(#running, TIMERS_SHOWN) * TIMER_ROW_H + 2 * LIST_MARGIN
+    body = ui.column({ key = "timerwrap", align = "stretch" }, {
+      body,
+      ui.box({ height = 1, fill = "outline/0.25" }),
+      header("Running"),
+      ui.scroll({ key = "running", height = listH, paddingH = 4, paddingV = 0, gap = 0 }, rows),
+    })
+    bodyH += 1 + HEADER_H + listH
+  end
   local st = TimerSet.state()
   local secs = TimerSet.secs()
   local lead = modeGlyph("hourglass")
@@ -979,6 +1057,8 @@ openTimer = function(from)
   text = ""
   inputGen += 1
   render()
+  timerTick += 1
+  tickTimers(timerTick)
 end
 
 closeTimer = function()
