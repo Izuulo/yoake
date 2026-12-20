@@ -13,6 +13,7 @@ local Calc = require("../config/noctalia/plugins/spotlight/calc")
 local Geom = require("../config/noctalia/plugins/spotlight/geom")
 local Lumen = require("../config/noctalia/plugins/spotlight/lumen")
 local Kitty = require("../config/noctalia/plugins/spotlight/kitty")
+local Grid = require("../config/noctalia/plugins/spotlight/grid")
 
 local failures = 0
 local function check(name, cond)
@@ -512,6 +513,30 @@ do
   check("kitty: no config -> kitty's default opacity", none.background == nil and none.opacity == 1)
   local loop = Kitty.parse(function() return "include kitty.conf\nbackground_opacity 0.5\n" end, getenv)
   check("kitty: an include loop stops", loop.opacity == 0.5)
+end
+
+-- ">apps": the grid of every app (grid.luau)
+do
+  check("grid: >apps opens it", Grid.match(">apps") == "" and Grid.match("> APPS") == "")
+  check("grid: >apps with a search", Grid.match(">apps Fire Fox ") == "Fire Fox")
+  check("grid: not >app or >appsx or apps", Grid.match(">app") == nil and Grid.match(">appsx") == nil
+        and Grid.match("apps") == nil)
+  local C = Grid.COLS
+  local n = 2 * C + 3   -- two full rows and three on the last
+  check("grid: rows", #Grid.rows(n) == 3 and Grid.rows(n)[3][1] == 2 * C + 1 and Grid.rows(n)[3][2] == n)
+  check("grid: right carries to the next row", Grid.step(C, n, "right") == C + 1)
+  check("grid: right stops at the end", Grid.step(n, n, "right") == n)
+  check("grid: left stops at the start", Grid.step(1, n, "left") == 1)
+  check("grid: down a row", Grid.step(2, n, "down") == 2 + C)
+  check("grid: down onto a short last row lands on its last app", Grid.step(2 * C - 1, n, "down") == n)
+  check("grid: down on the last row stays", Grid.step(n, n, "down") == n)
+  check("grid: up on the top row stays", Grid.step(3, n, "up") == 3)
+  check("grid: up a row", Grid.step(C + 3, n, "up") == 3)
+  check("grid: empty grid", Grid.step(1, 0, "down") == 1)
+  check("grid: body grows to VISIBLE_ROWS, then scrolls",
+        Grid.bodyHeight(1) < Grid.bodyHeight(C + 1) and Grid.bodyHeight(100) == Grid.bodyHeight(C * Grid.VISIBLE_ROWS))
+  local sorted = Grid.sortByName({ { id = "b", title = "zed" }, { id = "a", title = "Alacritty" }, { id = "c", title = "btop" } })
+  check("grid: alphabetical, case aside", sorted[1].id == "a" and sorted[2].id == "c" and sorted[3].id == "b")
 end
 
 if failures > 0 then error(failures .. " check(s) failed") end
