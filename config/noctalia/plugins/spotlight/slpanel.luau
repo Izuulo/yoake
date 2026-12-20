@@ -124,6 +124,7 @@ M.COMMANDS = {
   { title = "Open Streamless", route = "", subtitle = "The window, as you left it" },
   { title = "Following", route = "streamless://following", subtitle = "Home with your follows" },
   { title = "Search Twitch", route = "streamless://search?q=", subtitle = "Streamless's search" },
+  { title = "Settings", route = "streamless://settings", subtitle = "Streamless's Settings page" },
 }
 
 function M.commandRows(text)

@@ -96,6 +96,8 @@ do
   eq("open command id", all[1].id, "streamless:")
   local f = S.commandRows("follow")
   eq("filtered command", f[1] and f[1].id, "streamless://following")
+  local st = S.commandRows("settings")
+  eq("settings command", st[1] and st[1].id, "streamless://settings")
 end
 
 -- parse
