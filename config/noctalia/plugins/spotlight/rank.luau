@@ -52,6 +52,30 @@ local function sortStable(list)
 end
 M.sortStable = sortStable
 
+-- A prefixed source's rows as sections: one titled src.section, or, when rows carry a group (fonts.luau: Favourites,
+-- Installed, Get), one per group, ordered by groupAt (then first seen); rows keep their order inside a group.
+function M.groups(list, src)
+  local named, order = {}, {}
+  for _, r in list do
+    local g = r.group or src.section
+    if named[g] == nil then
+      named[g] = {}
+      table.insert(order, { name = g, at = r.groupAt or 0, first = #order + 1 })
+    end
+    table.insert(named[g], r)
+  end
+  table.sort(order, function(a, b)
+    if a.at ~= b.at then return a.at < b.at end
+    return a.first < b.first
+  end)
+  local out = {}
+  for _, g in order do
+    local key = #order == 1 and src.id or (src.id .. ":" .. g.name)
+    table.insert(out, { key = key, title = g.name, rows = take(named[g.name], M.PREFIXED) })
+  end
+  return out
+end
+
 -- answers: { [sourceId] = rows }. order: the sources in display order ({ id, section }).
 -- prefixed: the one source under a prefix (its rows keep their order), or nil for plain search: then each section
 -- is sorted by score and cut to PER_SECTION, and the best row scoring at least TOP_MIN (never a hint row, id "", and
@@ -62,7 +86,7 @@ function M.merge(answers, order, prefixed)
     for _, src in order do
       local list = answers[src.id]
       if src.id == prefixed and list and #list > 0 then
-        table.insert(out, { key = src.id, title = src.section, rows = take(list, M.PREFIXED) })
+        for _, g in M.groups(list, src) do table.insert(out, g) end
       end
     end
     return out

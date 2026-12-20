@@ -539,4 +539,21 @@ do
   check("grid: alphabetical, case aside", sorted[1].id == "a" and sorted[2].id == "c" and sorted[3].id == "b")
 end
 
+do
+  -- a prefixed source whose rows carry groups (fonts.luau): one section per group, by groupAt, order kept inside
+  local src = { id = "fonts", section = "Fonts" }
+  local list = {
+    { id = "font:b", group = "Installed", groupAt = 2 },
+    { id = "get:x", group = "Get", groupAt = 3 },
+    { id = "font:a", group = "Favourites", groupAt = 1 },
+    { id = "font:c", group = "Installed", groupAt = 2 },
+  }
+  local g = Rank.merge({ fonts = list }, { src }, "fonts")
+  check("groups: one section each", #g == 3)
+  check("groups: by groupAt", g[1].title == "Favourites" and g[2].title == "Installed" and g[3].title == "Get")
+  check("groups: order kept inside", g[2].rows[1].id == "font:b" and g[2].rows[2].id == "font:c")
+  local plain = Rank.merge({ fonts = { { id = "a" }, { id = "b" } } }, { src }, "fonts")
+  check("groups: none -> the source's one section", #plain == 1 and plain[1].key == "fonts" and #plain[1].rows == 2)
+end
+
 if failures > 0 then error(failures .. " check(s) failed") end
