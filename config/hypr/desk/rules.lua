@@ -49,7 +49,7 @@ hl.layer_rule({ match = { namespace = "^yoake-mission-control-corner$" }, no_ani
 hl.window_rule({ match = { fullscreen = false }, opacity = "0.92 override" })
 hl.window_rule({ match = { class = "kitty" }, opacity = "1.0 override" })
 hl.window_rule({ match = { class = "^tankobon$" }, opacity = "1.0 override" })
-hl.window_rule({ match = { class = "^nagare$" }, opacity = "1.0 override" })  -- draws its own glass; video stays solid
+hl.window_rule({ match = { class = "^twitchless$" }, opacity = "1.0 override" })  -- draws its own glass; video stays solid
 -- Sober (Roblox): the launcher and the games it runs are all its own window
 hl.window_rule({ match = { class = "^org\\.vinegarhq\\.Sober$" }, opacity = "1.0 override" })
 -- Minecraft (Prism Launcher's instances): com.mojang.minecraft on new versions, Minecraft* on old ones. It leaves alpha

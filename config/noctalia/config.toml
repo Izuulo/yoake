@@ -163,11 +163,11 @@ input_path = "templates/tankobon.json"
 output_path = "$XDG_STATE_HOME/yoake/tankobon-wallpaper.json"
 post_hook = "$HOME/.config/hypr/scripts/palette-sync --tankobon || true"
 
-# nagare (~/Documents/projects/nagare, the Twitch client) in Noctalia's palette: it reads this file and watches it, so
+# twitchless (~/Documents/projects/twitchless, the Twitch client) in Noctalia's palette: it reads this file and watches it, so
 # a wallpaper change recolours a running window. No post_hook: nothing needs a signal.
-[theme.templates.user.yoake_nagare]
-input_path = "templates/nagare-colors.json"
-output_path = "$XDG_STATE_HOME/yoake/nagare-colors.json"
+[theme.templates.user.yoake_twitchless]
+input_path = "templates/twitchless-colors.json"
+output_path = "$XDG_STATE_HOME/yoake/twitchless-colors.json"
 
 # Brave's frame, tabs, toolbar and new-tab page in Noctalia's palette, the one kitty shows: Brave's theme is the
 # unpacked extension in ~/.config/brave-theme (tsukiyo's), whose manifest.json tsukiyo's matugen writes from the
