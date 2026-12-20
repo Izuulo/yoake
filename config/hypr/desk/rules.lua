@@ -55,11 +55,16 @@ hl.window_rule({ match = { class = "^org\\.vinegarhq\\.Sober$" }, opacity = "1.0
 -- below 1 in its own frame (glass, water, sky), so opacity alone still shows the wallpaper: ignore its alpha too
 hl.window_rule({ match = { class = "^(com\\.mojang\\.minecraft|[Mm]inecraft.*)$" }, opacity = "1.0 override", force_rgbx = true })
 hl.window_rule({ match = { title = "Picture(-| )in(-| )[Pp]icture" }, opacity = "1.0 override" })
-local brave_media_sites = { "YouTube", "Twitch", "Netflix", "Crunchyroll", "Disney\\+", "Prime Video", "MyAnimeList(\\.net)?",
-                            "AniList", "pixiv", "Pinterest", "Reddit", "Imgur[^-]*" }
-local brave_media_title = "^(\\(\\d+\\) )?(.+ - )?(" .. table.concat(brave_media_sites, "|") .. ")( - .+)? - Brave$"
-                          .. "|^.+ / X - Brave$"
-hl.window_rule({ match = { class = "^(brave-browser)$", title = brave_media_title }, opacity = "1.0 override" })
+-- video and image sites in the browser: Brave titles a window "<page> - Brave", Zen "<page> — Zen Browser" or just
+-- "<page>", so the browser's own suffix is a parameter
+local media_sites = { "YouTube", "Twitch", "Netflix", "Crunchyroll", "Disney\\+", "Prime Video", "MyAnimeList(\\.net)?",
+                      "AniList", "pixiv", "Pinterest", "Reddit", "Imgur[^-]*" }
+local function media_title(suffix)
+  return "^(\\(\\d+\\) )?(.+ - )?(" .. table.concat(media_sites, "|") .. ")( - .+)?" .. suffix .. "$"
+         .. "|^.+ / X" .. suffix .. "$"
+end
+hl.window_rule({ match = { class = "^(brave-browser)$", title = media_title(" - Brave") }, opacity = "1.0 override" })
+hl.window_rule({ match = { class = "^zen$", title = media_title("( — Zen Browser)?") }, opacity = "1.0 override" })
 
 ---- Placement ----
 hl.window_rule({ match = { float = true, xwayland = false }, center = true })

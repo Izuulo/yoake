@@ -7,7 +7,7 @@ local locked, rep, locked_rep = { locked = true }, { repeating = true }, { locke
 local function bind(keys, action, flags) hl.bind(keys, action, flags) end
 
 local terminal = "kitty"
-local browser  = "brave --password-store=kwallet6"
+local browser  = "zen-browser"
 local editor   = "zeditor"
 local files    = "luciole"
 local SIDE     = ws.side
