@@ -75,7 +75,6 @@ local BODY_MAX_H = 440
 local ANSWER_MAX_H = 520   -- Lumen's answer under the bar grows to this, then scrolls
 local PROMPT_LINE_H = 30   -- a wrapped line of the search field (px(22) text)
 local PROMPT_PAD_V = 8     -- Noctalia's multiline input pads its text this much above and below (Style::spaceSm)
-local CHIP_W = 132         -- the "Ask Lumen" chip before the field, with its gap
 local PROMPT_MAX_LINES = 6
 local LIST_MARGIN = 8   -- Noctalia's scroll pads its content 8 px top and bottom (tsukiyo's list had 6)
 local CONFIRM_SECS = 4
@@ -645,16 +644,11 @@ local function fieldTextWidth(str: string): number
   return (utf8.len(str) or #str) * px(22) * 0.52
 end
 
--- Width the field wraps its text at: the bar less its padding (18 a side) and the chip, less the input's own insets
--- (Input::textViewportWidth: 12 padding + 3 inner, both sides), and 4 to spare so a borderline word counts a line too
--- many rather than too few (too few and the field scrolls its first line out of sight).
+-- Width the field wraps its text at: the bar less its padding (18 a side) and the mode's glyph, less the input's own
+-- insets (Input::textViewportWidth: 12 padding + 3 inner, both sides), and 4 to spare so a borderline word counts a
+-- line too many rather than too few (too few and the field scrolls its first line out of sight).
 local function promptWrapWidth(): number
-  local chip = CHIP_W
-  if noctalia.ext and noctalia.ext.measureText then
-    local ok, w = pcall(noctalia.ext.measureText, "Ask Lumen", { fontSize = px(14) })
-    if ok and w then chip = 10 + 14 + 6 + w + 10 + 10 end
-  end
-  return LIST_W - 18 * 2 - chip - (12 + 3) * 2 - 4
+  return LIST_W - 18 * 2 - px(22) - (12 + 3) * 2 - 4
 end
 
 -- Lines one paragraph wraps to at `avail`: word by word, as the field's text layout breaks it (a word wider than a
@@ -697,15 +691,10 @@ local function barHeight()
   return BAR_H + (promptLines() - 1) * PROMPT_LINE_H
 end
 
--- Lumen's mark before the field while asking: a chip, so it's plain the bar now asks the AI instead of searching.
-local function askChip()
-  return ui.row({ gap = 0, align = "center" }, {
-    ui.row({ paddingH = 10, height = 28, radius = 8, align = "center", gap = 6, fill = "primary/0.9" }, {
-      ui.glyph({ name = "sparkles", size = 14, color = "on_primary" }),
-      ui.label({ text = "Ask Lumen", fontSize = px(14), fontFamily = FONT, color = "on_primary", maxLines = 1 }),
-    }),
-    ui.box({ width = 10 }),
-  })
+-- The mark before the field: the search glyph, or the mode's own in its place (Lumen, Apps, Timer, a command's
+-- argument). The placeholder names the mode; no chip.
+local function modeGlyph(name)
+  return ui.glyph({ name = name, size = px(22), color = "on_surface_variant" })
 end
 
 local function searchBar(placeholder, lead)
@@ -916,7 +905,7 @@ renderLumen = function()
     right = "Copy answer  ↵   ·   Lumen's window  Ctrl ↵   ·   Back  Esc"
   end
   content = {
-    searchBar(chat.busy and "Lumen is answering…" or "Ask a follow-up…", askChip()),
+    searchBar(chat.busy and "Lumen is answering…" or "Ask Lumen a follow-up…", modeGlyph("sparkles")),
     ui.box({ height = 1, fill = "primary/0.5" }),
     ui.scroll({ key = "answer", flexGrow = 1, paddingH = 20, paddingV = 12, gap = 10, stickToBottom = true },
               kids),
@@ -958,17 +947,11 @@ renderTimer = function()
   local body, bodyH = TimerSet.view(timerEnv)
   local st = TimerSet.state()
   local secs = TimerSet.secs()
-  local lead = ui.row({ gap = 8, align = "center" }, {
-    ui.row({ paddingH = 10, height = 28, radius = 8, align = "center", gap = 6, fill = "primary/0.9" }, {
-      ui.glyph({ name = "hourglass", size = 14, color = "on_primary" }),
-      ui.label({ text = "Timer", fontSize = px(14), fontFamily = FONT, color = "on_primary" }),
-    }),
-    ui.box({ width = 10 }),
-  })
+  local lead = modeGlyph("hourglass")
   local left = secs > 0 and ("Start " .. Timers.words(secs) .. (st.label ~= "" and (" · " .. st.label) or ""))
     or "Type how long"
   content = {
-    searchBar("Name (optional)", lead),
+    searchBar("Timer name (optional)", lead),
     ui.box({ height = 1, fill = "outline/0.25" }),
     ui.column({ key = "timerbody", flexGrow = 1, align = "stretch" }, { body }),
     ui.box({ height = 1, fill = "outline/0.25" }),
@@ -1092,13 +1075,7 @@ renderGrid = function()
   local started = os.clock()
   local n = #gridApps
   if gridSel > n then gridSel = math.max(n, 1) end
-  local lead = ui.row({ gap = 8, align = "center" }, {
-    ui.row({ paddingH = 10, height = 28, radius = 8, align = "center", gap = 6, fill = "primary/0.9" }, {
-      ui.glyph({ name = "layout-grid", size = 14, color = "on_primary" }),
-      ui.label({ text = "Apps", fontSize = px(14), fontFamily = FONT, color = "on_primary" }),
-    }),
-    ui.box({ width = 10 }),
-  })
+  local lead = modeGlyph("layout-grid")
   local bodyH = Grid.bodyHeight(n)
   local body
   if n == 0 then
@@ -1331,22 +1308,17 @@ render = function()
   local targetH = barHeight()
   local lead
   if argRow then
-    -- the argument field: the command as a chip before it (Raycast's argument boxes)
-    lead = ui.row({ gap = 8, align = "center" }, {
-      ui.row({ paddingH = 10, height = 28, radius = 8, align = "center", gap = 6, fill = "primary/0.9" }, {
-        ui.glyph({ name = argRow.glyph or "forms", size = 14, color = "on_primary" }),
-        ui.label({ text = argRow.argName or argRow.title, fontSize = px(14), fontFamily = FONT, color = "on_primary",
-                   maxLines = 1, maxWidth = 260 }),
-      }),
-      ui.box({ width = 10 }),
-    })
+    -- the argument field: the command's glyph before it, and its name (with what to type) as the placeholder
+    lead = modeGlyph(argRow.glyph or "forms")
   elseif composing then
-    lead = askChip()
+    lead = modeGlyph("sparkles")
   else
-    lead = ui.glyph({ name = "search", size = px(22), color = "on_surface_variant" })
+    lead = modeGlyph("search")
   end
-  local cardList = { searchBar(argRow and (argRow.argHint or "Search")
-                               or (composing and "Ask anything…" or "Spotlight Search"), lead) }
+  local argName = argRow and (argRow.argName or argRow.title)
+  local argText = argRow and ((argRow.argHint and argRow.argHint ~= argName) and (argName .. ": " .. argRow.argHint)
+                              or (argName .. "…"))
+  local cardList = { searchBar(argText or (composing and "Ask Lumen…" or "Spotlight Search"), lead) }
   if #body > 0 then
     local bodyH = math.min(math.max(rowsH, showSide and PREVIEW_MIN_H or 0), BODY_MAX_H)
     if actionsOn then bodyH = math.max(bodyH, math.min(BODY_MAX_H, 30 + 12 + 38 * #actList)) end
