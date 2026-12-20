@@ -595,7 +595,7 @@ local function advanced()
     end), "root:" .. id))
   end
   table.insert(kids, ui.label({ text = "Prefixes still reach each one: , quicklinks · ; snippets · $ scripts · > actions · "
-                                       .. "@ windows · / files · = calculator · ! web · ? Lumen · ~ Tankobon",
+                                       .. "@ windows · / files · = calculator · ! web · ? Lumen · ~ Tankobon · # Streamless",
                                 fontSize = 11, fontFamily = FONT, color = "on_surface_variant", maxWidth = 760 }))
   table.insert(kids, heading("Fallback commands"))
   table.insert(kids, ui.label({ text = "Listed under every search as “Use … with”, and selected when nothing else "
