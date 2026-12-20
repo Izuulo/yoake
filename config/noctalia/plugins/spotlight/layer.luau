@@ -1010,10 +1010,10 @@ end
 -- Enter will start.
 renderTimer = function()
   local body, bodyH = TimerSet.view(timerEnv)
-  local running, left = runningTimers(os.time())
+  local running, leftOf = runningTimers(os.time())
   if #running > 0 then
     local rows = {}
-    for _, t in running do table.insert(rows, timerRow(t, left)) end
+    for _, t in running do table.insert(rows, timerRow(t, leftOf)) end
     local listH = math.min(#running, TIMERS_SHOWN) * TIMER_ROW_H + 2 * LIST_MARGIN
     body = ui.column({ key = "timerwrap", align = "stretch" }, {
       body,
