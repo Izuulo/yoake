@@ -1,6 +1,6 @@
 --!nonstrict
 -- Streamless in Spotlight, the pure half (streamless.luau runs `streamless-query` and opens links): formatting and the
--- rows for # (live follows, then offline), #name (your follows that match, then "Search Twitch for …"), #> (commands)
+-- rows for # (live follows, recently watched, then offline), #name (your follows that match, then "Search Twitch for …"), #> (commands)
 -- and the plain search (up to 3 live follows that match). Channels are streamless-query's objects
 -- (streamless/src/livejson.h): login, name, live, game, title, viewers, uptime, avatar, thumbnail, link, web.
 local Tk = require("./tkpanel.luau")
@@ -76,6 +76,55 @@ function M.followRows(channels, offlineMax)
   end
   for i = 1, math.min(#off, offlineMax or 20) do table.insert(live, off[i]) end
   return live
+end
+
+-- An unfinished video from `streamless-query recent`: Enter picks it up where it was left.
+function M.videoRow(v)
+  local bits = {}
+  if v.name and v.name ~= "" then table.insert(bits, v.name) end
+  local left = M.uptime(v.left)
+  if left ~= "" then table.insert(bits, left .. " left") end
+  return { id = v.link or ("streamless://video/" .. tostring(v.id)), title = v.title or "Video",
+           subtitle = table.concat(bits, " · "), glyph = "player-play", web = v.web,
+           altHint = v.web and "Open on twitch.tv" or nil }
+end
+
+-- # on its own, with history: live follows, then recently watched (channels not already listed live, unfinished
+-- videos; at most recentMax), then the offline follows that weren't just listed (at most offlineMax).
+function M.homeRows(channels, recent, offlineMax, recentMax)
+  local out, seen = {}, {}
+  local off = {}
+  for _, c in channels or {} do
+    if c.live then
+      table.insert(out, M.row(c))
+      seen[c.login] = true
+    else
+      table.insert(off, c)
+    end
+  end
+  local n = 0
+  for _, r in recent or {} do
+    if n >= (recentMax or 6) then break end
+    if r.kind == "video" then
+      table.insert(out, M.videoRow(r))
+      n += 1
+    elseif r.kind == "channel" and not seen[r.login] then
+      local row = M.row(r)
+      if not r.live then row.subtitle = "Recently watched" end
+      table.insert(out, row)
+      seen[r.login] = true
+      n += 1
+    end
+  end
+  local shown = 0
+  for _, c in off do
+    if shown >= (offlineMax or 20) then break end
+    if not seen[c.login] then
+      table.insert(out, M.row(c))
+      shown += 1
+    end
+  end
+  return out
 end
 
 -- #name: your follows that match (live ones a step ahead), best first, then "Search Twitch for …".

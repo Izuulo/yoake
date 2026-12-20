@@ -1,7 +1,8 @@
 --!nonstrict
 -- # Streamless, through `streamless-query` (read-only JSON; the running app keeps live.json fresh, so live answers
 --   with no network) and streamless:// links (streamless/src/links.h). Rows: slpanel.luau.
---   #               your follows: Live now (avatar, game · viewers · uptime), then offline
+--   #               your follows live now (avatar, game · viewers · uptime), recently watched channels and
+--                   unfinished videos (`streamless-query recent`), then the offline follows
 --   #name           your follows that match, then "Search Twitch for …" (Streamless's search)
 --   #> following    Streamless's commands
 --   name            (no prefix) up to 3 live follows that match, never the Top Hit
@@ -46,12 +47,16 @@ function M.query(term, done, prefixed, guard)
     if res.error then
       done({ S.errorRow(res.error) })
     elseif q.mode == "follows" then
-      local rows = S.followRows(res.channels, 30)
-      if #rows == 0 then
-        rows = { { id = "", title = "No follows yet", subtitle = "Follow channels in Streamless (the heart)",
-                   glyph = "heart" } }
-      end
-      done(rows)
+      noctalia.runAsync({ BIN, "recent", "--limit", "12" }, guard(function(r2)
+        local ok, v = pcall(noctalia.json.decode, r2 and r2.stdout or "")
+        local recent = ok and type(v) == "table" and v.recent or {}
+        local rows = S.homeRows(res.channels, recent, 30, 6)
+        if #rows == 0 then
+          rows = { { id = "", title = "No follows yet", subtitle = "Follow channels in Streamless (the heart)",
+                     glyph = "heart" } }
+        end
+        done(rows)
+      end))
     else
       done(S.filterRows(res.channels, q.text, 8))
     end

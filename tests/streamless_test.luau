@@ -106,6 +106,30 @@ eq("parse error", S.parse({ error = { kind = "login", message = "Log in" } }).er
 check("parse junk", S.parse("nope").error ~= nil)
 eq("missing binary row", S.errorRow({ kind = "missing" }).title, "streamless-query isn't installed")
 
+-- # with history: live follows, recently watched (channels not listed live, unfinished videos), offline follows
+do
+  local follows = { ch("alpha", true, 500), ch("bravo", false), ch("charlie", false) }
+  local recent = {
+    { kind = "channel", login = "alpha", name = "Alpha", live = true, link = "streamless://channel/alpha" },
+    { kind = "video", id = "123", title = "a long vod", name = "Bravo", left = 3 * 3600 + 5 * 60,
+      link = "streamless://video/123", web = "https://www.twitch.tv/videos/123" },
+    { kind = "channel", login = "bravo", name = "Bravo", live = false, link = "streamless://channel/bravo" },
+    { kind = "channel", login = "delta", name = "Delta", live = false, link = "streamless://channel/delta" },
+  }
+  local rows = S.homeRows(follows, recent, 10, 6)
+  eq("home count", #rows, 5)
+  eq("home live first", rows[1].id, "streamless://channel/alpha")
+  eq("home video", rows[2].id, "streamless://video/123")
+  eq("home video subtitle", rows[2].subtitle, "Bravo · 3h 05m left")
+  eq("home video glyph", rows[2].glyph, "player-play")
+  eq("home recent channel", rows[3].id, "streamless://channel/bravo")
+  eq("home recent subtitle", rows[3].subtitle, "Recently watched")
+  eq("home non-follow", rows[4].id, "streamless://channel/delta")
+  eq("home offline follow last", rows[5].id, "streamless://channel/charlie")
+  eq("home recent cap", #S.homeRows(follows, recent, 10, 1), 4)
+  eq("home no history", #S.homeRows(follows, nil, 10, 6), 3)
+end
+
 if failures > 0 then
   error(failures .. " streamless test(s) failed")
 end
