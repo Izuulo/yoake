@@ -11,10 +11,11 @@ local M = {}
 M.NAME = 4                         -- the fourth Tab stop: the bar
 M.MAX = 99 * 3600 + 59 * 60 + 59
 
-local st = { h = 0, m = 0, s = 0, unit = 1, label = "", gen = 0 }
+-- shown: the digits a field shows after it was remade to drop what isn't one (nil: its number, zero-padded)
+local st = { h = 0, m = 0, s = 0, unit = 1, label = "", gen = 0, shown = nil }
 
 function M.start()
-  st = { h = 0, m = 0, s = 0, unit = 1, label = "", gen = 0 }
+  st = { h = 0, m = 0, s = 0, unit = 1, label = "", gen = 0, shown = nil }
 end
 
 function M.state() return st end
@@ -25,16 +26,19 @@ end
 
 local FIELDS = { "h", "m", "s" }
 
--- What was typed into field i: digits only, at most two; anything else leaves it as it was. -> the number now in it
+-- What was typed into field i: digits only, the last two. -> the number now in it, and whether the field shows
+-- something else (a letter, a third digit): then it's remade showing just those digits, the caret at the end.
 function M.type(i, raw)
-  local digits = tostring(raw or ""):gsub("%D", "")
-  if digits == "" then
-    st[FIELDS[i]] = 0
-  else
-    st[FIELDS[i]] = tonumber(digits:sub(-2)) or 0
-  end
+  raw = tostring(raw or "")
+  local digits = raw:gsub("%D", ""):sub(-2)
+  st[FIELDS[i]] = tonumber(digits) or 0
   st.unit = i
-  return st[FIELDS[i]]
+  local remake = digits ~= raw
+  if remake then
+    st.shown = digits
+    st.gen += 1
+  end
+  return st[FIELDS[i]], remake
 end
 
 function M.setLabel(text)
@@ -44,6 +48,7 @@ end
 -- Tab: hours → minutes → seconds → name → hours. gen changes so the fields are made anew, the current one focused.
 function M.nextUnit()
   st.unit = (st.unit % M.NAME) + 1
+  st.shown = nil
   st.gen += 1
 end
 
@@ -54,6 +59,7 @@ function M.move(dir)
   local to = math.clamp(u + dir, 1, M.NAME)
   if to ~= u then
     st.unit = to
+    st.shown = nil
     st.gen += 1
   end
 end
@@ -64,6 +70,7 @@ function M.adjust(dir)
   if i > 3 then return end
   local top = i == 1 and 99 or 59
   st[FIELDS[i]] = math.clamp(st[FIELDS[i]] + dir, 0, top)
+  st.shown = nil
   st.gen += 1
 end
 
@@ -83,12 +90,14 @@ function M.view(env)
   local function field(i, unitName)
     local on = st.unit == i
     local v = st[FIELDS[i]]
+    local fixed = on and st.shown ~= nil   -- remade after a non-digit: its digits as typed, caret after them
     return ui.column({ key = "f" .. i, align = "center", gap = 6 }, {
       ui.row({ height = 72, paddingH = 12, radius = 14, align = "center", justify = "center",
                fill = on and "primary/0.14" or "on_surface/0.05" }, {
-        ui.input({ key = "t" .. i .. ":" .. st.gen, value = v > 0 and string.format("%02d", v) or "",
+        ui.input({ key = "t" .. i .. ":" .. st.gen,
+                   value = fixed and st.shown or (v > 0 and string.format("%02d", v) or ""),
                    placeholder = "00", fontSize = 40, frameVisible = false, width = 74,
-                   focus = on or nil, selectAll = on or nil,
+                   focus = on or nil, selectAll = (on and not fixed) or nil,
                    onChange = function(t) env.change(i, t) end, onSubmit = env.submit }),
       }),
       ui.label({ text = unitName, fontSize = 11, fontFamily = env.font, color = on and "primary" or "on_surface_variant",
