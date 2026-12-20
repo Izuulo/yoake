@@ -1,6 +1,7 @@
 --!nonstrict
 -- > Actions (also in plain search): the desktop's jobs, the same as yoake's keys, Raycast's window management on the
--- window under Spotlight, and Spotlight's own settings. ">" alone lists them all.
+-- window under Spotlight, and Spotlight's own settings. ">" alone lists them all; ">apps" is the grid of every app
+-- (layer.luau, grid.luau).
 -- Screenshot and colour picker wait a moment so Spotlight has faded before they freeze the screen. Restart, Shut Down
 -- and Log Out ask for a second Enter (Spotlight Settings → Advanced turns that off).
 local Rank = require("./rank.luau")
@@ -20,6 +21,8 @@ local ACTIONS = {
   { "shutdown", "Shut Down", "power off poweroff", "power", "noctalia msg session shutdown" },
   -- grows the card into the timer setter (timerset.luau) instead of running a command
   { "timer", "Timer", "countdown alarm remind stopwatch minutes", "hourglass", nil },
+  -- grows the card into the grid of every app (">apps", grid.luau) instead of running a command
+  { "apps", "Show All Apps", "launchpad applications grid all apps", "layout-grid", nil },
   { "theme", "Toggle Dark / Light", "theme mode colours colors appearance", "contrast", "noctalia msg theme-mode-toggle" },
   { "wall-random", "Random Wallpaper", "wallpaper background", "photo", "noctalia msg wallpaper-random" },
   { "wall-picker", "Wallpaper Picker", "wallpaper background", "photo", "noctalia msg panel-open wallpaper" },
@@ -82,6 +85,7 @@ end
 
 function M.activate(row0)
   if row0.id == "timer" then return { timer = true } end
+  if row0.id == "apps" then return { grid = true } end
   for _, a in ACTIONS do
     if a[1] == row0.id then noctalia.runAsync(a[5]) end
   end

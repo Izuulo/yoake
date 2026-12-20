@@ -70,6 +70,17 @@ spot_submap("spotlight-timer", function()
     hl.bind("Left", exec(spot("left")), rep)   -- the field to the left
     hl.bind("Right", exec(spot("right")), rep)   -- the field to the right (from seconds: the name)
 end)
+-- ">apps", the grid of every app: ← → (with ↑ ↓) move through it, even while a search is typed; Backspace on an
+-- empty bar goes back to the search
+local function grid_keys(backspace)
+    return function()
+        search_keys(false, backspace)()
+        hl.bind("Left", exec(spot("left")), rep)   -- the app before
+        hl.bind("Right", exec(spot("right")), rep)   -- the app after
+    end
+end
+spot_submap("spotlight-grid", grid_keys(false))
+spot_submap("spotlight-grid-empty", grid_keys(true))
 -- Tankobon's face (`~` in Spotlight): the layer moves between these as it changes. Escape goes back (out of the show,
 -- a folder, then the face) without leaving the submap: the layer does that once it's back in the search (the close
 -- keys above still always leave it).

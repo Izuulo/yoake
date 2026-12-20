@@ -23,6 +23,7 @@ local Web = require("./web.luau")
 local Lumen = require("./lumen.luau")
 local TimerSet = require("./timerset.luau")
 local Timers = require("./timers.luau")
+local Grid = require("./grid.luau")
 
 -- Display order of the sections.
 local SOURCES = {
@@ -119,8 +120,15 @@ local sideSeq = -1
 -- "> Timer": the card is the timer setter (timerset.luau); timerFrom is the search to go back to
 local timerOn = false
 local timerFrom = ""
+-- ">apps": every app as a grid of icons (grid.luau), the bar its search. gridApps: the apps shown, gridSel the selected
+-- one; gridGen drops an answer for an older search.
+local gridOn = false
+local gridApps = {}
+local gridSel = 1
+local gridGen = 0
 
 local render, run, activate, activateRow, paint, renderLumen, startLumen, renderTimer, openTimer, closeTimer
+local openGrid, closeGrid, gridSearch, renderGrid
 
 -- Tankobon's face (face.luau): `~` typed into an empty search, or Ctrl+Enter on a Tankobon show, grows the card into
 -- it; the bar is its search box. Back (Escape, Backspace on an empty bar, the arrow) leaves it for the text it was
@@ -205,7 +213,8 @@ local function close()
   closing = true
   wantMap("reset", true)
   -- the search, for "Keep last search" (Settings → General) on the next open
-  pcall(noctalia.state.set, "lastSearch", { text = argRow and argFrom or (asking and ("?" .. text) or text), at = noctalia.nowMs() })
+  local last = argRow and argFrom or (asking and ("?" .. text) or (gridOn and (">apps " .. text) or text))
+  pcall(noctalia.state.set, "lastSearch", { text = last, at = noctalia.nowMs() })
   pcall(noctalia.state.set, "closing", noctalia.nowMs())
   after(math.max(0.4, 0.2 / Card.SPEED + 0.3), hideAll)
   retarget(openP, 0, 200, "inOutQuad", noctalia.nowMs())
@@ -473,6 +482,8 @@ local function setSubmap()
     want = text == "" and "spotlight-face" or (Face.arrowsOurs() and "spotlight-face-show" or "spotlight-face-typing")
   elseif argRow or (asking and not lumen) then
     want = text == "" and "spotlight-nested-empty" or "spotlight-nested"
+  elseif gridOn then
+    want = text == "" and "spotlight-grid-empty" or "spotlight-grid"   -- ← → move through the grid
   elseif timerOn and TimerSet.state().unit ~= TimerSet.NAME then
     want = "spotlight-timer"   -- ← → move between the fields
   elseif actionsOn or output or confirm or crashed or lumen or timerOn then
@@ -504,6 +515,10 @@ local function onChange(newText)
   if faceOn then
     Face.setText(text)
     setSubmap()
+    return
+  end
+  if gridOn then
+    gridSearch()
     return
   end
   if timerOn then
@@ -546,6 +561,10 @@ local function onSubmit(_text)
   end
   if timerOn then
     if TimerSet.submit() then close() end
+    return
+  end
+  if gridOn then
+    activateRow(gridApps[gridSel], false, nil)
     return
   end
   if lumen then
@@ -986,6 +1005,163 @@ closeTimer = function()
   run()
 end
 
+-- ---- ">apps": every app as a grid (grid.luau) ----
+
+-- The apps for the bar's text: all of them by name with nothing typed, else apps.luau's matches, ranked as in the
+-- search (aliases, frecency, hidden commands: commands.luau). Waits for the app list on a cold open.
+gridSearch = function()
+  gridGen += 1
+  local mine = gridGen
+  local term = noctalia.string.trim(text)
+  gridSel = 1
+  Apps.whenLoaded(guarded("grid", function()
+    if mine ~= gridGen or not gridOn then return end
+    local function done(rows)
+      if mine ~= gridGen or not gridOn then return end
+      rows = rows or {}
+      for _, r in rows do r.source = "apps" end
+      rows = Commands.adjust(rows, term, P, Ctx.usage, os.time())
+      local list = {}
+      for _, r in rows do
+        if r.id ~= "" then table.insert(list, r) end
+      end
+      gridApps = term == "" and Grid.sortByName(list) or Rank.sortStable(list)
+      gridSel = 1
+      touched = os.clock()
+      render()
+    end
+    if term == "" then
+      done(Apps.all())
+    else
+      Apps.query(term, done, true, function(fn) return guarded("grid", fn) end)
+    end
+  end))
+  render()
+end
+
+-- Icons are looked up a few at a time: the first paint of ~150 apps mustn't spend Noctalia's 25 ms on icon lookups.
+-- One not looked up yet shows the app glyph, and the grid paints again a moment later with the next batch.
+local gridIconsQueued = false
+local function gridIcon(name, started)
+  local k = Grid.ICON .. ":" .. tostring(name)
+  if icons[k] ~= nil or os.clock() - started < 0.006 then return iconPath(name, Grid.ICON), true end
+  if not gridIconsQueued then
+    gridIconsQueued = true
+    after(0, guarded("grid", function()
+      gridIconsQueued = false
+      if gridOn then render() end
+    end))
+  end
+  return nil, false
+end
+
+-- One app: its icon and its name under it, on a tile the selection fills (the rows' primary).
+local function gridCell(r, index, started)
+  local selected = index == gridSel
+  local fg = selected and "on_primary" or "on_surface"
+  local path, known = gridIcon(r.icon, started)
+  local icon
+  if path then
+    icon = ui.image({ path = path, width = Grid.ICON, height = Grid.ICON, fit = "contain" })
+  else
+    icon = ui.row({ width = Grid.ICON, height = Grid.ICON, align = "center", justify = "center" }, {
+      ui.glyph({ name = r.glyph or "app-window", size = 40, color = fg, opacity = known and 1 or 0.4 }),
+    })
+  end
+  return ui.column({
+    key = "cell:" .. index, width = Grid.CELL_W, height = Grid.CELL_H, radius = 14, paddingH = 6, paddingV = 10,
+    gap = 8, align = "center", justify = "start", fill = selected and "primary/0.9" or nil,
+    onClick = guarded("click", function()
+      gridSel = index
+      activateRow(r, false, nil)
+    end),
+    onHover = guarded("hover", function(hovered)
+      if hovered ~= false and not closing and gridSel ~= index and os.clock() - touched > HOVER_QUIET then
+        gridSel = index
+        render()
+      end
+    end),
+  }, {
+    icon,
+    ui.label({ text = r.title or "", fontSize = px(13), fontFamily = FONT, color = fg, maxLines = 2,
+               maxWidth = Grid.CELL_W - 12, textAlign = "center" }),
+  })
+end
+
+renderGrid = function()
+  local started = os.clock()
+  local n = #gridApps
+  if gridSel > n then gridSel = math.max(n, 1) end
+  local lead = ui.row({ gap = 8, align = "center" }, {
+    ui.row({ paddingH = 10, height = 28, radius = 8, align = "center", gap = 6, fill = "primary/0.9" }, {
+      ui.glyph({ name = "layout-grid", size = 14, color = "on_primary" }),
+      ui.label({ text = "Apps", fontSize = px(14), fontFamily = FONT, color = "on_primary" }),
+    }),
+    ui.box({ width = 10 }),
+  })
+  local bodyH = Grid.bodyHeight(n)
+  local body
+  if n == 0 then
+    local term = noctalia.string.trim(text)
+    body = ui.column({ key = "grid", height = bodyH, align = "center", justify = "center" }, {
+      ui.label({ text = term == "" and "Reading apps…" or ("No apps match “" .. term .. "”"), fontSize = px(15),
+                 fontFamily = FONT, color = "on_surface_variant" }),
+    })
+  else
+    local lines = {}
+    for i, span in Grid.rows(n) do
+      local cells = {}
+      for j = span[1], span[2] do table.insert(cells, gridCell(gridApps[j], j, started)) end
+      table.insert(lines, ui.row({ key = "gridrow:" .. i, height = Grid.CELL_H, gap = 0, align = "start" }, cells))
+    end
+    body = ui.scroll({ key = "grid", height = bodyH, paddingH = Grid.PAD, paddingV = Grid.PAD, gap = 0,
+                       revealKey = "cell:" .. gridSel }, lines)
+  end
+  local r = gridApps[gridSel]
+  local left = r and (r.title .. ((r.subtitle and r.subtitle ~= "Application") and ("  ·  " .. r.subtitle) or ""))
+    or (n .. " apps")
+  content = {
+    searchBar("Search apps", lead),
+    ui.box({ height = 1, fill = "outline/0.25" }),
+    body,
+    ui.box({ height = 1, fill = "outline/0.25" }),
+    ui.row({ key = "footer", height = FOOTER_H, paddingH = 16, align = "center", gap = 10 }, {
+      ui.glyph({ name = "layout-grid", size = 14, color = "on_surface_variant" }),
+      ui.label({ text = left, fontSize = px(12), fontFamily = FONT, color = "on_surface_variant", maxLines = 1,
+                 flexGrow = 1 }),
+      ui.label({ text = "Open  ↵   ·   Move  ← ↑ ↓ →   ·   Back  Esc", fontSize = px(12), fontFamily = FONT,
+                 color = "on_surface_variant", opacity = 0.8, maxLines = 1 }),
+    }),
+  }
+  local now = noctalia.nowMs()
+  retarget(cardW, Grid.width(), 180, "outQuart", now)
+  retarget(cardH, BAR_H + 1 + bodyH + 1 + FOOTER_H, 180, "outQuart", now)
+  paint()
+  setSubmap()
+end
+
+-- term: the search to start with (">apps fire" opens it on "fire"). Back (Escape, Backspace on an empty bar) goes
+-- to an empty search.
+openGrid = function(term)
+  gridOn = true
+  seq += 1   -- answers still coming for the search are dropped
+  answers, flat = {}, {}
+  actionsOn, confirm = false, nil
+  gridApps, gridSel = {}, 1
+  text = term or ""
+  inputGen += 1
+  gridSearch()
+end
+
+closeGrid = function()
+  gridOn = false
+  gridGen += 1
+  gridApps = {}
+  text = ""
+  inputGen += 1
+  run()
+end
+
 local function renderCrash()
   content = {
     searchBar("Spotlight Search", ui.glyph({ name = "alert-triangle", size = px(22), color = "error" })),
@@ -1088,6 +1264,10 @@ render = function()
   end
   if timerOn then
     renderTimer()
+    return
+  end
+  if gridOn then
+    renderGrid()
     return
   end
   local sections
@@ -1247,6 +1427,13 @@ run = function()
   homeShown = false
   actionsOn = false
   confirm = nil
+  if not argRow and not asking and not gridOn then
+    local term = Grid.match(text)
+    if term then
+      openGrid(term)
+      return
+    end
+  end
   if not asking and text:sub(1, 1) == "?" and BY_ID.lumen and not argRow then
     asking = true
     text = (text:sub(2):gsub("^%s+", ""))
@@ -1383,6 +1570,10 @@ activateRow = function(r, alt, args)
     openTimer(text)
     return
   end
+  if type(res) == "table" and res.grid then
+    openGrid("")
+    return
+  end
   if type(res) == "table" and res.lumen ~= nil then
     startLumen(res.lumen)
     return
@@ -1465,6 +1656,8 @@ local function back()
     lumenLeave()
   elseif timerOn then
     closeTimer()
+  elseif gridOn then
+    closeGrid()
   elseif argRow then
     leaveArg()
   elseif asking then
@@ -1525,8 +1718,18 @@ local ipc = guarded("ipc", function(event, payload)
     render()
     return
   end
+  if gridOn and (event == "up" or event == "down" or event == "left" or event == "right" or event == "alt") then
+    if event == "alt" then
+      activateRow(gridApps[gridSel], true, nil)
+      return
+    end
+    gridSel = Grid.step(gridSel, #gridApps, event)
+    touched = os.clock()
+    render()
+    return
+  end
   if event == "escape" or event == "backspace" then
-    if event == "backspace" and not argRow and not asking then return end
+    if event == "backspace" and not argRow and not asking and not gridOn then return end
     back()
   elseif event == "down" or event == "up" then
     local dir = event == "down" and 1 or -1
