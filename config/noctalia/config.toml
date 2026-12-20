@@ -173,6 +173,23 @@ input_path = "templates/brave-theme.json"
 output_path = "$XDG_STATE_HOME/yoake/brave-theme.json"
 post_hook = "$HOME/.config/hypr/scripts/palette-sync --brave || true"
 
+# Zen's interface and its own pages (about:, settings) in Noctalia's palette, the one kitty shows: Noctalia's
+# community Zen stylesheets (yoake's copies), rendered into files only this profile owns. zen-theme imports them at
+# the top of every Zen profile's userChrome.css / userContent.css and turns on the pref that makes Zen read them;
+# a new palette shows after Zen restarts. Web pages keep their own colours. Synchronous hooks: both entries run
+# zen-theme, which must not edit a profile twice at once.
+[theme.templates.user.yoake_zen_chrome]
+input_path = "templates/zen-userChrome.css"
+output_path = "$XDG_STATE_HOME/yoake/zen/zen-userChrome.css"
+post_hook = "$HOME/.config/hypr/scripts/zen-theme || true"
+hook_async = false
+
+[theme.templates.user.yoake_zen_content]
+input_path = "templates/zen-userContent.css"
+output_path = "$XDG_STATE_HOME/yoake/zen/zen-userContent.css"
+post_hook = "$HOME/.config/hypr/scripts/zen-theme || true"
+hook_async = false
+
 # Lock screen: the wallpaper sharp and a little darker, a bold monospace clock (HH:MM) in the upper third of the main
 # screen (DP-3) with the date small and dim under it, and a slim password field low in the middle that only warns
 # about Caps Lock. The vertical screen (DP-1) shows just the wallpaper: its login box is turned off (enabled = false;

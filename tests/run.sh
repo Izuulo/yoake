@@ -29,6 +29,7 @@ python3 -I "$R/tests/wallsync_test.py" 2>&1 | tail -1 | grep -q '^OK' || bad "te
 
 # palette-sync's Claude theme (Noctalia's palette over matugen's) and its template
 python3 -I "$R/tests/palette_sync_test.py" 2>&1 | tail -1 | grep -q '^OK' || bad "tests/palette_sync_test.py"
+python3 -I "$R/tests/zen_theme_test.py" 2>&1 | tail -1 | grep -q '^OK' || bad "tests/zen_theme_test.py"
 
 # Hyprland never animates the wallpaper layers (its slide moved the whole wallpaper during a change: the "jump")
 for ns in noctalia-wallpaper quickshell:wallfx 'skwd-paper.*' linux-wallpaperengine; do
