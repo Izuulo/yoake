@@ -3,7 +3,7 @@ name = "Spotlight"
 version = "2.0.0"
 plugin_api = 60
 icon = "search"
-description = "yoake's launcher, Raycast-style: a search bar that unfolds out of the top bar (or floats) and grows into results, a preview and actions. Aliases, hotkeys, favourites, quicklinks, snippets, script commands and fallbacks in its own Settings window; a font switcher. = @ > / ! ~ ? , ; $ &"
+description = "yoake's launcher, Raycast-style: a search bar that unfolds out of the top bar (or floats) and grows into results, a preview and actions. Aliases, hotkeys, favourites, quicklinks, snippets, script commands and fallbacks in its own Settings window; a font switcher. = @ > / ! ~ # ? , ; $ &"
 
 # Super / Super+Space: `noctalia msg plugin yoake/spotlight:svc all open` (svc.luau shows the layer and enters
 # Hyprland's "spotlight" submap, which sends Escape / ↑ / ↓ / Ctrl+Enter to the layer: layers get no keys of their own).

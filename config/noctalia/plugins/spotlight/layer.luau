@@ -4,7 +4,7 @@
 -- in Auto), a card in the upper part of the screen. The screen around it is dimmed. Just the search bar when it opens
 -- (or favourites and suggestions: Settings → When opened); typing grows it into sections (Top Hit first), the
 -- preview of the selected row and a footer naming what Enter and Ctrl+K do.
--- A symbol first searches one thing: = @ > / ! ~ ? , ; $ &. ↑ ↓ pick a row, Enter runs it, Ctrl+Enter its other
+-- A symbol first searches one thing: = @ > / ! ~ # ? , ; $ &. ↑ ↓ pick a row, Enter runs it, Ctrl+Enter its other
 -- action, Ctrl+K lists all its actions, Tab types an argument for it (a quicklink's search, a script's arguments),
 -- Ctrl+, opens Spotlight Settings, Escape or a click outside closes. Each kind of result is a module next to this
 -- one (apps.luau, windows.luau, ...); rank.luau turns their answers into sections, commands.luau applies aliases,
@@ -17,6 +17,7 @@ local Ctx = require("./ctx.luau")
 local Prefs = require("./prefs.luau")
 local Commands = require("./commands.luau")
 local TkPreview = require("./tkpreview.luau")
+local Streamless = require("./streamless.luau")
 local Scripts = require("./scripts.luau")
 local Apps = require("./apps.luau")
 local Web = require("./web.luau")
@@ -37,6 +38,7 @@ local SOURCES = {
   require("./files.luau"),
   Web,
   require("./tankobon.luau"),
+  Streamless,
   Lumen,
   require("./calc.luau"),
   Timers,
@@ -53,7 +55,7 @@ end
 local PRIMARY = {
   apps = "Open Application", windows = "Switch to Window", actions = "Run", quicklinks = "Open Quicklink",
   snippets = "Paste Snippet", scripts = "Run Script", files = "Open", web = "Open in Browser", calc = "Copy Answer",
-  lumen = "Ask Lumen", tankobon = "Open", fallback = "Search", timers = "Start Timer", fonts = "Use Font",
+  lumen = "Ask Lumen", tankobon = "Open", streamless = "Open in Streamless", fallback = "Search", timers = "Start Timer", fonts = "Use Font",
 }
 
 Ctx.refresh()
@@ -340,6 +342,7 @@ end
 local function hasDetail(r)
   if r == nil or r.id == "" then return false end
   if r.source == "tankobon" and (r.itemId ~= nil or r.malId ~= nil) then return true end
+  if r.source == "streamless" and r.login ~= nil and r.live then return true end
   if r.font ~= nil or r.nerd ~= nil then return true end
   if r.previewText ~= nil or r.link ~= nil then return true end
   return r.script ~= nil and type(r.script.description) == "string" and r.script.description ~= ""
@@ -385,6 +388,7 @@ end
 
 local function preview(r)
   if r.source == "tankobon" and (r.itemId ~= nil or r.malId ~= nil) then return tankobonPreview(r) end
+  if r.source == "streamless" and r.login ~= nil and r.live then return Streamless.preview(r, PREVIEW_W, FONT) end
   if r.font ~= nil or r.nerd ~= nil then return fontPreview(r) end
   local path = iconPath(r.icon, 192)
   local w = PREVIEW_W - 40
