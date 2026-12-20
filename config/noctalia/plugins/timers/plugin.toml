@@ -11,7 +11,7 @@ description = "Countdown timers in the bar, started from Spotlight (\"timer 10m 
 id = "svc"
 entry = "svc.luau"
 
-# The soonest timer as a ring and its countdown; hidden while none runs. Put "yoake/timers:timers" in a bar section.
+# Each timer as a ring and its countdown, side by side (soonest first); hidden while none runs. Put "yoake/timers:timers" in a bar section.
 # Click opens the panel below; right-click pauses or resumes the soonest.
 [[widget]]
 id = "timers"
