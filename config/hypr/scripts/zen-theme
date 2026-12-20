@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""zen-theme: make every Zen profile load the stylesheets Noctalia renders from its palette.
+
+config.toml's yoake_zen_chrome and yoake_zen_content templates render Zen's interface and its own pages (about:,
+settings) in Noctalia's colours, the ones kitty shows, into $XDG_STATE_HOME/yoake/zen/; their post_hook runs this.
+For each Zen profile (a folder with prefs.js right under ~/.config/zen or ~/.zen) it puts an @import of each file at
+the top of chrome/userChrome.css and chrome/userContent.css, keeping what else is there, and turns on
+toolkit.legacyUserProfileCustomizations.stylesheets in user.js so Zen reads them. It also sets Zen's interface and
+web pages to Noctalia's dark or light mode (the first line of the rendered chrome stylesheet names it), so the
+stylesheets' dark/light palettes follow Noctalia, not the GTK colour scheme every desktop shares. Files are only
+written on a change.
+Zen reads them at start: a new palette shows after Zen restarts. Web pages keep their own colours.
+
+  zen-theme          set up every profile (does nothing without Zen profiles)
+"""
+import glob
+import os
+import re
+import sys
+
+HOME = os.path.expanduser("~")
+STATE = os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state")
+CSS_DIR = os.path.join(STATE, "yoake", "zen")
+ROOTS = [os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "zen"),
+         os.path.join(HOME, ".zen")]
+PREF = "toolkit.legacyUserProfileCustomizations.stylesheets"
+DARK_PREF = "ui.systemUsesDarkTheme"  # Zen's interface: 1 dark, 0 light
+CONTENT_PREF = "layout.css.prefers-color-scheme.content-override"  # web pages: 0 dark, 1 light
+SHEETS = ("userChrome.css", "userContent.css")
+
+
+def profiles(roots=ROOTS):
+    return sorted(os.path.dirname(p) for r in roots for p in glob.glob(os.path.join(glob.escape(r), "*", "prefs.js")))
+
+
+def write_if_changed(path, text):
+    try:
+        if open(path).read() == text:
+            return False
+    except OSError:
+        pass
+    tmp = path + ".zen-theme"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, path)
+    return True
+
+
+def read(path):
+    try:
+        return open(path).read()
+    except OSError:
+        return ""
+
+
+def mode(css_dir=CSS_DIR):
+    """Noctalia's mode, "dark" or "light", from the rendered chrome stylesheet -> None if it doesn't say."""
+    m = re.search(r"Noctalia mode (dark|light)\b", read(os.path.join(css_dir, "zen-userChrome.css"))[:200])
+    return m.group(1) if m else None
+
+
+def setup(profile, css_dir=CSS_DIR):
+    """Import Noctalia's stylesheets in one profile -> True if it changed a file."""
+    changed = False
+    chrome = os.path.join(profile, "chrome")
+    os.makedirs(chrome, exist_ok=True)
+    for name in SHEETS:
+        src = os.path.join(css_dir, "zen-" + name)
+        line = f'@import "{src}";'
+        path = os.path.join(chrome, name)
+        rest = [l for l in read(path).splitlines() if src not in l]
+        # @import has to come before every other rule
+        changed |= write_if_changed(path, "\n".join([line] + rest) + "\n")
+    prefs = {PREF: "true"}
+    m = mode(css_dir)
+    if m:
+        prefs[DARK_PREF] = "1" if m == "dark" else "0"
+        prefs[CONTENT_PREF] = "0" if m == "dark" else "1"
+    path = os.path.join(profile, "user.js")
+    rest = [l for l in read(path).splitlines() if not any(f'"{k}"' in l for k in prefs)]
+    ours = [f'user_pref("{k}", {v});' for k, v in prefs.items()]
+    changed |= write_if_changed(path, "\n".join(rest + ours) + "\n")
+    return changed
+
+
+def main(argv):
+    if argv and argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    for p in profiles():
+        setup(p)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
