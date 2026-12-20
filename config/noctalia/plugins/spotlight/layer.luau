@@ -1114,8 +1114,12 @@ renderGrid = function()
       for j = span[1], span[2] do table.insert(cells, gridCell(gridApps[j], j, started)) end
       table.insert(lines, ui.row({ key = "gridrow:" .. i, height = Grid.CELL_H, gap = 0, align = "start" }, cells))
     end
-    body = ui.scroll({ key = "grid", height = bodyH, paddingH = Grid.PAD, paddingV = Grid.PAD, gap = 0,
-                       revealKey = "cell:" .. gridSel }, lines)
+    -- the scroll pads its content 8 px top and bottom and 4 a side of its own (LIST_MARGIN), and grows to fit its
+    -- content unless something holds it: a column of the body's height, the scroll filling it
+    body = ui.column({ key = "gridbody", height = bodyH, align = "stretch" }, {
+      ui.scroll({ key = "grid", flexGrow = 1, paddingH = Grid.PAD - 4, paddingV = Grid.PAD - LIST_MARGIN, gap = 0,
+                  revealKey = "cell:" .. gridSel }, lines),
+    })
   end
   local r = gridApps[gridSel]
   local left = r and (r.title .. ((r.subtitle and r.subtitle ~= "Application") and ("  ·  " .. r.subtitle) or ""))
