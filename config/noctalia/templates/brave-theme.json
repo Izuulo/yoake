@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Kitty Glass (Noctalia)",
+  "version": "1.0",
+  "description": "yoake: Brave's frame, tabs, toolbar and new-tab page in Noctalia's palette, the one kitty shows (config/noctalia/templates/brave-theme.json, installed by palette-sync).",
+  "theme": {
+    "colors": {
+      "frame": [{{ colors.terminal_background.default.rgb_csv }}],
+      "frame_inactive": [{{ colors.terminal_background.default.rgb_csv }}],
+      "frame_incognito": [{{ colors.surface_container_lowest.default.rgb_csv }}],
+      "frame_incognito_inactive": [{{ colors.surface_container_lowest.default.rgb_csv }}],
+      "background_tab": [{{ colors.terminal_background.default.rgb_csv }}],
+      "background_tab_inactive": [{{ colors.terminal_background.default.rgb_csv }}],
+      "toolbar": [{{ colors.surface_container.default.rgb_csv }}],
+      "toolbar_text": [{{ colors.on_surface.default.rgb_csv }}],
+      "toolbar_button_icon": [{{ colors.on_surface.default.rgb_csv }}],
+      "tab_text": [{{ colors.on_surface.default.rgb_csv }}],
+      "tab_background_text": [{{ colors.on_surface_variant.default.rgb_csv }}],
+      "tab_background_text_inactive": [{{ colors.outline.default.rgb_csv }}],
+      "bookmark_text": [{{ colors.on_surface.default.rgb_csv }}],
+      "omnibox_background": [{{ colors.surface_container_highest.default.rgb_csv }}],
+      "omnibox_text": [{{ colors.on_surface.default.rgb_csv }}],
+      "ntp_background": [{{ colors.terminal_background.default.rgb_csv }}],
+      "ntp_text": [{{ colors.on_surface.default.rgb_csv }}],
+      "ntp_link": [{{ colors.primary.default.rgb_csv }}],
+      "ntp_header": [{{ colors.primary.default.rgb_csv }}],
+      "button_background": [{{ colors.primary.default.rgb_csv }}, 0.0]
+    },
+    "tints": {
+      "buttons": [-1, -1, -1]
+    },
+    "properties": {
+      "ntp_background_alignment": "bottom"
+    }
+  }
+}

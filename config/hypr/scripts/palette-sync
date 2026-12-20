@@ -18,9 +18,15 @@ palette change; wallsync runs it again after each skwd-daemon apply.
   palette-sync --dry    print the matugen command instead of running it
   palette-sync --claude only install Noctalia's Claude theme (the yoake_claude template's post_hook)
   palette-sync --tankobon only install Noctalia's Tankobon colours (the yoake_tankobon template's post_hook)
+  palette-sync --brave  only install Noctalia's Brave theme (the yoake_brave template's post_hook)
 
 Tankobon gets the same treatment as the Claude app: its Wallpaper theme reads ~/.config/tankobon/wallpaper.json,
 which matugen writes, and this puts the one Noctalia rendered ($XDG_STATE_HOME/yoake/tankobon-wallpaper.json) over it.
+
+So does Brave: its theme is the unpacked extension in ~/.config/brave-theme (tsukiyo's, loaded once in
+brave://extensions), whose manifest.json matugen writes. This puts the one Noctalia rendered
+($XDG_STATE_HOME/yoake/brave-theme.json) over it and drops Brave's compiled copy, so the next Brave start (or the
+reload arrow in brave://extensions) shows kitty's colours. tsukiyo's next matugen run puts its own back.
 """
 import json
 import os
@@ -35,6 +41,8 @@ MATUGEN_CONFIG = os.path.join(HOME, ".config", "matugen", "config.toml")
 CLAUDE_THEME = os.path.join(STATE, "yoake", "claude-desktop-theme.json")
 CLAUDE_THEMES_DIR = os.path.join(HOME, ".config", "Claude", "themes.d")
 TANKOBON_COLOURS = os.path.join(STATE, "yoake", "tankobon-wallpaper.json")
+BRAVE_THEME = os.path.join(STATE, "yoake", "brave-theme.json")
+BRAVE_DST = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "brave-theme", "manifest.json")
 TANKOBON_DST = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "tankobon", "wallpaper.json")
 
 
@@ -107,6 +115,38 @@ def install_tankobon_colours(src=TANKOBON_COLOURS, dst=TANKOBON_DST):
     return True
 
 
+def install_brave_theme(src=BRAVE_THEME, dst=BRAVE_DST):
+    """Put Noctalia's Brave theme in place of matugen's -> True if it changed the file.
+
+    Does nothing without the theme's folder, or when Noctalia's file is missing or isn't a whole theme manifest (a
+    render in progress): the theme Brave has stays. On a change it writes atomically and deletes "Cached Theme.pak",
+    Brave's compiled copy, so Brave rebuilds the theme from the new manifest."""
+    folder = os.path.dirname(dst)
+    if not os.path.isdir(folder):
+        return False
+    try:
+        text = open(src).read()
+        d = json.loads(text)
+        if not isinstance(d["theme"]["colors"]["frame"], list):
+            return False
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    try:
+        if open(dst).read() == text:
+            return False
+    except OSError:
+        pass
+    tmp = dst + ".palette-sync"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, dst)
+    try:
+        os.remove(os.path.join(folder, "Cached Theme.pak"))
+    except OSError:
+        pass
+    return True
+
+
 def main(argv):
     if argv and argv[0] in ("-h", "--help"):
         print(__doc__)
@@ -117,9 +157,13 @@ def main(argv):
     if argv and argv[0] == "--tankobon":
         install_tankobon_colours()
         return 0
+    if argv and argv[0] == "--brave":
+        install_brave_theme()
+        return 0
     if not os.path.exists(MATUGEN_CONFIG) or not shutil.which("matugen"):
         install_claude_theme()
         install_tankobon_colours()
+        install_brave_theme()
         return 0
     try:
         palette = json.load(open(PALETTE))
@@ -135,9 +179,10 @@ def main(argv):
     r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=60)
     if r.returncode:
         print(f"palette-sync: matugen failed: {r.stderr.strip()}", file=sys.stderr)
-    # after matugen, which has just written its own Claude theme and Tankobon colours
+    # after matugen, which has just written its own Claude theme, Tankobon colours and Brave theme
     install_claude_theme()
     install_tankobon_colours()
+    install_brave_theme()
     return r.returncode
 
 
