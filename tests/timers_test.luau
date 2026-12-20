@@ -98,6 +98,17 @@ do
   check("two digits at most (the last two)", Set.state().m == 23)
   Set.type(2, "")
   check("emptied field is 0", Set.state().m == 0)
+  local gen = Set.state().gen
+  local v, remake = Set.type(2, "4a")
+  check("a letter remakes the field with just the digits", v == 4 and remake and Set.state().shown == "4"
+        and Set.state().gen == gen + 1)
+  v, remake = Set.type(2, "45")
+  check("digits alone leave the field as typed", v == 45 and not remake)
+  v, remake = Set.type(2, "456")
+  check("a third digit remakes it with the last two", v == 56 and remake and Set.state().shown == "56")
+  Set.nextUnit()
+  check("moving on forgets what the field showed", Set.state().shown == nil)
+  Set.type(2, "")
   Set.type(1, "99"); Set.type(2, "90")
   check("90 minutes still counts", Set.secs() == 99 * 3600 + 5400 or Set.secs() == Set.MAX)
   Set.start()

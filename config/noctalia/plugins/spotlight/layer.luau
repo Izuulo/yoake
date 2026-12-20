@@ -931,7 +931,7 @@ local timerEnv = {
   font = FONT,
   change = function(i, t)
     guarded("timer", function()
-      TimerSet.type(i, t)
+      TimerSet.type(i, t)   -- a non-digit (or a third digit) remakes the field without it
       render()
     end)()
   end,
@@ -944,7 +944,7 @@ local timerEnv = {
 
 -- The timers already going, under the setter: each one's name, time left, a bar of how much has gone by, and
 -- pause / resume, restart and cancel (yoake/timers' service does them; the list is re-read once it has).
-local TIMER_ROW_H = 58
+local TIMER_ROW_H = 52
 local TIMERS_SHOWN = 4   -- rows before the list scrolls
 local timerTick = 0       -- the running list's once-a-second redraw; a new one stops the old
 
@@ -982,18 +982,17 @@ local function timerRow(t, left)
     return ui.button({ glyph = glyph, variant = "ghost", controlSize = "sm", tooltip = tip,
                        onClick = guarded("timer", function() timerSend(event, t.id) end) })
   end
-  return ui.column({ key = "run:" .. t.id, height = TIMER_ROW_H, paddingH = 14, justify = "center", gap = 6 }, {
-    ui.row({ align = "center", gap = 8 }, {
-      ui.glyph({ name = paused and "player-pause" or "hourglass", size = px(16), color = "on_surface_variant" }),
-      ui.label({ text = name, fontSize = px(14), fontFamily = FONT, color = "on_surface", maxLines = 1, flexGrow = 1 }),
-      ui.label({ text = Timers.clock(secs) .. (paused and "  paused" or ""), fontSize = px(14), fontFamily = FONT,
-                 fontWeight = "medium", color = paused and "on_surface_variant" or "on_surface", maxLines = 1 }),
-      btn(paused and "player-play" or "player-pause", paused and "Resume" or "Pause", "toggle"),
-      btn("rotate-clockwise", "Restart", "restart"),
-      btn("x", "Cancel", "cancel"),
+  return ui.row({ key = "run:" .. t.id, height = TIMER_ROW_H, paddingH = 14, align = "center", gap = 12 }, {
+    ui.ring({ progress = math.clamp(1 - secs / t.total, 0, 1), fill = paused and "on_surface_variant" or "primary",
+              track = "on_surface/0.12", thickness = 3, width = px(26), height = px(26) }),
+    ui.column({ gap = 1, flexGrow = 1 }, {
+      ui.label({ text = Timers.clock(secs), fontSize = px(17), fontFamily = FONT, fontWeight = "medium",
+                 color = paused and "on_surface_variant" or "on_surface", maxLines = 1 }),
+      ui.label({ text = name, fontSize = px(12), fontFamily = FONT, color = "on_surface_variant", maxLines = 1 }),
     }),
-    ui.progress({ progress = math.clamp(1 - secs / t.total, 0, 1), fill = paused and "on_surface_variant" or "primary",
-                  track = "primary/0.18", radius = 3, height = 4 }),
+    btn(paused and "player-play" or "player-pause", paused and "Resume" or "Pause", "toggle"),
+    btn("rotate-clockwise", "Restart", "restart"),
+    btn("x", "Cancel", "cancel"),
   })
 end
 
