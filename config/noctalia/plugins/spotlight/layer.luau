@@ -1457,6 +1457,9 @@ render = function()
     lead = modeGlyph(argRow.glyph or "forms")
   elseif composing then
     lead = modeGlyph("sparkles")
+  elseif parsed.source == "web" or (real and selected.source == "web") then
+    -- ! Web, or the web search row picked: Enter hands the text to the browser, so a globe in place of the lens
+    lead = modeGlyph("world")
   else
     lead = modeGlyph("search")
   end
