@@ -213,10 +213,10 @@ yoake shares a home folder with tsukiyo, so Noctalia is set up not to write anyt
   colour (noncurses), because kitty's palette, which ncurses colours live in, is reset on every wallpaper change.
   `TERMFX_SCHEME` (`config/hypr/desk/env.lua`) points the termfx clock (<kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>A</kbd>)
   at Noctalia's primary instead of Caelestia's, and the clock repaints when the scheme changes
-- the Wooting keyboard's keys follow the wallpaper too (tsukiyo's `wooting-sync`). The Control Center's **Keyboard RGB**
-  tile ([`plugins/keyboard`](config/noctalia/plugins/keyboard)) or Spotlight's `> Toggle Keyboard Wallpaper Colours`
-  turns that off, which brings back the keyboard's own lighting and its Fn layer colours: the firmware can't show those
-  while software paints the keys
+- the Wooting keyboard's keys follow the wallpaper too (tsukiyo's `wooting-sync`). The Control Center's keyboard tile
+  ([`plugins/keyboard`](config/noctalia/plugins/keyboard)) or Spotlight's `> Next Keyboard Lighting` goes through
+  **Theme**, **Theme + Fn** (holding <kbd>Fn</kbd> shows the Fn layer's own colours from Wootility, which painted
+  colours otherwise cover) and **Own** (the keyboard's own lighting)
 - no GNOME colour-scheme sync, no setup wizard, no plugin downloads or auto-updates
 - KDE's polkit agent and KWallet stay in charge. Noctalia's encrypted storage keeps its key in
   `~/.local/state/noctalia/storage.key` instead of the Secret Service.

@@ -1,12 +1,13 @@
 id = "yoake/keyboard"
 name = "Keyboard RGB"
-version = "1.0.0"
+version = "1.1.0"
 plugin_api = 60
 icon = "keyboard"
-description = "A Control Center tile that turns the Wooting keyboard's wallpaper colours on and off (tsukiyo's wooting-sync)."
+description = "A Control Center tile that switches the Wooting keyboard between wallpaper colours, those with the Fn layer's own while Fn is held, and its own lighting (tsukiyo's wooting-sync)."
 
-# On = every key in the wallpaper's accent. Off = the keyboard's own lighting from Wootility, the only way to see its Fn
-# layer colours: while software paints the keys, the firmware shows that on every layer.
+# Keys: Theme = every key in the wallpaper's accent, on every layer (the firmware lets painted colours cover them all).
+# Keys: Theme + Fn = the same, but holding Fn shows the Fn layer's colours from Wootility (`wooting-sync fn` reads them
+# out of the keyboard and paints them). Keys: Own = always the keyboard's own lighting.
 # config.toml's [[control_center.shortcuts]] puts it on the Home tab as "yoake/keyboard:sync".
 [[shortcut]]
 id = "sync"
