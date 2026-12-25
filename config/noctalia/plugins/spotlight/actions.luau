@@ -26,6 +26,9 @@ local ACTIONS = {
   -- grows the card into the grid of every app (">apps", grid.luau) instead of running a command
   { "apps", "Show All Apps", "launchpad applications grid all apps", "layout-grid", nil },
   { "theme", "Toggle Dark / Light", "theme mode colours colors appearance", "contrast", "noctalia msg theme-mode-toggle" },
+  -- notifies which way it went; the Control Center's Keyboard RGB tile (plugins/keyboard) is the same switch
+  { "keyboard", "Toggle Keyboard Wallpaper Colours", "wooting rgb lighting theme colors fn", "keyboard",
+    "~/.local/bin/tm wooting toggle" },
   { "wall-random", "Random Wallpaper", "wallpaper background", "photo", "noctalia msg wallpaper-random" },
   { "wall-picker", "Wallpaper Picker", "wallpaper background", "photo", "noctalia msg panel-open wallpaper" },
   { "skwd", "skwd's Full Picker", "wallpaper background skwd views wallhaven workshop", "layout-grid", "skwd wall toggle" },
