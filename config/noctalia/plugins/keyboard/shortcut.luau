@@ -1,21 +1,29 @@
 --!nonstrict
--- The tile: lit while the keys follow the wallpaper; a click flips it. wooting-sync keeps the state in a file ("off",
--- anything else or no file = on), which `tm wooting` and tsukiyo's own toggle write too, so it's read again each second
--- while the Control Center is open. Greyed out where wooting-sync isn't installed.
+-- The tile: a click goes to the next of wooting-sync's three modes. Its state file ("on", "fn" or "off"; no file = on) is
+-- also written by `tm wooting` and tsukiyo's own toggle, so it's read again each second while the Control Center is
+-- open. Greyed out where wooting-sync isn't installed.
 local BIN = noctalia.expandPath("~/.local/bin/wooting-sync")
 local STATE = noctalia.expandPath("~/.local/state/yomichi/wooting-sync")
 local busy = false
 
-local function isOn()
+-- { label, lit }
+local MODES = {
+  on = { "Keys: Theme", true },
+  fn = { "Keys: Theme + Fn", true },
+  off = { "Keys: Own", false },
+}
+
+local function mode()
   local text = noctalia.fileExists(STATE) and noctalia.readFile(STATE) or ""
-  return text:match("^%s*(.-)%s*$") ~= "off"
+  return MODES[text:match("^%s*(.-)%s*$")] or MODES.on
 end
 
 local function render()
-  shortcut.setLabel("Keyboard RGB")
+  local m = mode()
+  shortcut.setLabel(m[1])
   shortcut.setIcon("keyboard", "keyboard-off")
   shortcut.setEnabled(noctalia.fileExists(BIN))
-  shortcut.setActive(isOn())
+  shortcut.setActive(m[2])
 end
 
 function update()
@@ -25,7 +33,7 @@ end
 function onClick()
   if busy then return end
   busy = true
-  local started = noctalia.runAsync({ BIN, isOn() and "off" or "on" }, function(result)
+  local started = noctalia.runAsync({ BIN, "cycle" }, function(result)
     busy = false
     if result.exitCode ~= 0 then
       local err = (result.stderr or ""):match("^%s*(.-)%s*$")
