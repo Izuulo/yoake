@@ -36,6 +36,18 @@ end = ["yoake/claude:rings", "media", "notifications", "clipboard", "network", "
 [widget.audio_visualizer.actions]
 left = "panel-toggle control-center media"
 
+# The Control Center's Home tiles (six at most): Noctalia's defaults, with the Wooting's wallpaper colours on/off
+# (plugins/keyboard) in place of the power profile.
+[control_center]
+shortcuts = [
+    { type = "wifi" },
+    { type = "bluetooth" },
+    { type = "caffeine" },
+    { type = "nightlight" },
+    { type = "notification" },
+    { type = "yoake/keyboard:sync" },
+]
+
 [shell]
 # no first-run wizard: it would ask for choices this file already makes
 setup_wizard_enabled = false
@@ -83,10 +95,10 @@ key_file = "~/.local/state/noctalia/storage.key"
 
 # Plugins: only my own, from this repo (config/noctalia/plugins, a local path source); nothing from GitHub, no
 # auto-updates. spotlight is the launcher, tankobon its ~ panel, keys the /keys list in Noctalia's launcher, claude
-# the bar's rings, timers the bar's countdowns.
+# the bar's rings, timers the bar's countdowns, keyboard the Control Center's Keyboard RGB tile.
 [plugins]
 auto_update = "none"
-enabled = ["yoake/glass", "yoake/spotlight", "yoake/tankobon", "yoake/keys", "yoake/claude", "yoake/timers", "yoake/jobs"]
+enabled = ["yoake/glass", "yoake/spotlight", "yoake/tankobon", "yoake/keys", "yoake/claude", "yoake/timers", "yoake/jobs", "yoake/keyboard"]
 
 [[plugins.source]]
 name = "yoake"
