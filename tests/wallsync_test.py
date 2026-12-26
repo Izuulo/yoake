@@ -637,6 +637,77 @@ class WidenScript(unittest.TestCase):
             del os.environ["YOAKE_WIDEN_DAILY_LIMIT"]
         self.assertEqual(self.w.spent(time.strftime("%Y-%m")), (80.0, 2))
 
+    def picture(self, name, frame=None, both=True, rough=False):
+        """A 640x360 widened picture of a 220 px wide original: a sky with a full-height tree inside the original,
+        and, with FRAME (px painted beyond the original before it), panels on both sides or only the left one."""
+        from PIL import Image, ImageDraw
+        im = Image.linear_gradient("L").resize((640, 360))
+        im = Image.merge("RGB", (im.point(lambda v: 120 + v // 4), im.point(lambda v: 200 + v // 8),
+                                 im.point(lambda v: 240 - v // 8)))
+        d = ImageDraw.Draw(im)
+        d.rectangle((300, 0, 330, 360), fill=(50, 40, 40))
+        if frame is not None:
+            for box in ((0, 0, 209 - frame, 360), (430 + frame, 0, 640, 360))[:2 if both else 1]:
+                d.rectangle(box, fill=(90, 140, 190))
+                if rough:                                # a detailed panel: scenery that happens to have a hard edge
+                    for x in range(box[0], box[2], 6):
+                        d.line((x, 0, x, 360), fill=(40, 90, 60), width=3)
+        path = os.path.join(self.tmp.name, name)
+        im.save(path)
+        return path
+
+    def test_plain_panels_on_both_sides_are_a_frame(self):
+        self.assertTrue(self.w.framed(self.picture("a.png", frame=30), 220))
+        self.assertTrue(self.w.framed(self.picture("b.png", frame=0), 220))   # right at the original's edges
+
+    def test_scenery_is_not_a_frame(self):
+        self.assertFalse(self.w.framed(self.picture("a.png"), 220))
+        self.assertFalse(self.w.framed(self.picture("b.png", frame=30, both=False), 220))
+        self.assertFalse(self.w.framed(self.picture("c.png", frame=30, rough=True), 220))
+
+    def api(self, sample):
+        """Stands in for the API: takes the job, returns SAMPLE (a file). The bodies it was sent are in self.sent."""
+        self.sent = []
+
+        def request(url, key, body=None):
+            if body is not None:
+                self.sent.append(body)
+                return {"id": "1", "polling_url": "poll", "cost": 40}
+            return {"status": "Ready", "result": {"sample": "file://" + sample}}
+        self.w.request = request
+        self.w.api_key = lambda: "key"
+        self.w.time.sleep = lambda s: None
+        self.w.JOBS = os.path.join(self.tmp.name, "jobs")
+
+    def tall(self):
+        from PIL import Image
+        img = os.path.join(self.tmp.name, "tall.png")
+        Image.new("RGB", (220, 360), (120, 200, 240)).save(img)
+        return img
+
+    def test_a_framed_result_is_refused_but_logged_and_kept_aside(self):
+        img = self.tall()
+        self.api(self.picture("framed.png", frame=30))
+        with self.assertRaisesRegex(self.w.Failed, "frame"):
+            self.w.widen(img, 640, 360, "high")
+        out = self.w.cache_path(img, 640, 360, "high")
+        self.assertFalse(os.path.exists(out))            # so widening it again asks FLUX again
+        self.assertTrue(os.path.isfile(out[:-len(".png")] + ".rejected.png"))
+        self.assertEqual(self.w.spent(time.strftime("%Y-%m")), (40.0, 1))   # it was paid for all the same
+
+    def test_a_good_result_is_cached_and_logged(self):
+        img = self.tall()
+        self.api(self.picture("good.png"))
+        out = self.w.widen(img, 640, 360, "high")
+        self.assertEqual(out, self.w.cache_path(img, 640, 360, "high"))
+        self.assertTrue(os.path.isfile(out))
+        self.assertEqual(self.w.spent(time.strftime("%Y-%m")), (40.0, 1))
+
+    def test_flux_is_asked_to_paint_to_the_edges(self):
+        self.api(self.picture("good.png"))
+        self.w.widen(self.tall(), 640, 360, "high")
+        self.assertIn("edges", self.sent[0]["prompt"])
+
 
 if __name__ == "__main__":
     unittest.main()
