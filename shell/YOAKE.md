@@ -85,6 +85,7 @@ end of the class. New source files go in `meson.build` next to the file they ext
   up until the maps are on the GPU (the six newest are kept); a change with no variable, a failed command (retried
   after 20 s), a colour wallpaper or a missing texture plays a plain fade instead. yoake sets it to
   `wallsync outline` (wallfx's cached cut-out, else `wallfx choose`).
+  If the wallpaper is changed again meanwhile, the waiting change is dropped when its maps arrive.
 - Noctalia's progress is eased (EaseInOutCubic); the shader undoes that, since each phase has its own curve.
 - Files (yoake's own): `src/shell/render/programs/wallpaper_outline_program.{h,cpp}` (the shader and
   `drawWallpaperOutline`), `src/shell/wallpaper/wallpaper_outline.{h,cpp}` (`WallpaperOutlineMaps`: the command and

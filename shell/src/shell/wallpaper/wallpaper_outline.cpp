@@ -3,6 +3,7 @@
 
 #include "shell/wallpaper/wallpaper_outline.h"
 
+#include "config/config_service.h"
 #include "config/config_types.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
@@ -297,6 +298,12 @@ void Wallpaper::onOutlineMapsReady(const std::string& path) {
         || instance->pendingPath != path
         || instance->nextSourceKind != WallpaperSourceKind::Image
         || instance->surface == nullptr) {
+      continue;
+    }
+    if (m_config != nullptr && m_config->getWallpaperPath(instance->connectorName) != path) {
+      // Changed again while the maps were made, back to the shown wallpaper or on to one still loading.
+      discardPendingWallpaper(*instance);
+      updateRendererState(*instance);
       continue;
     }
     TransitionParams params;
