@@ -164,7 +164,9 @@ Labs' [FLUX Outpainting](https://docs.bfl.ai/flux_tools/flux_outpainting), which
 replaces the file (same name and date, so favourites and tags stay, and the picker's thumbnails show it whole) and the
 original is kept as its pair in `~/.local/share/yoake/wallpaper-pairs`. When it's done both screens switch at once
 (the original on the portrait screen, the widened picture on the landscape one) and a notification says so; from then
-on, applying it from either picker puts its original on portrait screens. Its card has an **Expanded** tag and
+on, applying it from either picker puts its original on portrait screens. Now and then FLUX paints plain panels beside
+the picture instead of more of the scene; such a result is refused with a notification and the picture stays as it was
+(FLUX still charges for it). Its card has an **Expanded** tag and
 **Show original**, which puts the original on every screen. From a terminal: `wallsync widen [--check] PICTURE`,
 `wallsync original PICTURE`, `wallsync unwiden PICTURE` (undo). The API key goes in `~/.config/yoake/bfl-key`;
 [`config/hypr/scripts/widen`](config/hypr/scripts/widen) has the other settings (`fast` mode, a daily limit) and

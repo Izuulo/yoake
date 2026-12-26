@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """widen: a portrait picture, widened to a landscape screen's shape by Black Forest Labs' FLUX Outpainting.
 
-The picture is scaled to the canvas's height and centred, and the model paints the sides (no prompt). Results are
-cached by the picture's content and the canvas size, so each picture is paid for once per screen size.
+The picture is scaled to the canvas's height and centred, and the model paints the sides. Results are cached by the
+picture's content and the canvas size, so each picture is paid for once per screen size. Now and then the model paints
+plain panels beside the picture, like a frame, instead of more of the scene: such a result (paid for all the same) is
+refused and kept in the cache as NAME.rejected.png, and widening the picture again asks for a new one.
 
   widen IMAGE WxH            print the widened picture's path: the cached one, or a new one (about 30 s, costs credits)
   widen --cached IMAGE WxH   print it only if it is cached already; exit 1 otherwise (never calls the API)
@@ -32,6 +34,13 @@ LOG = os.path.join(CACHE, "spent.log")
 # Running jobs, one JSON file each, for yoake's bar widget (plugins/jobs); tsukiyo's upscale writes there too
 JOBS = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "wallpaper-jobs")
 EXPECTED = {"high": 35, "fast": 8}   # s a widening usually takes, for the estimate while the API gives no progress
+# What the model is asked for (the API calls prompts experimental: it may not follow it closely)
+PROMPT = ("Continue the scene to the left and right edges of the canvas as one full-bleed wide picture: the same "
+          "background, objects, lighting and art style carry on across the whole width, with no borders, frames or "
+          "plain panels at the sides.")
+SEAM_STEP = 10     # a brightness step between two neighbouring columns that counts as an edge (0..255)
+SEAM_ROWS = 0.7    # the share of the height such an edge runs along to be a frame's (scenery: up to 0.57)
+PLAIN = 1.0        # the mean step inside a frame's panel, at most (0..255)
 
 
 class Failed(Exception):
@@ -133,7 +142,7 @@ class Job:
 
 
 def prepared(image, w, h):
-    """IMAGE as a JPEG scaled to the canvas's height (narrower than the canvas), base64."""
+    """IMAGE as a JPEG scaled to the canvas's height (narrower than the canvas): (base64, its width)."""
     from PIL import Image
     with Image.open(image) as im:
         im.seek(0)
@@ -142,7 +151,31 @@ def prepared(image, w, h):
         im = im.resize((iw, h), Image.LANCZOS)
         buf = io.BytesIO()
         im.save(buf, "JPEG", quality=95)
-    return base64.b64encode(buf.getvalue()).decode()
+    return base64.b64encode(buf.getvalue()).decode(), iw
+
+
+def framed(path, inner):
+    """Did the model paint a frame? PATH is a widened picture whose middle INNER px are the original: True when the
+    sides both have a hard edge from top to bottom with a plain panel beyond it."""
+    from PIL import Image, ImageChops
+    with Image.open(path) as im:
+        im = im.convert("RGB")
+    w, h = im.size
+    r, g, b = ImageChops.difference(im.crop((0, 0, w - 1, h)), im.crop((1, 0, w, h))).split()
+    step = ImageChops.lighter(ImageChops.lighter(r, g), b)   # column x: the step from x to x + 1
+    edge = step.point(lambda v: 255 if v > SEAM_STEP else 0).resize((w - 1, 1), Image.BOX).tobytes()
+    mean = [sum(step.crop((x, 0, x + 1, h)).tobytes()) / h for x in range(w - 1)]
+    side = (w - inner) // 2 + 2                              # the painted px on each side, and the join itself
+
+    def panel(columns):
+        """COLUMNS go from the picture's outer edge inwards: is there a seam, and only plain columns before it?"""
+        for i, x in enumerate(columns):
+            if edge[x] >= SEAM_ROWS * 255:
+                before = columns[:max(0, i - 2)]             # less the seam's own soft edge
+                return bool(before) and sum(mean[c] for c in before) / len(before) <= PLAIN
+        return False
+
+    return panel(range(side)) and panel(range(w - 2, w - 2 - side, -1))
 
 
 def widen(image, w, h, mode):
@@ -158,8 +191,9 @@ def widen(image, w, h, mode):
 
 
 def _widen(image, w, h, mode, key, out, progress):
+    data, inner = prepared(image, w, h)
     job = request(f"{API}/flux-tools/outpainting-v1", key,
-                  {"input_image": prepared(image, w, h), "width": w, "height": h, "mode": mode, "output_format": "png"})
+                  {"input_image": data, "width": w, "height": h, "mode": mode, "output_format": "png", "prompt": PROMPT})
     poll = job.get("polling_url") or f"{API}/get_result?id={job.get('id')}"
     deadline = time.time() + POLL_FOR
     while True:
@@ -186,9 +220,14 @@ def _widen(image, w, h, mode, key, out, progress):
             f.write(r.read())
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise Failed(f"couldn't download the widened picture: {e}") from None
-    os.replace(tmp, out)
+    bad = framed(tmp, inner)
+    kept = os.path.splitext(out)[0] + ".rejected.png" if bad else out
+    os.replace(tmp, kept)
     with open(LOG, "a", encoding="utf-8") as f:
-        f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')}\t{job.get('cost', '')}\t{os.path.basename(out)}\n")
+        f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')}\t{job.get('cost', '')}\t{os.path.basename(kept)}\n")
+    if bad:
+        raise Failed("FLUX painted a plain frame around it instead of more of the scene. The original is unchanged; "
+                     "widening it again (paid again) may work.")
     return out
 
 
