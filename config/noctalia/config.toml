@@ -181,6 +181,14 @@ post_hook = "$HOME/.config/hypr/scripts/palette-sync --tankobon || true"
 input_path = "templates/streamless-colors.json"
 output_path = "$XDG_STATE_HOME/yoake/streamless-colors.json"
 
+# Loomoth (the T3 Code fork) in Noctalia's palette, as glass: a T3 Code theme file whose CSS makes the page's own layers
+# see-through. palette-sync puts it in Loomoth's themes folder, which the app watches, so a wallpaper change recolours
+# a running window.
+[theme.templates.user.yoake_loomoth]
+input_path = "templates/loomoth-theme.json"
+output_path = "$XDG_STATE_HOME/yoake/loomoth-theme.json"
+post_hook = "$HOME/.config/hypr/scripts/palette-sync --loomoth || true"
+
 # Brave's frame, tabs, toolbar and new-tab page in Noctalia's palette, the one kitty shows: Brave's theme is the
 # unpacked extension in ~/.config/brave-theme (tsukiyo's), whose manifest.json tsukiyo's matugen writes from the
 # primary alone. This renders the theme from Noctalia's own colours into a file only this profile owns; palette-sync

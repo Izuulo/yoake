@@ -13,6 +13,7 @@ SCRIPT = os.path.join(HERE, "..", "config", "hypr", "scripts", "palette-sync")
 TEMPLATE = os.path.join(HERE, "..", "config", "noctalia", "templates", "claude-desktop.json")
 TANKOBON_TEMPLATE = os.path.join(HERE, "..", "config", "noctalia", "templates", "tankobon.json")
 BRAVE_TEMPLATE = os.path.join(HERE, "..", "config", "noctalia", "templates", "brave-theme.json")
+LOOMOTH_TEMPLATE = os.path.join(HERE, "..", "config", "noctalia", "templates", "loomoth-theme.json")
 TANKOBON_ROLES = {"surface", "surface_container", "surface_container_high", "on_surface", "on_surface_variant",
                   "outline", "primary", "error"}
 
@@ -208,6 +209,43 @@ class BraveTemplate(unittest.TestCase):
         self.assertEqual(d["manifest_version"], 3)
         for name, rgb in d["theme"]["colors"].items():
             self.assertEqual(rgb[:3], [1, 2, 3], name)
+
+
+class LoomothTheme(unittest.TestCase):
+    def setUp(self):
+        self.ps = load()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.src = os.path.join(self.tmp.name, "loomoth-theme.json")
+        self.data = os.path.join(self.tmp.name, "userdata")
+        self.dst = os.path.join(self.data, "themes", "yoake.json")
+
+    def write(self, text):
+        with open(self.src, "w") as f:
+            f.write(text)
+
+    def test_installs_once_and_leaves_no_temp_file(self):
+        os.mkdir(self.data)
+        self.write('{"colors": {"text": "#ffffff"}}')
+        self.assertTrue(self.ps.install_loomoth_theme(self.src, self.data))
+        self.assertFalse(self.ps.install_loomoth_theme(self.src, self.data))
+        self.assertEqual(os.listdir(os.path.dirname(self.dst)), ["yoake.json"])
+
+    def test_no_loomoth_or_a_half_written_theme_does_nothing(self):
+        self.write('{"colors": {}}')
+        self.assertFalse(self.ps.install_loomoth_theme(self.src, self.data))
+        self.assertFalse(os.path.exists(self.data))
+        os.mkdir(self.data)
+        self.write('{"colors": {"te')
+        self.assertFalse(self.ps.install_loomoth_theme(self.src, self.data))
+        self.assertFalse(os.path.exists(self.dst))
+
+    def test_the_template_renders_to_a_whole_theme(self):
+        text = open(LOOMOTH_TEMPLATE).read().replace("{{ mode }}", "dark")
+        d = json.loads(re.sub(r"\{\{colors\.\w+\.default\.hex\}\}", "#123456", text))
+        self.assertNotIn("{{", json.dumps(d))
+        self.assertEqual((d["version"], d["id"], d["appearance"]), (1, "yoake", "dark"))
+        self.assertEqual(set(d["colors"].values()), {"#123456"})
 
 
 if __name__ == "__main__":
