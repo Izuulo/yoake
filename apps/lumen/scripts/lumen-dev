@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Starts Lumen in dev mode. No GPU workarounds were needed on this machine
+# (Hyprland + NVIDIA/AMD, WebKitGTK 2.54): the window is transparent and frosted as-is.
+# If the window ever goes blank or white, try in order:
+#   WEBKIT_DISABLE_DMABUF_RENDERER=1, WEBKIT_DISABLE_COMPOSITING_MODE=1,
+#   __NV_DISABLE_EXPLICIT_SYNC=1,
+#   __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ -d node_modules ] || npm install
+exec cargo tauri dev "$@"

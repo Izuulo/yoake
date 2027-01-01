@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Turns a generated icon (e.g. from Nano Banana, on a flat white background)
+# into Lumen's app icons: removes the white background, trims, pads to a square,
+# then regenerates every size in src-tauri/icons/ with `cargo tauri icon`.
+# Usage: scripts/lumen-icon path/to/image.png
+set -euo pipefail
+cd "$(dirname "$0")/.."
+src="$(realpath "${1:?usage: scripts/lumen-icon path/to/image.png}")"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+
+# Flood-fill the white from each corner so white inside the icon is kept.
+read -r w h < <(magick identify -format '%w %h' "$src")
+x=$((w - 1)); y=$((h - 1))
+magick "$src" -alpha set -fuzz 8% -fill none \
+  -draw "color 0,0 floodfill" \
+  -draw "color $x,0 floodfill" \
+  -draw "color 0,$y floodfill" \
+  -draw "color $x,$y floodfill" \
+  -trim +repage \
+  -resize 920x920 -background none -gravity center -extent 1024x1024 \
+  "$tmp/icon.png"
+
+cargo tauri icon "$tmp/icon.png" -o src-tauri/icons
+echo "Icons updated in src-tauri/icons. Run scripts/lumen-install to use them."
