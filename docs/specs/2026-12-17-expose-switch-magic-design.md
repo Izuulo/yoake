@@ -7,7 +7,7 @@ Status: **built 2026-12-17** (branch `expose-switch-magic`), **replaced by Missi
 
 batou-shell (`~/Downloads/batou-shell`, a hyprswap profile I tried tonight) does window switching better than yoake
 because it uses outside software instead of writing its own. I want yoake to have its Exposé on Super+Tab, its Switch
-Magic switchers, and Quick Look previews. Our own Mission Control (yomichi's `qs -c overview`) was never part of
+Magic switchers, and Quick Look previews. Our own Mission Control (`qs -c overview`) was never part of
 Noctalia/yoake, and isn't brought over. tsukiyo keeps it as it is.
 
 ## How batou does it
@@ -71,7 +71,7 @@ Noctalia/yoake, and isn't brought over. tsukiyo keeps it as it is.
 - `config/hypr/scripts/plugins-host` starts it from `desk/execs.lua` at Hyprland start. It runs
   `qs -n -p <host>` with `OMARCHY_CONFIG_DIR` set, `QT_QPA_PLATFORMTHEME`/`QT_STYLE_OVERRIDE` unset (as batou does), and
   `LD_PRELOAD` set to the GBM shim. On NVIDIA, Quickshell's dmabuf screencopy fails without the shim, and previews fall
-  back to icons. The shim's source is copied from yomichi's overview into `config/plugins-host/gbm-shim/shim.c` and
+  back to icons. The shim's source is copied from our Mission Control into `config/plugins-host/gbm-shim/shim.c` and
   built to `~/.cache/yoake/qs-gbm-shim.so`. If gcc fails, the launcher falls back to `QS_DISABLE_DMABUF=1` (slower).
 - When the plugins aren't installed, it logs that and exits. Super+Tab then does nothing, and Alt+Tab keeps Noctalia's
   switcher (see the fallback below).

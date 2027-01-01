@@ -1,6 +1,6 @@
 --!nonstrict
 -- Spotlight's Tankobon face logic (config/noctalia/plugins/spotlight/tkpanel.luau), with the plain luau binary: the
--- cases of yomichi's plugins/tankobon/tests/panel.test.mjs and panel-v2.test.mjs, on the same fixtures.
+-- cases of tsukiyo's plugins/tankobon/tests/panel.test.mjs and panel-v2.test.mjs, on the same fixtures.
 -- Run: luau tests/tankobon_face_test.luau  (tests/run.sh runs it when luau is installed)
 local P = require("../config/noctalia/plugins/spotlight/tkpanel")
 local FX = require("./tankobon_fixtures")

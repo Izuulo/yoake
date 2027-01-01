@@ -13,8 +13,8 @@ the Noctalia shell. Read `CLAUDE.md` first (the live-desktop rules, where a chan
   PRs #83–#85).
 - **What I think of it:** I'm not happy with Exposé: overall how it behaves, and the look is a little messy. It doesn't
   understand yoake's linked desktops either.
-- **Our Mission Control** was built for tsukiyo/yomichi on 2026-12-04. It's a `qs -c overview` daemon, source in
-  `~/yomichi/shell/overview/` (shell.qml, OverviewWindow.qml, Spread.qml, WindowThumb.qml, DesktopCard.qml,
+- **Our Mission Control** was built on 2026-12-04, before yoake. It's a `qs -c overview` daemon, since copied to
+  `config/mission-control/` (shell.qml, OverviewWindow.qml, Spread.qml, WindowThumb.qml, DesktopCard.qml,
   EdgeBounce.qml, LinkBar.qml, gbm-shim/), about 1300 lines. It has a Mac-style spread of every window as a live preview,
   a row of desktop cards, drag window → desktop / window → window (swap) / desktop → desktop (insert-reorder), add and
   close desktops, and linked ASUS↔LG pairs. My memory file `quickshell-overview-mission-control.md` (in Claude's
@@ -52,22 +52,22 @@ the Noctalia shell. Read `CLAUDE.md` first (the live-desktop rules, where a chan
 ## 2. Bring Mission Control into yoake
 
 - **Copy, don't link.** Move the overview into yoake (e.g. `config/mission-control/`, with the GBM shim; there is already
-  a copy at `config/plugins-host/gbm-shim/`, so share one). Never edit `~/yomichi` or `~/tsukiyo`: tsukiyo keeps
-  running its own copy, and its `~/.config/quickshell/overview` link must keep working there.
+  a copy at `config/plugins-host/gbm-shim/`, so share one). Never edit `~/tsukiyo`: tsukiyo
+  keeps running its own copy, and its `~/.config/quickshell/overview` link must keep working there.
 - Start it from `desk/execs.lua` with the shim preloaded, like `config/hypr/scripts/plugins-host` does:
   - `env -u` options go **before** `VAR=value` (`env VAR=x -u FOO cmd` runs `-u` as the command).
   - Use `qs -n -p <dir>`, not `-c overview`, so it doesn't collide with tsukiyo's config name.
   - Exit with Noctalia, like wallsync and plugins-host do.
   Bind Super+Tab to whatever the daemon listens to (it used `hl.dsp.global("quickshell:overview")`).
-- **yoake's workspace model differs from yomichi's.** Reconcile these, in yoake's Lua (`desk/workspaces.lua`):
+- **yoake's workspace model differs from the old one's.** Reconcile these, in yoake's Lua (`desk/workspaces.lua`):
   - **Desktop count.** The overview calls `spaces_add`, `spaces_remove`, `spaces_count`, `spaces_swap` and `spaces_move`
     through `hyprctl repl`, and reads the count from `~/.cache/hypr-spaces`. yoake has none of these: it has a fixed
-    `LINK = 5` (main 1–5, side 6–10). Port those functions from `~/yomichi/config/hypr/hyprland.lua` (lines ~150–300,
-    with the WorkspaceRule `:set_enabled()` trick). Or, if you think dynamic desktops don't fit yoake, propose
-    hiding add/close and **ask me**.
+    `LINK = 5` (main 1–5, side 6–10). Port those functions from the old Hyprland config (with the
+    WorkspaceRule `:set_enabled()` trick). Or, if you think dynamic desktops don't fit yoake, propose hiding add/close
+    and **ask me**.
   - **Unlinked flag.** yoake uses `~/.cache/tsukiyo-workspaces-unlinked`; the overview checks
     `~/.cache/hypr-workspaces-unlinked`. Make them agree (yoake's name wins), and have yoake's Super+K toggle poke the
-    overview to refresh, as yomichi did with `ipc call linkbar refresh`.
+    overview to refresh, as the old one did with `ipc call linkbar refresh`.
   - **LinkBar** (the LG workspace pill while unlinked) probably isn't needed, because Noctalia's bar shows workspaces on
     both monitors. Check, and drop it if it's redundant.
   - Main/side monitors come from `TSUKIYO_MAIN`/`TSUKIYO_SIDE` (DP-3 ASUS 2560×1440, DP-1 LG portrait 1440×2560).

@@ -22,7 +22,9 @@ else
     echo "skip: luac not installed"
 fi
 
-bash -n "$R/install.sh" || bad "install.sh doesn't parse"
+for f in install.sh tools/luciole-build apps/lumen/scripts/lumen-install apps/lumen/scripts/lumen-dev; do
+    bash -n "$R/$f" || bad "$f doesn't parse"
+done
 
 # The wallpaper sync (config/hypr/scripts/wallsync)
 python3 -I "$R/tests/wallsync_test.py" 2>&1 | tail -1 | grep -q '^OK' || bad "tests/wallsync_test.py"
@@ -45,7 +47,7 @@ done < <(grep -E '^\.[^ ]+[[:space:]]+[^ ]+$' "$R/kigae.profile")
 # Spotlight's search logic (config/noctalia/plugins/spotlight): plain Luau, no Noctalia needed
 if command -v luau >/dev/null; then
     out=$("$R/tests/luau-run.sh" "$R/tests/spotlight_test.luau" 2>&1) || bad "tests/spotlight_test.luau: $out"
-    # the Tankobon face's logic (tkpanel.luau), on yomichi's fixtures (tests/tankobon_fixtures.luau)
+    # the Tankobon face's logic (tkpanel.luau), on tsukiyo's fixtures (tests/tankobon_fixtures.luau)
     out=$("$R/tests/luau-run.sh" "$R/tests/tankobon_face_test.luau" 2>&1) || bad "tests/tankobon_face_test.luau: $out"
     # Streamless in Spotlight (slpanel.luau): # rows, filters, formatting
     out=$("$R/tests/luau-run.sh" "$R/tests/streamless_test.luau" 2>&1) || bad "tests/streamless_test.luau: $out"

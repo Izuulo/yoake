@@ -1,5 +1,5 @@
 --!nonstrict
--- The Tankobon face's logic (Spotlight's big library view, yomichi's plugins/tankobon/panel.js and the parts of
+-- The Tankobon face's logic (Spotlight's big library view, tsukiyo's plugins/tankobon/panel.js and the parts of
 -- tankobon.js it uses), with no noctalia.* calls: tests/tankobon_face_test.luau runs it with the plain luau binary.
 -- The tabs' tankobon-query calls, their answers as list rows, a show's contents (seasons and episodes, or the volume
 -- layout with read volumes folded), the show's actions and the hero's facts, the face's search sections and the filter
@@ -47,7 +47,7 @@ local function num(n)
 end
 M.num = num
 
--- ---- matching (yomichi's lib/match.js) ----
+-- ---- matching (tsukiyo's lib/match.js) ----
 
 -- Fuzzy match score in [0, 1]; 0 = no match.
 -- exact 1 > prefix 0.9+ > word start 0.75+ > initials 0.7 > substring 0.55+ > subsequence <= 0.4

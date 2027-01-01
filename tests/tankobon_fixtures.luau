@@ -1,5 +1,5 @@
 --!nonstrict
--- yomichi's Tankobon test fixtures (plugins/tankobon/tests/fixtures/*.json) as Luau tables: tankobon-query's
+-- tsukiyo's Tankobon test fixtures (plugins/tankobon/tests/fixtures/*.json) as Luau tables: tankobon-query's
 -- answers, with JSON null left out (as noctalia.json.decode gives nil). Generated; used by tests/tankobon_face_test.luau.
 return {
   ["calendar"] = { v = 1, days = { { date = "2026-12-06", items = { { at = 1796600000, kind = "airing", episode = 13, autoGet = true, show = { kind = "anime", id = -42, title = "Frieren: Beyond Journey's End", progress = { done = 12, total = 28 }, onServer = true, malId = 52991 } } } }, { date = "2026-12-08", items = { { at = 1796780000, kind = "airing", episode = 5, autoGet = false, show = { kind = "anime", id = 3, title = "Dandadan", progress = { done = 4, total = 12 }, onServer = false } } } } } },

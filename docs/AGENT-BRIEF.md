@@ -26,7 +26,7 @@ Read this whole file before you start, then `~/yoake/README.md`, `config/noctali
   replaces Noctalia's launcher for Super and Super+Space. A `[[service]]` (`svc.luau`) shows the `search` layer and
   enters Hyprland's `spotlight` submap, which sends the layer its keys as IPC. One module per source: apps, windows,
   actions, files, web, tankobon, lumen, calc. Prefixes `=` `@` `>` `/` `!` `~` `?`; `~` typed into an empty bar grows
-  the card into Tankobon's face (`spotlight/face.luau`, yomichi's 1:1). No pinned apps. Noctalia's own launcher stays only for Super+. (`/emo`)
+  the card into Tankobon's face (`spotlight/face.luau`, tsukiyo's 1:1). No pinned apps. Noctalia's own launcher stays only for Super+. (`/emo`)
   and Super+/ (`/keys`, the `keys` plugin). Enabling a new plugin needs `noctalia msg plugins enable yoake/<name>`
   too: settings.toml keeps its own `[plugins] enabled` list, which wins over config.toml.
 - **Still open from item 2:** README gallery screenshots.
@@ -117,7 +117,7 @@ matter here:
   out) with subject-aware crops per monitor.
 - A new picture recolours everything.
 
-### Workspaces / windows (from yomichi, ported to tsukiyo)
+### Workspaces / windows
 - **Linked workspaces** across monitors (Super+K toggles). LG-style page pill when unlinked.
 - **Alt+Tab page switcher** (top strip of page cards, shows after 150 ms held, a quick tap flips) and **Super+Tab
   Mission Control** (windows spread over the wallpaper, drag onto page cards, every monitor, reorder/remove pages).
@@ -203,7 +203,7 @@ include at it).
    **2026-12-17:** Super+Tab and Alt+Tab are done the other way: Exposé + Switch Magic from batou-shell in
    `config/plugins-host` (spec `docs/specs/2026-12-17-expose-switch-magic-design.md`). tsukiyo's Mission Control isn't
    ported. Linked workspaces / page indicator are still open.
-   **2026-12-17 (later):** Exposé and Switch Magic are gone (the whole plugin host). Super+Tab is yomichi's Mission
+   **2026-12-17 (later):** Exposé and Switch Magic are gone (the whole plugin host). Super+Tab is our own Mission
    Control after all, ported to `config/mission-control` and grown out of the bar (spec
    `docs/specs/2026-12-17-mission-control-design.md`); Alt+Tab is Noctalia's window switcher again.
 7. **Lock screen built 2026-12-13** (bold monospace clock + date on DP-3, slim password field low down, wallpaper sharp and darker on both; README "A quiet lock screen"). Greeter still as below.

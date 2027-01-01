@@ -7,7 +7,7 @@ Status: **approved and built 2026-12-17** (branch `mission-control`). Brief: `do
 - Exposé goes, and so does **Switch Magic**: the whole plugin host (`config/plugins-host`, `scripts/plugins-host`,
   `tools/plugins-host-install`, its test) is removed. Alt+Tab goes back to `noctalia msg window-switcher`.
 - Mission Control gets a **top-left hot corner**.
-- It opens on **every monitor** at once, as yomichi's did, so window drags still cross monitors.
+- It opens on **every monitor** at once, as the old one did, so window drags still cross monitors.
 - **Five fixed desktops per monitor.** There is no add (+) or close (×). Reordering by drag stays.
 
 ## Architecture: (a), Quickshell drawn as part of the bar
@@ -15,7 +15,7 @@ Status: **approved and built 2026-12-17** (branch `mission-control`). Brief: `do
 - **Option (a)** is to keep it in Quickshell. The live previews need screencopy, which Noctalia's Luau can't do. All of
   the drag logic is QML already. Option (b) means two processes animating in step, which isn't worth it while (a) can
   match the glass (see "Glass"). Option (c) is weeks of C++.
-- **Source:** `config/mission-control/`, copied from `~/yomichi/shell/overview/` (yomichi and tsukiyo are left
+- **Source:** `config/mission-control/`, copied from the old `qs -c overview` daemon (tsukiyo is left
   untouched). It keeps `shell.qml`, `OverviewWindow.qml`, `Spread.qml`, `WindowThumb.qml`, `DesktopCard.qml`, and
   `gbm-shim/shim.c`, moved from `config/plugins-host/gbm-shim/` so there's only one copy.
   - **Dropped:** `LinkBar.qml`, because Noctalia's bar shows each monitor's workspaces on DP-1 too.
@@ -38,7 +38,7 @@ Status: **approved and built 2026-12-17** (branch `mission-control`). Brief: `do
 
 ## Workspace model (`desk/workspaces.lua`)
 
-- **Fixed `LINK = 5`.** Only the reorder half of yomichi's functions is ported, as globals for `hyprctl repl`:
+- **Fixed `LINK = 5`.** Only the reorder half of the old one's functions is ported, as globals for `hyprctl repl`:
   - `spaces_swap(a, b, mon)`;
   - `spaces_move(from, to, mon)`.
 
