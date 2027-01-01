@@ -1,0 +1,5 @@
+# MCHOSE devices (Jet75-II 41e4:211a and others sharing the vendor ID)
+# Grants the active desktop user access to hidraw so MCHOSE M HUB Web
+# (WebHID) can open the device from the browser.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="41e4", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="41e4", MODE="0660", TAG+="uaccess"

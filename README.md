@@ -28,13 +28,16 @@
 
 yoake (夜明け, "dawn") is my second desktop: Hyprland with the **Noctalia** shell, next to
 [tsukiyo](https://github.com/Izuulo/tsukiyo) (Caelestia). [kigae](https://github.com/Izuulo/kigae) switches between
-them. It is two things in one repo:
+them. It is mostly two things in one repo:
 
 - **A Noctalia fork** ([`shell/`](shell)): upstream [Noctalia](https://github.com/noctalia-dev/noctalia-shell) 5
   (native C++, Wayland and OpenGL ES, no Qt) with a few small tweaks, listed in [`shell/YOAKE.md`](shell/YOAKE.md).
   It follows upstream's releases: `tools/shell-update` merges the next one in, keeping the tweaks.
 - **The rice** ([`config/`](config)): Hyprland, Noctalia's config, yoake's own Luau plugins and scripts. Most of yoake
   lives here; the fork only covers what config, plugins and IPC can't reach.
+
+The apps I build for it are here too ([`apps/`](apps)): Lumen, the AI search behind Spotlight's `?`, and the glass patch
+for the Luciole file manager.
 
 <table>
 <tr><td><b>OS</b></td><td><a href="https://cachyos.org">CachyOS</a> (Arch)</td>
@@ -43,7 +46,7 @@ them. It is two things in one repo:
     <td><b>Switcher</b></td><td><a href="https://github.com/Izuulo/kigae">kigae</a></td></tr>
 <tr><td><b>Terminal</b></td><td><a href="https://sw.kovidgoyal.net/kitty">kitty</a></td>
     <td><b>Shell</b></td><td><a href="https://fishshell.com">fish</a> + <a href="https://starship.rs">starship</a></td></tr>
-<tr><td><b>Files</b></td><td>Luciole</td>
+<tr><td><b>Files</b></td><td><a href="https://github.com/noctalia-dev/luciole">Luciole</a>, with a glass patch</td>
     <td><b>Browser</b></td><td>Brave</td></tr>
 </table>
 
@@ -63,7 +66,7 @@ onto a desktop to move it there, onto another window to swap the two, or onto th
 the row to reorder the desktops (both monitors' halves while they're linked, <kbd>Super</kbd>+<kbd>K</kbd>). Scroll,
 <kbd>←</kbd>/<kbd>→</kbd> or <kbd>1</kbd>–<kbd>5</kbd> slide between desktops; <kbd>Esc</kbd> or a click on nothing
 puts everything back. It takes Noctalia's wallpaper colours, the bar's opacity and Noctalia's animation settings.
-Taken from yomichi's Mission Control (`scripts/mission-control` starts it).
+`scripts/mission-control` starts it.
 
 ### Spotlight as the launcher
 <kbd>Super</kbd> or <kbd>Super</kbd>+<kbd>Space</kbd> opens tsukiyo's Spotlight look, rebuilt as a Noctalia plugin
@@ -120,8 +123,8 @@ Start with a symbol to search one thing:
 | `>` | actions: lock, sleep, log out, restart, wallpaper, screenshot, clipboard, emoji, Spotlight Settings, and window commands (left / right half, center, almost maximize, fullscreen, float, pin, close) |
 | `/` | files in `~` (tsukiyo's plocate index) |
 | `!` | the web (the engine in Spotlight Settings), or opens a URL |
-| `~` | [Tankobon](https://github.com/Izuulo/tankobon): `~` alone grows the card into yomichi's Tankobon face (Continue · Anime · Manga · Folders · Calendar, the show with its seasons and episodes or volumes; type to search or filter: `tv`, `completed`, `airing`, …); `~frieren`, `~mal …`, `~> …` search as rows; a plain search also lists up to 3 library matches (never the Top Hit) |
-| `?` | asks Lumen in the card: the question wraps and the bar grows with it; <kbd>Enter</kbd> streams the answer in under it, and the bar takes follow-ups in the same chat (<kbd>Enter</kbd> on it empty copies the answer, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> opens the chat in Lumen's window, <kbd>Esc</kbd> back to the search) |
+| `~` | [Tankobon](https://github.com/Izuulo/tankobon): `~` alone grows the card into the Tankobon face (Continue · Anime · Manga · Folders · Calendar, the show with its seasons and episodes or volumes; type to search or filter: `tv`, `completed`, `airing`, …); `~frieren`, `~mal …`, `~> …` search as rows; a plain search also lists up to 3 library matches (never the Top Hit) |
+| `?` | asks [Lumen](apps/lumen), my own AI search app, in the card: the question wraps and the bar grows with it; <kbd>Enter</kbd> streams the answer in under it, and the bar takes follow-ups in the same chat (<kbd>Enter</kbd> on it empty copies the answer, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> opens the chat in Lumen's window, <kbd>Esc</kbd> back to the search) |
 | `,` | your quicklinks, all of them |
 | `;` | your snippets |
 | `$` | script commands |
@@ -240,7 +243,8 @@ repo. Move anything worth keeping into `config.toml`.
 paru -S --needed hyprland noctalia kitty polkit-kde-agent kwallet-pam pwvucontrol btop cava playerctl
 ```
 
-The cursor theme is WhiteSur (`~/.icons/WhiteSur-cursors`).
+`install.sh` (next step) copies the cursor theme (WhiteSur, `~/.icons/WhiteSur-cursors`) and a few small files from
+[`config/home`](config/home) to where your home folder has none.
 
 Then build yoake's shell (needs Noctalia's
 [build dependencies](shell/BUILDING.md#arch); the first build takes about ten minutes). Until it's built, yoake runs
@@ -249,6 +253,17 @@ the packaged Noctalia, without the tweaks:
 ```sh
 ~/yoake/tools/shell-build
 ```
+
+Two more apps are built from here: Luciole (<kbd>Super</kbd>+<kbd>E</kbd>, the file picker) with one glass layer for its
+whole window, and [Lumen](apps/lumen/README.md) (Spotlight's `?`; needs Rust, Node and a Perplexity API key):
+
+```sh
+~/yoake/tools/luciole-build
+~/yoake/apps/lumen/scripts/lumen-install
+```
+
+For a Wooting keyboard (the lighting tile) or an MCHOSE one, copy its rule from [`config/udev`](config/udev) to
+`/etc/udev/rules.d/`.
 
 </details>
 
@@ -324,12 +339,15 @@ The full list, with a comment on every key, is in [`config/hypr/desk/binds.lua`]
 yoake/
 ├── shell/           yoake's Noctalia: upstream's source (git subtree) plus the tweaks in shell/YOAKE.md
 ├── tools/           shell-build (build and install it), shell-update (merge a newer upstream release),
-│                    shell-diff (yoake's changes to upstream)
+│                    shell-diff (yoake's changes to upstream), luciole-build (the file manager, patched)
+├── apps/            lumen/ (the AI search app behind Spotlight's ?), luciole/ (the glass patch)
 ├── config/
 │   ├── noctalia/    config.toml (Noctalia's hand-written config), kitty.conf and btop/ (kitty and btop settings for
 │                    this desktop), templates/ (colour files rendered from Noctalia's palette), bin/ (first on PATH:
 │                    noctalia, which runs yoake's build, and the btop and cava wrappers), plugins/ (yoake's Luau
 │                    plugins)
+│   ├── home/        files copied into ~ by install.sh: the cursor theme, KDE colours, Neovim's and Luciole's entries
+│   ├── udev/        rules that let your user reach the keyboards (Wooting, MCHOSE)
 │   └── hypr/        hyprland.lua + desk/*.lua (env, monitors, look, input, execs, rules, workspaces, binds),
 │                    local.lua (this machine's monitors, not committed)
 ├── docs/            plans and specs
@@ -368,6 +386,8 @@ Before switching for real, run kigae's safe check (`tests/kigae-safe.sh --nested
 - [Noctalia](https://github.com/noctalia-dev/noctalia-shell), the shell `shell/` is built from (MIT, `shell/LICENSE`).
 - [caelestia-dots](https://github.com/caelestia-dots), whose Hyprland look, rules and keys came here through tsukiyo
   (GPL-3.0).
+- [Luciole](https://github.com/noctalia-dev/luciole), the file manager `tools/luciole-build` patches (MIT).
+- [WhiteSur cursors](https://github.com/vinceliuice/WhiteSur-cursors) by vinceliuice, in `config/home` (GPL-3.0).
 - [Hyprland](https://hyprland.org).
 
 <br>

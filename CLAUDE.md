@@ -1,7 +1,7 @@
 # yoake
 
 yoake is my second desktop: Hyprland with **its own build of the Noctalia shell**, switched to and from with kigae
-(tsukiyo, the Caelestia desktop, is the other one). It has three parts:
+(tsukiyo, the Caelestia desktop, is the other one). It has four parts:
 
 - **The shell, `shell/`:** upstream Noctalia (C++, Wayland, OpenGL ES) as a squashed git subtree, plus small yoake
   tweaks. It is kept up to date with upstream's releases. The tweaks are listed in `shell/YOAKE.md`.
@@ -10,6 +10,10 @@ yoake is my second desktop: Hyprland with **its own build of the Noctalia shell*
   greetd shows (`config/greeter/`).
 - **The rice, `config/`:** Hyprland's Lua config (`config/hypr/`), Noctalia's hand-written config
   (`config/noctalia/config.toml`), yoake's Luau plugins (`config/noctalia/plugins/`), templates and scripts.
+  `config/home/` mirrors `~`: files `install.sh` copies in where there are none (cursor theme, KDE colours, desktop
+  entries). `config/udev/` has the keyboards' rules. The live copies of both are separate files, so change both.
+- **The apps, `apps/`:** `apps/lumen/` is Lumen (Tauri + Svelte), the AI search behind Spotlight's `?`; `apps/luciole/`
+  is the glass patch for the Luciole file manager, whose source is cloned and built by `tools/luciole-build`.
 
 Background and history: `README.md`, `docs/AGENT-BRIEF.md` (the original brief), `docs/specs/`, `docs/briefs/`.
 
@@ -61,6 +65,8 @@ tools/shell-autoupdate       # the daily timer's job: merge, build, test and ope
 tools/greeter-build [--status] # build greeter/ and install it into /opt (sudo; the next login screen uses it)
 tools/greeter-preview        # screenshot of the login screen, headless (no logout, nothing opens)
 tools/greeter-diff, tools/greeter-update [--check]   # like the shell-* ones, for greeter/
+tools/luciole-build          # patched Luciole into ~/.local (--no-install: build only)
+apps/lumen/scripts/lumen-install   # Lumen into ~/.local; its tests: npm test and cargo test in apps/lumen
 hyprctl reload && hyprctl configerrors   # after editing config/hypr/
 ```
 

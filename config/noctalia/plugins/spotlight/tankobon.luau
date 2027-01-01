@@ -1,5 +1,5 @@
 --!nonstrict
--- ~ Tankobon, through `tankobon-query` (read-only JSON) and tankobon:// links (yomichi's plugins/tankobon/tankobon.js).
+-- ~ Tankobon, through `tankobon-query` (read-only JSON) and tankobon:// links (tsukiyo's plugins/tankobon/tankobon.js).
 --   ~ typed into an empty search opens Tankobon's face (face.luau; layer.luau does that); backspacing to "~" lists
 --                   Continue watching, then Continue reading (Enter resumes)
 --   ~frieren        your library (s2e3, ch 27, vol 3 after a name jump to that episode or chapter first), then "Search

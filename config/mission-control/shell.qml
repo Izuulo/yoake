@@ -1,6 +1,6 @@
 // yoake's Mission Control: every window of the current desktop spread out as a live preview, a row of the desktops
 // above, on every monitor: tsukiyo's Super+Tab (Caelestia's drawer + spread), hung from Noctalia's top bar.
-// Taken from yomichi's overview (2026-12-04); spec: docs/specs/2026-12-17-mission-control-design.md.
+// Ported from my earlier Quickshell overview (2026-12-04); spec: docs/specs/2026-12-17-mission-control-design.md.
 //
 // Daemon:  config/hypr/scripts/mission-control (started by desk/execs.lua, with the GBM shim preloaded)
 // Toggle:  Super+Tab = hl.dsp.global("yoake:mission-control"), the top-left hot corner, or

@@ -1,0 +1,4 @@
+# User override: Luciole answers "show in folder" requests (Dolphin also claims this name system-wide).
+[D-BUS Service]
+Name=org.freedesktop.FileManager1
+Exec=/bin/sh -c 'exec "$HOME/.local/bin/luciole" --file-manager-service'

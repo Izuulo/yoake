@@ -1,0 +1,95 @@
+From 2644fba32da5f47159ea92b4cab59f94b9f9ec6c Mon Sep 17 00:00:00 2001
+From: Izuulo <219757497+Izuulo@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 20:42:11 -0500
+Subject: [PATCH] kitty-glass: one glass layer for the whole window
+
+The file area (and preview/archive/disk-usage pages) drew Surface x background_opacity
+on top of the window base, so they were darker than the toolbar. They are now clear;
+the sidebar drawer is a 50% tint instead of solid.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/app/page/archive_controller.cpp    | 2 +-
+ src/app/page/browser_page.cpp          | 4 ++--
+ src/app/page/disk_usage_controller.cpp | 2 +-
+ src/app/page/preview_controller.cpp    | 2 +-
+ src/app/page/sidebar_drawer.cpp        | 2 +-
+ 5 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/src/app/page/archive_controller.cpp b/src/app/page/archive_controller.cpp
+index 287b0f7..4ffdf6a 100644
+--- a/src/app/page/archive_controller.cpp
++++ b/src/app/page/archive_controller.cpp
+@@ -392,7 +392,7 @@ void ArchiveController::sync() {
+         [this](std::size_t index) { visit(index); }
+     );
+     m_view = root.get();
+-    root->setFill(colorSpecFromRole(ColorRole::Surface, static_cast<float>(m_page.settings().backgroundOpacity)));
++    root->setFill(clearColorSpec()) /* kitty-glass */;
+     root->setParticipatesInLayout(false);
+     root->setZIndex(1000);
+     m_page.sceneRoot().addChild(std::move(root));
+diff --git a/src/app/page/browser_page.cpp b/src/app/page/browser_page.cpp
+index eda4a72..00ec2dd 100644
+--- a/src/app/page/browser_page.cpp
++++ b/src/app/page/browser_page.cpp
+@@ -2347,7 +2347,7 @@ void BrowserPage::applySettings(const luciole::BrowserSettings& settings, bool f
+     }
+   }
+   if (m_body && (force || before.backgroundOpacity != settings.backgroundOpacity)) {
+-    m_body->setFill(colorSpecFromRole(ColorRole::Surface, static_cast<float>(settings.backgroundOpacity)));
++    m_body->setFill(clearColorSpec()); // kitty-glass: the window base already draws the glass
+   }
+   if (force || before.folderSizeLimit != settings.folderSizeLimit) {
+     m_browser.setFolderSizeLimit(luciole::folderSizeItemLimit(settings.folderSizeLimit));
+@@ -3083,7 +3083,7 @@ void BrowserPage::buildScene() {
+       ui::column(
+           {.out = &m_body,
+            .align = FlexAlign::Stretch,
+-           .fill = colorSpecFromRole(ColorRole::Surface, static_cast<float>(m_savedSettings.backgroundOpacity)),
++           .fill = clearColorSpec(), // kitty-glass: one glass layer, same as the toolbar
+            .clipChildren = true,
+            .participatesInLayout = false},
+           ui::column(
+diff --git a/src/app/page/disk_usage_controller.cpp b/src/app/page/disk_usage_controller.cpp
+index b9f4059..e9380ee 100644
+--- a/src/app/page/disk_usage_controller.cpp
++++ b/src/app/page/disk_usage_controller.cpp
+@@ -265,7 +265,7 @@ void DiskUsageController::sync() {
+         }
+     );
+     m_view = root.get();
+-    root->setFill(colorSpecFromRole(ColorRole::Surface, static_cast<float>(m_page.settings().backgroundOpacity)));
++    root->setFill(clearColorSpec()) /* kitty-glass */;
+     root->setParticipatesInLayout(false);
+     root->setZIndex(1000);
+     m_page.sceneRoot().addChild(std::move(root));
+diff --git a/src/app/page/preview_controller.cpp b/src/app/page/preview_controller.cpp
+index d33539b..5af9b2b 100644
+--- a/src/app/page/preview_controller.cpp
++++ b/src/app/page/preview_controller.cpp
+@@ -186,7 +186,7 @@ void PreviewController::layoutPane(bool show) {
+     }
+     const auto& snapshot = m_preview.snapshot();
+     m_view->setVisible(true);
+-    m_view->setFill(colorSpecFromRole(ColorRole::Surface, static_cast<float>(m_page.settings().backgroundOpacity)));
++    m_view->setFill(clearColorSpec()) /* kitty-glass */;
+     m_view->sync(
+         snapshot, m_bounds->width, m_bounds->height,
+         snapshot.entry ? m_page.browser().model().typeLabel(snapshot.entry->id) : ""
+diff --git a/src/app/page/sidebar_drawer.cpp b/src/app/page/sidebar_drawer.cpp
+index 1f286c6..1d1d153 100644
+--- a/src/app/page/sidebar_drawer.cpp
++++ b/src/app/page/sidebar_drawer.cpp
+@@ -131,7 +131,7 @@ void SidebarController::arrange(Renderer& renderer, float top, float height) {
+   m_scrimFill->arrange(renderer, {0, 0, m_sidebarBundle->width(), height});
+   m_scrimFill->setOpacity(m_scrimOpacity);
+   if (compact) {
+-    m_sidebarPanel->setFill(colorSpecFromRole(ColorRole::SurfaceContainerLow));
++    m_sidebarPanel->setFill(colorSpecFromRole(ColorRole::SurfaceContainerLow, 0.5F)); // kitty-glass: tint, not solid
+   } else {
+     m_sidebarPanel->clearFill();
+   }
+-- 
+2.56.1
+

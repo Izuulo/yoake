@@ -1,5 +1,5 @@
 --!nonstrict
--- Tankobon's preview pane in Spotlight (yomichi's plugins/tankobon/Preview.qml), moved out of layer.luau as it was.
+-- Tankobon's preview pane in Spotlight (tsukiyo's plugins/tankobon/Preview.qml), moved out of layer.luau as it was.
 -- A library show: cover, names, progress, what's next, the MyAnimeList score and status, the airing countdown, genres
 -- and the synopsis (from `tankobon-query detail`, fetched once per show). A MyAnimeList result: its picture (downloaded
 -- once to the plugin's data folder), type, year and score.
@@ -14,7 +14,7 @@ local TK_BIN = noctalia.getenv("TANKOBON_QUERY") or noctalia.expandPath("~/.loca
 local tkDetails = {}                         -- "kind:id" -> the detail item, { error }, or false while it's asked for
 local malPics = {}                           -- malId -> local path, or false while it downloads
 
--- The fetch waits 90 ms (as yomichi's Preview did) so moving through the rows doesn't ask for every show passed.
+-- The fetch waits 90 ms (as tsukiyo's Preview does) so moving through the rows doesn't ask for every show passed.
 local detailWait = nil                       -- the show whose fetch is waiting
 local function tkDetail(r)
   local dk = r.kind == "anime" and "anime" or "series"

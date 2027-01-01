@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Build the Luciole this desktop uses (Super+E, the file picker, "show in folder") and install it into ~/.local:
+# upstream noctalia-dev/luciole at the tag below plus apps/luciole/kitty-glass.patch, which makes the window one even
+# layer of glass. The source is a clone in ~/.cache/yoake/luciole; deleting it only means a full build next time.
+#
+#   tools/luciole-build               build (incremental after the first) and install
+#   tools/luciole-build --no-install  build only, leave the installed one alone
+#
+# To move to a newer release, change the tag, and the patch if it no longer applies.
+set -euo pipefail
+tag=v1.0.0
+R=$(cd "$(dirname "$0")/.." && pwd)
+src=${XDG_CACHE_HOME:-$HOME/.cache}/yoake/luciole
+case "${1:-}" in ''|--no-install) ;; *) sed -n '2,9p' "$0" >&2; exit 2 ;; esac
+
+[ -d "$src/.git" ] || git -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" https://github.com/noctalia-dev/luciole.git "$src"
+git -C "$src" rev-parse -q --verify "refs/tags/$tag" >/dev/null || git -C "$src" fetch -q --depth 1 origin tag "$tag"
+# the tag plus the patch, whatever an earlier run left there
+git -C "$src" checkout -q --force "$tag"
+git -C "$src" apply "$R/apps/luciole/kitty-glass.patch"
+
+[ -f "$src/build/build.ninja" ] \
+    || meson setup "$src/build" "$src" --buildtype=release -Dtests=disabled --prefix "$HOME/.local" >/dev/null
+meson compile -C "$src/build"
+[ "${1:-}" = "--no-install" ] && { echo "built $("$src/build/luciole" --version) (not installed)"; exit; }
+meson install -C "$src/build" --no-rebuild --quiet
+echo "installed $("$HOME/.local/bin/luciole" --version) into ~/.local; windows opened from now on use it"

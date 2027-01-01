@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # yoake installer. Never deletes anything; safe to re-run.
 #   ./install.sh --dry-run   say what would happen, change nothing
-#   ./install.sh             set up local.lua, then add yoake as a kigae profile (or, without kigae, link the configs)
+#   ./install.sh             set up local.lua, add yoake as a kigae profile (or, without kigae, link the configs), and
+#                            copy config/home's files (cursor theme, ...) to where your home folder has none
 #   ./install.sh --links     link ~/.config/hypr and ~/.config/noctalia even if kigae is installed
 # With kigae the configs are only linked when you switch to the profile (kigae switch yoake), so your current
 # desktop stays as it is. Without kigae, whatever is at those paths is moved to ~/.local/state/yoake/backup/<date>/.
@@ -12,7 +13,7 @@ for a in "$@"; do
     case $a in
         --dry-run) dry=1 ;;
         --links) links=1 ;;
-        -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $a (see --help)" >&2; exit 2 ;;
     esac
 done
@@ -53,7 +54,17 @@ else
     say "Log out and back in (or start Hyprland) to use it."
 fi
 
-# 3. What's still missing
+# 3. Files the desktop uses from your home folder (config/home mirrors ~), copied where nothing is there yet
+for p in .icons/WhiteSur-cursors .icons/default .Xresources .config/systemsettingsrc \
+        .local/share/color-schemes/KittyGlass.colors .local/share/applications/nvim.desktop \
+        .local/share/dbus-1/services/org.freedesktop.FileManager1.service; do
+    if [ -e "$HOME/$p" ] || [ -L "$HOME/$p" ]; then say "home: ~/$p exists, left alone"; continue; fi
+    say "home: ~/$p from config/home"
+    run mkdir -p "$(dirname -- "$HOME/$p")"
+    run cp -a -- "$R/config/home/$p" "$HOME/$p"
+done
+
+# 4. What's still missing
 need=(hyprland noctalia)
 want=(kitty polkit-kde-agent kwallet-pam pwvucontrol btop cava playerctl)
 missing=() optional=()
@@ -62,4 +73,9 @@ for p in "${want[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || optional+=("$p"); d
 [ ${#missing[@]} -eq 0 ] || say "missing (needed): paru -S --needed ${missing[*]}"
 [ ${#optional[@]} -eq 0 ] || say "missing (used by the keys and look): ${optional[*]}"
 [ ${#missing[@]} -eq 0 ] && [ ${#optional[@]} -eq 0 ] && say "packages: all there"
+command -v luciole >/dev/null || say "missing (Super+E, file picker): Luciole, build it with tools/luciole-build"
+command -v lumen >/dev/null || say "missing (Spotlight's ?): Lumen, build it with apps/lumen/scripts/lumen-install"
+for r in "$R"/config/udev/*.rules; do
+    [ -e "/etc/udev/rules.d/${r##*/}" ] || say "udev (only with that keyboard): sudo install -m644 ${r/#$HOME/\~} /etc/udev/rules.d/"
+done
 exit 0

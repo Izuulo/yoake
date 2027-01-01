@@ -1,0 +1,7 @@
+.claude/checklists/
+.claude/settings.local.json
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+.claude/worktrees/

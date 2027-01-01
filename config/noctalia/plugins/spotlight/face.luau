@@ -1,5 +1,5 @@
 --!nonstrict
--- Tankobon's face: Spotlight's card grown into yomichi's Tankobon panel (plugins/tankobon/Face.qml, copied 1:1 as far
+-- Tankobon's face: Spotlight's card grown into tsukiyo's Tankobon panel (plugins/tankobon/Face.qml, copied 1:1 as far
 -- as Noctalia's ui.* allows). Your library on the left (Continue · Anime · Manga · Folders · Calendar, Folders holding
 -- Tankobon's library folders, or search results while you type in the bar), the selected show on the right: its hero
 -- art, facts and actions, then a seasons bar over episode thumbnails (anime) or Tankobon's volume layout with read
@@ -416,7 +416,7 @@ function M.enter(ctrl)
   end
   if r.url and ctrl then env.openUrl(r.url); return end
   if r.route and r.route ~= "" and not (r.kind ~= nil and r.id ~= nil) then go(r.route); return end
-  -- as yomichi's: Ctrl opens the row's page (a show without its kind opens as a series)
+  -- as tsukiyo's: Ctrl opens the row's page (a show without its kind opens as a series)
   if ctrl and r.id ~= nil then go(P.pageRoute(r)); return end
   if not toShow() and r.next and r.next ~= "" then go(r.next); return end
   env.render()

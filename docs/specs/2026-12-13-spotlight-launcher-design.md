@@ -127,7 +127,7 @@ Activated commands are plain `noctalia.runAsync` calls and outlive the layer's r
 - **calc, windows, actions, web, files, tankobon, lumen:** the logic of today's `plugins/<name>/provider.luau`,
   turned into this module shape (`launcher.setResults` becomes `done`, `launcher.setQuery` becomes the layer setting
   the text). Files goes back to a plain `/` (the `//` was only for Noctalia's launcher). `~` with nothing after it
-  typed into an empty bar grows the card into Tankobon's face (`face.luau`, a copy of yomichi's Tankobon face; logic
+  typed into an empty bar grows the card into Tankobon's face (`face.luau`, a copy of tsukiyo's Tankobon face; logic
   in `tkpanel.luau`), with its own submaps (`spotlight-face*` in desk/binds.lua) for Tab, ←/→, Ctrl+1…5, Ctrl+O/G/M
   and Escape/Backspace going back.
 - **rank.luau:** `parse(text)` → `{ source = id|nil, term }`; `merge(answers, prefixed)` → sections, with Top Hit =
